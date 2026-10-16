@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "description": "Perfis de followers autorais de Rulers of the Mind (D-3). Cada entrada restringe o sorteio a allowed/forbidden por background, variando de jogo para jogo. Extensivel por terceiros: basta acrescentar objeto ao array profiles. Housecarl recebe Leal forcado em codigo (D-22, RotM_Derive.psc DeriveForHousecarl) e nao por perfil. Ator sem perfil cai no caso geral (DeriveTraits sem filtro). Nao escreva perfil para follower que voce nao conhece - lista vazia e melhor que lista inventada.",
+  "_schema": {
+    "profile": {
+      "stableId": "pluginName:localID - identidade estavel do ActorBase (ex. Skyrim.esm:12345 ou ExampleLight.esp:42). Preferir stableId a EditorID para sobreviver a reordenacao.",
+      "editorID": "alternativa humana quando stableId ainda nao e conhecido; o codigo resolve por lookup, mas stableId e canonico",
+      "allowed": "array de ids de polos permitidos (subset dos 20). Vazio ou ausente = todos permitidos.",
+      "forbidden": "array de ids de polos proibidos. Vazio ou ausente = nenhum proibido.",
+      "note": "texto livre nao lido pelo codigo"
+    }
+  },
+  "profiles": [],
+  "_examples_nao_contados": [
+    {
+      "stableId": "Skyrim.esm:4531",
+      "editorID": "ExemploHousecarlLydia",
+      "allowed": [],
+      "forbidden": ["Oportunista", "Voluvel"],
+      "note": "EXEMPLO nao contado como perfil. Housecarl real nao precisa estar aqui: Leal e forcado por DeriveForHousecarl (D-22) mesmo sem entrada. Se listar housecarl aqui, Leal continua forcado e Voluvel e excluido do resto; nunca force Corajoso."
+    },
+    {
+      "editorID": "ExemploInigo",
+      "stableId": "Inigo.esp:1234",
+      "allowed": ["Leal", "Cauteloso", "Sociavel", "Estudioso", "Honrado", "Flexivel"],
+      "forbidden": ["Oportunista", "Ganancioso"],
+      "note": "EXEMPLO nao contado. Demonstra allowed/forbidden por background; valores ilustrativos apenas."
+    }
+  ]
+}

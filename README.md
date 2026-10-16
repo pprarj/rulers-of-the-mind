@@ -21,6 +21,13 @@ plugin-skse/        SKSE plugin source (C++), when the project has one
 records - design notes, phase logs, decision history - and the development
 tools live in a separate private repository, on purpose.
 
+## Exclusion keyword — `RotM_NoPersonality`
+
+Any actor that carries the keyword **`RotM_NoPersonality`** receives **no traits at all** — `RotM_Derive.DeriveForActor` returns an empty array. The keyword is **public**: any mod may distribute it to its own followers to opt them out. This is the only public contract of Fase 1.
+
+- **FormID (placeholder):** `0x000800` in `RulersOfTheMind.esp` (and `0x000800` in `RulersOfTheMind.esl` as fallback). The `.esp`/`.esl` has not shipped yet; the FormID is reserved and `RotM_Derive.psc` looks it up with `Game.GetFormFromFile(0x000800, "RulersOfTheMind.esp")` then `.esl`. If the form is not found the derivation behaves as if the keyword were absent.
+- **Effect:** derivation returns empty — no poles, no housecarl override, no version branching. See `Scripts/Source/RotM_Derive.psc` → `HasNoPersonality` / `DeriveForActor`.
+
 ## Building
 
 See [DEVELOPMENT.md](DEVELOPMENT.md).

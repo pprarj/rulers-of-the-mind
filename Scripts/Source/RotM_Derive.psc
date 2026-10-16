@@ -1,0 +1,296 @@
+Scriptname RotM_Derive Hidden
+; Rulers of the Mind - Fase 1 - derivacao pura de tracos
+; traco = f(hash(identidade estavel, semente, versao)) -> 2-3 polos, nunca mesmo eixo
+; Identidade estavel = pluginName + ":" + localFormID do ActorBase (sobrevive a reordenacao e a ESL)
+; Hash = (h * 31 + c) & 0x7FFFFFFF, ASCII only, deterministico com espelho Python em Dev/Python/RotM_Derive.py
+; D-1 D-29 D-30 D-36 D-37 D-41
+
+; Returns stable identity "PluginName:localID" for the actor's base.
+; Uses plugin name + local FormID, not raw FormID, so reordering load order does not change it.
+; For ESL (high byte 0xFE): local = low 12 bits, light index = bits 12..23
+string Function GetStableIdentity(Actor akActor) global
+    if akActor == None
+        return ""
+    endif
+    ActorBase akBase = akActor.GetActorBase()
+    if akBase == None
+        return ""
+    endif
+    int fid = akBase.GetFormID()
+    int hi = Math.RightShift(fid, 24)
+    if hi == 0xFE
+        int lightIdx = Math.LogicalAnd(Math.RightShift(fid, 12), 0xFFF)
+        int local = Math.LogicalAnd(fid, 0xFFF)
+        string modName = Game.GetLightModName(lightIdx)
+        if modName == ""
+            modName = Game.GetModName(hi)
+        endif
+        return modName + ":" + local
+    else
+        int local = Math.LogicalAnd(fid, 0x00FFFFFF)
+        string modName = Game.GetModName(hi)
+        return modName + ":" + local
+    endif
+EndFunction
+
+; Pure hash over ASCII string, 31-bit positive. Mirrors Python.
+int Function HashString(string s) global
+    int h = 0
+    int len = StringUtil.GetLength(s)
+    int i = 0
+    while i < len
+        string ch = StringUtil.GetNthChar(s, i)
+        int c = StringUtil.AsOrd(ch)
+        h = Math.LogicalAnd(h * 31 + c, 0x7FFFFFFF)
+        i += 1
+    endWhile
+    return h
+EndFunction
+
+; Hash of stableId + "|" + seed + "|" + version
+int Function HashIdentity(string stableId, int seed, int version) global
+    string s = stableId + "|" + seed + "|" + version
+    return HashString(s)
+EndFunction
+
+; Returns 2 or 3
+int Function GetTraitCount(int hash) global
+    return 2 + Math.LogicalAnd(hash, 1)
+EndFunction
+
+; Returns array of pole ids (e.g. "Ganancioso") derived from stableId/seed/version.
+; filters: if allowed not empty, only those poles may appear; forbidden removes poles; never picks two from same axis.
+; Pure: no keyword, no housecarl logic here. Use DeriveWithHousecarl for D-22.
+string[] Function DeriveTraits(string stableId, int seed, int version, string[] allowed, string[] forbidden) global
+    if stableId == ""
+        return Utility.CreateStringArray(0)
+    endif
+    int h = HashIdentity(stableId, seed, version)
+    int count = GetTraitCount(h)
+    ; Build pool of 20 poles grouped by axis index 0..9, each axis has 2 poles
+    ; Axis 1:0 Ganancioso(0) Desapegado(1) 2: Honrado Oportunista ... 10: Corajoso Covarde
+    string[] allPoles = new string[20]
+    allPoles[0] = "Ganancioso"
+    allPoles[1] = "Desapegado"
+    allPoles[2] = "Honrado"
+    allPoles[3] = "Oportunista"
+    allPoles[4] = "Cauteloso"
+    allPoles[5] = "Temerario"
+    allPoles[6] = "Orgulhoso"
+    allPoles[7] = "Humilde"
+    allPoles[8] = "Leal"
+    allPoles[9] = "Voluvel"
+    allPoles[10] = "Estudioso"
+    allPoles[11] = "Pratico"
+    allPoles[12] = "Sociavel"
+    allPoles[13] = "Arisco"
+    allPoles[14] = "Glutao"
+    allPoles[15] = "Frugal"
+    allPoles[16] = "Exigente"
+    allPoles[17] = "Flexivel"
+    allPoles[18] = "Corajoso"
+    allPoles[19] = "Covarde"
+
+    ; Filter by allowed/forbidden at pole level
+    ; If allowed is non-empty, a pole must be in allowed; if forbidden contains it, skip.
+    bool hasAllow = allowed != None && allowed.Length > 0
+    bool hasForbid = forbidden != None && forbidden.Length > 0
+
+    ; Track which axes are still available (indices 0..9)
+    int[] availAxes = Utility.CreateIntArray(10)
+    int availCount = 0
+    int ax = 0
+    while ax < 10
+        ; check if this axis has at least one pole not forbidden and (if allow) allowed
+        bool axisHasCandidate = false
+        int p = 0
+        while p < 2
+            int poleIdx = ax * 2 + p
+            string pole = allPoles[poleIdx]
+            bool inAllow = !hasAllow
+            if hasAllow
+                int k = 0
+                while k < allowed.Length
+                    if allowed[k] == pole
+                        inAllow = true
+                    endif
+                    k += 1
+                endWhile
+            endif
+            bool inForbid = false
+            if hasForbid
+                int k = 0
+                while k < forbidden.Length
+                    if forbidden[k] == pole
+                        inForbid = true
+                    endif
+                    k += 1
+                endWhile
+            endif
+            if inAllow && !inForbid
+                axisHasCandidate = true
+            endif
+            p += 1
+        endWhile
+        if axisHasCandidate
+            availAxes[availCount] = ax
+            availCount += 1
+        endif
+        ax += 1
+    endWhile
+
+    if availCount < count
+        count = availCount
+    endif
+    if count <= 0
+        return Utility.CreateStringArray(0)
+    endif
+
+    string[] result = Utility.CreateStringArray(count)
+    int cur = h
+    ; advance once so count bit does not bias first pick
+    cur = Math.LogicalAnd(cur * 1664525 + 1013904223, 0x7FFFFFFF)
+    int picked = 0
+    while picked < count
+        int r = availCount - picked
+        ; remaining available axes are in availAxes[0 .. availCount-1] but first 'picked' have been swapped out
+        ; Simple: pick index in remaining window [picked, availCount-1] via modulo
+        int pickIdx = picked + (cur % r)
+        ; swap
+        int tmp = availAxes[picked]
+        availAxes[picked] = availAxes[pickIdx]
+        availAxes[pickIdx] = tmp
+        int chosenAxis = availAxes[picked]
+        ; choose side 0 or 1, respecting filter
+        int side = Math.LogicalAnd(Math.RightShift(cur, 16), 1)
+        ; if chosen side is filtered out, flip
+        int candA = chosenAxis * 2 + side
+        int candB = chosenAxis * 2 + (1 - side)
+        string poleA = allPoles[candA]
+        string poleB = allPoles[candB]
+        bool aOk = true
+        bool bOk = true
+        if hasAllow
+            aOk = false
+            bOk = false
+            int k = 0
+            while k < allowed.Length
+                if allowed[k] == poleA
+                    aOk = true
+                endif
+                if allowed[k] == poleB
+                    bOk = true
+                endif
+                k += 1
+            endWhile
+        endif
+        if hasForbid
+            int k = 0
+            while k < forbidden.Length
+                if forbidden[k] == poleA
+                    aOk = false
+                endif
+                if forbidden[k] == poleB
+                    bOk = false
+                endif
+                k += 1
+            endWhile
+        endif
+        string chosenPole
+        if aOk
+            chosenPole = poleA
+        elseif bOk
+            chosenPole = poleB
+        else
+            ; should not happen because axisHasCandidate guaranteed one, but fallback
+            chosenPole = poleA
+        endif
+        result[picked] = chosenPole
+        cur = Math.LogicalAnd(cur * 1664525 + 1013904223, 0x7FFFFFFF)
+        picked += 1
+    endWhile
+    return result
+EndFunction
+
+; Housecarl variant: forces Leal (D-22), never forces Corajoso, remaining 1-2 derived avoiding axis 5
+string[] Function DeriveForHousecarl(string stableId, int seed, int version, string[] allowed, string[] forbidden) global
+    if stableId == ""
+        return Utility.CreateStringArray(0)
+    endif
+    ; Ensure forbidden does not hide Leal; allowed if present must contain Leal or we still force it
+    ; Build extended forbidden that excludes Voluvel? No, Leal forced means Voluvel cannot appear.
+    ; So add Voluvel to forbidden for the remaining picks and remove Leal axis from pool.
+    string[] forbid2 = forbidden
+    ; Derive remaining traits from pool without axis 5 (Leal/Voluvel index 4)
+    ; Create temp allowed/forbidden that exclude axis 5
+    ; Simpler: call DeriveTraits for 1-2 picks then prepend Leal
+    int h = HashIdentity(stableId, seed, version)
+    int total = GetTraitCount(h)
+    int remain = total - 1
+    if remain < 1
+        remain = 1
+    endif
+    ; Build filter that excludes Leal/Voluvel axis for remainder
+    string[] extraForbid
+    if forbidden != None && forbidden.Length > 0
+        extraForbid = Utility.CreateStringArray(forbidden.Length + 2)
+        int i = 0
+        while i < forbidden.Length
+            extraForbid[i] = forbidden[i]
+            i += 1
+        endWhile
+        extraForbid[forbidden.Length] = "Leal"
+        extraForbid[forbidden.Length + 1] = "Voluvel"
+    else
+        extraForbid = Utility.CreateStringArray(2)
+        extraForbid[0] = "Leal"
+        extraForbid[1] = "Voluvel"
+    endif
+    string[] rest = DeriveTraits(stableId, seed, version, allowed, extraForbid)
+    ; Trim rest to remain size if needed (DeriveTraits may return up to 2 due to count logic)
+    int restLen = rest.Length
+    if restLen > remain
+        restLen = remain
+    endif
+    string[] out = Utility.CreateStringArray(restLen + 1)
+    out[0] = "Leal"
+    int i = 0
+    while i < restLen
+        out[i + 1] = rest[i]
+        i += 1
+    endWhile
+    return out
+EndFunction
+
+; Keyword check: returns true if actor has RotM_NoPersonality.
+; Keyword FormID placeholder: 0x000800 in RulersOfTheMind.esp (see README). If keyword not found, returns false.
+bool Function HasNoPersonality(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    Form kw = Game.GetFormFromFile(0x000800, "RulersOfTheMind.esp")
+    if kw == None
+        kw = Game.GetFormFromFile(0x000800, "RulersOfTheMind.esl")
+    endif
+    if kw == None
+        return false
+    endif
+    Keyword k = kw as Keyword
+    if k == None
+        return false
+    endif
+    return akActor.HasKeyword(k)
+EndFunction
+
+; Full entry: returns empty if HasNoPersonality, otherwise Derive (housecarl flag selects variant)
+string[] Function DeriveForActor(Actor akActor, int seed, int version, bool isHousecarl, string[] allowed, string[] forbidden) global
+    if HasNoPersonality(akActor)
+        return Utility.CreateStringArray(0)
+    endif
+    string sid = GetStableIdentity(akActor)
+    if isHousecarl
+        return DeriveForHousecarl(sid, seed, version, allowed, forbidden)
+    else
+        return DeriveTraits(sid, seed, version, allowed, forbidden)
+    endif
+EndFunction

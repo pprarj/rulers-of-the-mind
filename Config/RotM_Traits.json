@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "description": "Tabela de polos de Rulers of the Mind - 10 eixos / 20 polos. Versionada por D-37. Texto o que faz / onde morde copiado da Revisao 25 (Revisao 7 + D-41).",
+  "axes": [
+    {
+      "index": 1,
+      "poles": [
+        {
+          "id": "Ganancioso",
+          "whatItDoes": "saqueia tudo, compra pelo valor, protege o que e caro na troca, fica com tudo na saida",
+          "whereItBites": "autonomia, saida, troca"
+        },
+        {
+          "id": "Desapegado",
+          "whatItDoes": "da de presente, vende barato, devolve tudo",
+          "whereItBites": "autonomia, saida"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "poles": [
+        {
+          "id": "Honrado",
+          "whatItDoes": "nao mexe em cadaver de civil, reprova roubo e assassinato",
+          "whereItBites": "aprovacao, autonomia"
+        },
+        {
+          "id": "Oportunista",
+          "whatItDoes": "saqueia qualquer um, aprova o golpe",
+          "whereItBites": "aprovacao, autonomia"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "poles": [
+        {
+          "id": "Cauteloso",
+          "whatItDoes": "escolhe pelo que protege, dentro da classe dele; estoca pocao e comida; prepara ou compra as proprias pocoes",
+          "whereItBites": "build, autonomia, necessidade"
+        },
+        {
+          "id": "Temerario",
+          "whatItDoes": "escolhe pelo que mata; troca defesa por dano",
+          "whereItBites": "build, autonomia"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "poles": [
+        {
+          "id": "Orgulhoso",
+          "whatItDoes": "reage a ordem, a dispensa e a ser preterido por outro follower",
+          "whereItBites": "aprovacao, troca"
+        },
+        {
+          "id": "Humilde",
+          "whatItDoes": "tolera tudo isso",
+          "whereItBites": "aprovacao"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "poles": [
+        {
+          "id": "Leal",
+          "whatItDoes": "aprovacao cai devagar, e nao vai embora. Polo forcado do housecarl (D-22)",
+          "whereItBites": "aprovacao, saida"
+        },
+        {
+          "id": "Voluvel",
+          "whatItDoes": "cai rapido, sai cedo",
+          "whereItBites": "aprovacao, saida"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "poles": [
+        {
+          "id": "Estudioso",
+          "whatItDoes": "varia skills; le livro; compra tomo e pergaminho; encanta e experimenta",
+          "whereItBites": "build, autonomia"
+        },
+        {
+          "id": "Pratico",
+          "whatItDoes": "uma arma so, a vida inteira",
+          "whereItBites": "build, autonomia"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "poles": [
+        {
+          "id": "Sociavel",
+          "whatItDoes": "fala muito, com o jogador e entre followers",
+          "whereItBites": "aprovacao entre followers, volume de fala"
+        },
+        {
+          "id": "Arisco",
+          "whatItDoes": "cala, e se incomoda com quem fala demais",
+          "whereItBites": "aprovacao entre followers"
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "poles": [
+        {
+          "id": "Glutao",
+          "whatItDoes": "come e bebe mais, reclama cedo, gasta com comida",
+          "whereItBites": "necessidade, carteira"
+        },
+        {
+          "id": "Frugal",
+          "whatItDoes": "aguenta, e poupa",
+          "whereItBites": "necessidade, carteira"
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "poles": [
+        {
+          "id": "Exigente",
+          "whatItDoes": "so o topo: dorme em pousada, come e bebe caro, quer o melhor equipamento - e paga da carteira dele",
+          "whereItBites": "autonomia de compra, necessidade, aprovacao"
+        },
+        {
+          "id": "Flexivel",
+          "whatItDoes": "se adapta a situacao",
+          "whereItBites": "autonomia, necessidade"
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "poles": [
+        {
+          "id": "Corajoso",
+          "whatItDoes": "encara o que estiver na frente; desaprova fuga, suborno e briga evitada",
+          "whereItBites": "autonomia, aprovacao, build"
+        },
+        {
+          "id": "Covarde",
+          "whatItDoes": "recua em combate desfavoravel, mantem distancia, hesita em entrar; mais propenso a sair depois de quase morrer",
+          "whereItBites": "autonomia, saida, build"
+        }
+      ]
+    }
+  ]
+}
