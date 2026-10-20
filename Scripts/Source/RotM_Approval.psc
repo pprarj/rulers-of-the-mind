@@ -1,9 +1,15 @@
-Scriptname RotM_Approval Hidden
-; Rulers of the Mind - Fase 4 E1 - contador de aprovacao por follower persistido (sem NFF)
-; Persistencia via JsonUtil sob RulersOfTheMind key approval_<pluginName:localID>
-; Range -100..100, default 0, clamp. Identidade estavel pluginName:localID via RotM_Derive.
-; Nao le Regard do NFF (D-11). Save/reload preserva (JsonUtil auto-save on savegame).
-; D-11/D-24, Revisao 25/26
+Scriptname RotM_Approval extends Quest Hidden
+; Rulers of the Mind - Fase 4 E1+E2 - contador de aprovacao por follower persistido (sem NFF) + sobe/desce BG3
+; E1: Persistencia via JsonUtil sob RulersOfTheMind key approval_<pluginName:localID>
+;     Range -100..100, default 0, clamp. Identidade estavel pluginName:localID via RotM_Derive.
+;     Nao le Regard do NFF (D-11). Save/reload preserva (JsonUtil auto-save on savegame).
+;     D-11/D-24, Revisao 25/26
+; E2: BG3-style up/down por eventos vanilla sem polling - dois eventos Story Manager:
+;     +10 OnStoryPlayerGetsFavor (favor_earned, ex.: doar ouro a mendigo/ajuda)
+;     -15 OnStoryCrimeGold (crime_gold, ex.: crime com multa)
+;     Aplica a todos os followers atuais via RotM_Follower.GetFollowers(), clampa -100..100,
+;     loga RotM_Approval: delta=<n> new=<m> reason=<tag> em Papyrus.0.log via ModApprovalWithReason.
+;     Sem polling, so evento. Mesmo arquivo E1, sem refazer E1.
 
 ; ---- file / key ----
 
@@ -218,4 +224,96 @@ EndFunction
 Function TraceApprovalByStableId(string stableId, string tag) global
     int v = GetApprovalByStableId(stableId)
     Debug.Trace("RotM_Approval: " + tag + " sid=" + stableId + " approval=" + v)
+EndFunction
+
+; ============================================================
+; E2 - sobe e desce BG3 por eventos vanilla sem polling
+; ============================================================
+; Dois eventos Story Manager observaveis sem quest:
+;   OnStoryPlayerGetsFavor -> +10 reason=favor_earned  (doar ouro a mendigo / ajuda)
+;   OnStoryCrimeGold       -> -15 reason=crime_gold    (crime com multa)
+; Sem polling: Quest script recebe o evento e aplica a todos os followers atuais.
+; Como o script estende Quest, ele precisa estar anexado a uma quest
+; running (a que o ESP/ESM fornecer). Os eventos sao dispatch do Story Manager
+; para TODAS as quests running, sem vinculo a quest especifica, entao o
+; filtering e opcional - aplica sempre que o evento chega.
+; As funcoes de classe (global) tambem funcionam sem quest instance:
+; o teste pode chamar ApplyFavorEarned / ApplyCrimeGold diretamente via CGF.
+; ============================================================
+
+; ---- deltas ----
+
+int Function GetFavorDelta() global
+    return 10
+EndFunction
+
+int Function GetCrimeDelta() global
+    return -15
+EndFunction
+
+string Function GetFavorReason() global
+    return "favor_earned"
+EndFunction
+
+string Function GetCrimeReason() global
+    return "crime_gold"
+EndFunction
+
+; ---- apply to all current followers ----
+
+Function ApplyApprovalDeltaToFollowers(int delta, string reason) global
+    Actor[] followers = RotM_Follower.GetFollowers()
+    int i = 0
+    while i < followers.Length
+        Actor a = followers[i]
+        if a
+            ModApprovalWithReason(a, delta, reason)
+        endif
+        i += 1
+    endWhile
+    Debug.Trace("RotM_Approval: apply delta=" + delta + " reason=" + reason + " followers=" + followers.Length)
+EndFunction
+
+Function ApplyFavorEarned() global
+    ApplyApprovalDeltaToFollowers(GetFavorDelta(), GetFavorReason())
+EndFunction
+
+Function ApplyCrimeGold() global
+    ApplyApprovalDeltaToFollowers(GetCrimeDelta(), GetCrimeReason())
+EndFunction
+
+; ---- Quest event handlers (instance, nao global) ----
+
+Event OnStoryPlayerGetsFavor(ObjectReference akActor)
+    ApplyFavorEarned()
+EndEvent
+
+Event OnStoryCrimeGold(ObjectReference akVictim, ObjectReference akCriminal, Form akFaction, int aiGoldAmount, int aiCrime)
+    ApplyCrimeGold()
+EndEvent
+
+; ---- teste/helpers ----
+
+Function TraceFollowersApproval(string tag) global
+    Actor[] followers = RotM_Follower.GetFollowers()
+    int i = 0
+    while i < followers.Length
+        Actor a = followers[i]
+        if a
+            string sid = RotM_Derive.GetStableIdentity(a)
+            int v = GetApproval(a)
+            string name = a.GetDisplayName()
+            if name == ""
+                ActorBase ab = a.GetActorBase()
+                if ab
+                    name = ab.GetName()
+                endif
+            endif
+            Debug.Trace("RotM_Approval: " + tag + " [" + i + "] sid=" + sid + " name=" + name + " approval=" + v)
+        else
+            Debug.Trace("RotM_Approval: " + tag + " [" + i + "] None")
+        endif
+        i += 1
+    endWhile
+    Debug.Trace("RotM_Approval: " + tag + " followers=" + followers.Length)
 EndFunction
