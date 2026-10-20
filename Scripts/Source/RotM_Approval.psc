@@ -1,0 +1,221 @@
+Scriptname RotM_Approval Hidden
+; Rulers of the Mind - Fase 4 E1 - contador de aprovacao por follower persistido (sem NFF)
+; Persistencia via JsonUtil sob RulersOfTheMind key approval_<pluginName:localID>
+; Range -100..100, default 0, clamp. Identidade estavel pluginName:localID via RotM_Derive.
+; Nao le Regard do NFF (D-11). Save/reload preserva (JsonUtil auto-save on savegame).
+; D-11/D-24, Revisao 25/26
+
+; ---- file / key ----
+
+string Function GetApprovalFile() global
+    return "RulersOfTheMind"
+EndFunction
+
+string Function GetApprovalKeyPrefix() global
+    return "approval_"
+EndFunction
+
+string Function GetApprovalKeyForStableId(string stableId) global
+    if stableId == ""
+        return ""
+    endif
+    return "approval_" + stableId
+EndFunction
+
+string Function GetApprovalKey(Actor akActor) global
+    if akActor == None
+        return ""
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return ""
+    endif
+    return GetApprovalKeyForStableId(sid)
+EndFunction
+
+; ---- clamp ----
+
+int Function ClampApproval(int value) global
+    if value < -100
+        return -100
+    elseif value > 100
+        return 100
+    endif
+    return value
+EndFunction
+
+; ---- core get/set/mod ----
+
+int Function GetApprovalByStableId(string stableId) global
+    if stableId == ""
+        Debug.Trace("RotM_Approval: " + stableId + " approval=0 (empty sid)")
+        return 0
+    endif
+    string jFile = GetApprovalFile()
+    string jKey = GetApprovalKeyForStableId(stableId)
+    int v = 0
+    if JsonUtil.HasIntValue(jFile, jKey)
+        v = JsonUtil.GetIntValue(jFile, jKey, 0)
+    else
+        v = 0
+    endif
+    v = ClampApproval(v)
+    Debug.Trace("RotM_Approval: " + stableId + " approval=" + v)
+    return v
+EndFunction
+
+int Function GetApproval(Actor akActor) global
+    if akActor == None
+        Debug.Trace("RotM_Approval: None approval=0")
+        return 0
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        Debug.Trace("RotM_Approval: None approval=0 (no sid)")
+        return 0
+    endif
+    return GetApprovalByStableId(sid)
+EndFunction
+
+int Function SetApprovalByStableId(string stableId, int value) global
+    if stableId == ""
+        Debug.Trace("RotM_Approval: " + stableId + " approval=0 (empty sid set ignored)")
+        return 0
+    endif
+    int clamped = ClampApproval(value)
+    string jFile = GetApprovalFile()
+    string jKey = GetApprovalKeyForStableId(stableId)
+    JsonUtil.SetIntValue(jFile, jKey, clamped)
+    Debug.Trace("RotM_Approval: " + stableId + " approval=" + clamped)
+    return clamped
+EndFunction
+
+int Function SetApproval(Actor akActor, int value) global
+    if akActor == None
+        Debug.Trace("RotM_Approval: None approval=0 (set ignored)")
+        return 0
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        Debug.Trace("RotM_Approval: None approval=0 (no sid set ignored)")
+        return 0
+    endif
+    return SetApprovalByStableId(sid, value)
+EndFunction
+
+int Function ModApprovalByStableId(string stableId, int delta) global
+    if stableId == ""
+        Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=0 (empty sid)")
+        return 0
+    endif
+    int cur = GetApprovalByStableId(stableId)
+    int next = ClampApproval(cur + delta)
+    SetApprovalByStableId(stableId, next)
+    Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=" + next)
+    return next
+EndFunction
+
+int Function ModApproval(Actor akActor, int delta) global
+    if akActor == None
+        Debug.Trace("RotM_Approval: None delta=" + delta + " new=0")
+        return 0
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        Debug.Trace("RotM_Approval: None delta=" + delta + " new=0 (no sid)")
+        return 0
+    endif
+    return ModApprovalByStableId(sid, delta)
+EndFunction
+
+; E2-compatible variant with reason tag for log RotM_Approval: delta=<n> new=<m> reason=<tag>
+int Function ModApprovalWithReasonByStableId(string stableId, int delta, string reason) global
+    if stableId == ""
+        Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=0 reason=" + reason + " (empty sid)")
+        return 0
+    endif
+    int cur = GetApprovalByStableId(stableId)
+    int next = ClampApproval(cur + delta)
+    SetApprovalByStableId(stableId, next)
+    Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=" + next + " reason=" + reason)
+    return next
+EndFunction
+
+int Function ModApprovalWithReason(Actor akActor, int delta, string reason) global
+    if akActor == None
+        Debug.Trace("RotM_Approval: None delta=" + delta + " new=0 reason=" + reason)
+        return 0
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        Debug.Trace("RotM_Approval: None delta=" + delta + " new=0 reason=" + reason + " (no sid)")
+        return 0
+    endif
+    return ModApprovalWithReasonByStableId(sid, delta, reason)
+EndFunction
+
+; ---- helpers ----
+
+bool Function HasApprovalByStableId(string stableId) global
+    if stableId == ""
+        return false
+    endif
+    string jFile = GetApprovalFile()
+    string jKey = GetApprovalKeyForStableId(stableId)
+    return JsonUtil.HasIntValue(jFile, jKey)
+EndFunction
+
+bool Function HasApproval(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    return HasApprovalByStableId(sid)
+EndFunction
+
+bool Function ClearApprovalByStableId(string stableId) global
+    if stableId == ""
+        return false
+    endif
+    string jFile = GetApprovalFile()
+    string jKey = GetApprovalKeyForStableId(stableId)
+    bool ok = JsonUtil.UnsetIntValue(jFile, jKey)
+    Debug.Trace("RotM_Approval: " + stableId + " clear ok=" + ok)
+    return ok
+EndFunction
+
+bool Function ClearApproval(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    return ClearApprovalByStableId(sid)
+EndFunction
+
+; ---- trace ----
+
+Function TraceApproval(Actor akActor, string tag) global
+    string sid = ""
+    if akActor
+        sid = RotM_Derive.GetStableIdentity(akActor)
+    else
+        sid = "None"
+    endif
+    int v = GetApproval(akActor)
+    string name = "None"
+    if akActor
+        name = akActor.GetDisplayName()
+        if name == ""
+            ActorBase ab = akActor.GetActorBase()
+            if ab
+                name = ab.GetName()
+            endif
+        endif
+    endif
+    Debug.Trace("RotM_Approval: " + tag + " sid=" + sid + " name=" + name + " approval=" + v)
+EndFunction
+
+Function TraceApprovalByStableId(string stableId, string tag) global
+    int v = GetApprovalByStableId(stableId)
+    Debug.Trace("RotM_Approval: " + tag + " sid=" + stableId + " approval=" + v)
+EndFunction
