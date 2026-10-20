@@ -1,5 +1,5 @@
 Scriptname RotM_Approval extends Quest Hidden
-; Rulers of the Mind - Fase 4 E1+E2 - contador de aprovacao por follower persistido (sem NFF) + sobe/desce BG3
+; Rulers of the Mind - Fase 4 E1+E2+E3 - contador + BG3 + leal com aprovacao baixa (D-24/P-13)
 ; E1: Persistencia via JsonUtil sob RulersOfTheMind key approval_<pluginName:localID>
 ;     Range -100..100, default 0, clamp. Identidade estavel pluginName:localID via RotM_Derive.
 ;     Nao le Regard do NFF (D-11). Save/reload preserva (JsonUtil auto-save on savegame).
@@ -316,4 +316,99 @@ Function TraceFollowersApproval(string tag) global
         i += 1
     endWhile
     Debug.Trace("RotM_Approval: " + tag + " followers=" + followers.Length)
+EndFunction
+
+; ============================================================
+; E3 - leal com aprovacao baixa (D-24 / P-13)
+; ============================================================
+; Housecarl (JobHousecarl 0x2CDBF via RotM_Panel.IsHousecarl) com aprovacao baixa
+; (ex.: -80) FICA (IsFollower permanece true, nao dispensa), mas para de agir
+; por conta propria: ShouldActAutonomously retorna false quando
+; IsHousecarl && approval <= -50 (stub D-7 Fase 5 - saque/compra/venda).
+; GetApprovalResponse retorna "amargo" quando leal+baixa (stub Fase 10 fala).
+; Log: RotM_Approval: <stableId> housecarl=true approval=-80 shouldAct=false response=amargo
+; ============================================================
+
+string Function GetApprovalResponseByStableId(string stableId, bool isHousecarl, int approval) global
+    if isHousecarl && approval <= -50
+        return "amargo"
+    endif
+    return ""
+EndFunction
+
+string Function GetApprovalResponse(Actor akActor) global
+    if akActor == None
+        return ""
+    endif
+    bool isH = RotM_Panel.IsHousecarl(akActor)
+    int ap = GetApproval(akActor)
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    return GetApprovalResponseByStableId(sid, isH, ap)
+EndFunction
+
+bool Function ShouldActAutonomouslyByStableId(string stableId, bool isHousecarl, int approval) global
+    if stableId == ""
+        return true
+    endif
+    if isHousecarl && approval <= -50
+        return false
+    endif
+    return true
+EndFunction
+
+bool Function ShouldActAutonomously(Actor akActor) global
+    if akActor == None
+        return true
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return true
+    endif
+    bool isH = RotM_Panel.IsHousecarl(akActor)
+    int ap = GetApproval(akActor)
+    bool shouldAct = ShouldActAutonomouslyByStableId(sid, isH, ap)
+    string resp = GetApprovalResponseByStableId(sid, isH, ap)
+    string isHStr = "false"
+    if isH
+        isHStr = "true"
+    endif
+    string shouldStr = "false"
+    if shouldAct
+        shouldStr = "true"
+    endif
+    Debug.Trace("RotM_Approval: " + sid + " housecarl=" + isHStr + " approval=" + ap + " shouldAct=" + shouldStr + " response=" + resp)
+    return shouldAct
+EndFunction
+
+Function TraceE3(Actor akActor, string tag) global
+    string sid = ""
+    if akActor
+        sid = RotM_Derive.GetStableIdentity(akActor)
+    else
+        sid = "None"
+    endif
+    bool isH = false
+    if akActor
+        isH = RotM_Panel.IsHousecarl(akActor)
+    endif
+    int ap = GetApproval(akActor)
+    bool shouldAct = ShouldActAutonomously(akActor)
+    string resp = GetApprovalResponse(akActor)
+    bool isF = false
+    if akActor
+        isF = RotM_Follower.IsFollower(akActor)
+    endif
+    string isHStr = "false"
+    if isH
+        isHStr = "true"
+    endif
+    string shouldStr = "false"
+    if shouldAct
+        shouldStr = "true"
+    endif
+    string isFStr = "false"
+    if isF
+        isFStr = "true"
+    endif
+    Debug.Trace("RotM_Approval: " + tag + " sid=" + sid + " housecarl=" + isHStr + " approval=" + ap + " shouldAct=" + shouldStr + " response=" + resp + " isFollower=" + isFStr)
 EndFunction
