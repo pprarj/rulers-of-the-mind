@@ -1,5 +1,5 @@
 Scriptname RotM_Panel Hidden
-; Rulers of the Mind - Fase 3 E1+E2 - quadro via WebUI do Lodestone (D-27) + secao de traco (D-1/D-22)
+; Rulers of the Mind - Fase 3 E1+E2+E3 - quadro via WebUI do Lodestone (D-27) + secao de traco (D-1/D-22) + gatilho antes de recrutar e omissao Follower Stats (D-26)
 ; E1: Hidden cria view quando WebUIAvailable, aguarda WebUIIsViewReady,
 ; chama WebUICall/Show/Hide, registra WebUIRegisterListener para fechar.
 ; Backend escolhido pelo Lodestone (Meridian preferido, Prisma fallback - fronteira 9).
@@ -9,6 +9,10 @@ Scriptname RotM_Panel Hidden
 ; + semente + versao), Housecarl Leal forcado (D-22), keyword RotM_NoPersonality 0x800
 ; oculta secao, whatItDoes/whereItBites de RotM_Traits.json v1. JSON via WebUICall.
 ; Acrescenta secao sem refazer E1 - quadro acumula secoes.
+; E3: gatilho - falar com ator antes de recrutar (ainda nao IsFollower) abre mesmo
+; painel via crosshair/dialogo; omissao quando sem Follower Stats / sem follower
+; (mostrar vazio sem crash). Deteccao Follower Stats na abertura do painel
+; (A-16) via Game.GetModByName / GetFormFromFile / IsPluginInstalled sem MCM.
 
 ; ---- constants ----
 
@@ -327,6 +331,196 @@ bool Function ShowTraitsPanel(Actor akActor, string titleOverride, string subtit
     string json = BuildPanelJson(akActor, titleOverride, subtitleOverride)
     LogMsg("ShowTraitsPanel stableId=" + RotM_Derive.GetStableIdentity(akActor) + " isHousecarl=" + IsHousecarl(akActor) + " hasNoPers=" + RotM_Derive.HasNoPersonality(akActor) + " jsonLen=" + StringUtil.GetLength(json))
     return ShowPanel(json)
+EndFunction
+
+; ==== Fase 3 E3 - gatilho antes de recrutar + omissao Follower Stats (D-26/A-16) ====
+; Gatilho: falar com ator ainda nao IsFollower abre mesmo painel com secao de traco.
+; Omissao: na abertura do painel detecta Follower Stats via GetModByName/GetFormFromFile
+; /IsPluginInstalled (sem MCM). Havendo, omite vida/magicka/vigor/nivel/skills -
+; campos duplicados (Revisao 1); onde dado dele e contexto para dado nosso, fica.
+; Sem follower (akActor==None) mostra vazio sem crash; sem Follower Stats mostra tudo.
+
+string[] Function GetFollowerStatsCandidates() global
+    string[] a = new string[4]
+    a[0] = "FollowerStats.esp"
+    a[1] = "Follower Stats.esp"
+    a[2] = "FollowerStats.esl"
+    a[3] = "Follower Stats.esl"
+    return a
+EndFunction
+
+bool Function HasFollowerStats() global
+    string[] cands = GetFollowerStatsCandidates()
+    int i = 0
+    while i < cands.Length
+        string cand = cands[i]
+        if cand != ""
+            int idx = Game.GetModByName(cand)
+            if idx != 255
+                LogMsg("HasFollowerStats true via GetModByName " + cand + " idx=" + idx)
+                return true
+            endif
+            int lidx = Game.GetLightModByName(cand)
+            if lidx != -1
+                LogMsg("HasFollowerStats true via GetLightModByName " + cand + " idx=" + lidx)
+                return true
+            endif
+            Form f = Game.GetFormFromFile(0x00000800, cand)
+            if f != None
+                LogMsg("HasFollowerStats true via GetFormFromFile " + cand)
+                return true
+            endif
+            if Game.IsPluginInstalled(cand)
+                LogMsg("HasFollowerStats true via IsPluginInstalled " + cand)
+                return true
+            endif
+        endif
+        i += 1
+    endWhile
+    LogMsg("HasFollowerStats false")
+    return false
+EndFunction
+
+bool Function ShouldOmitStats() global
+    return HasFollowerStats()
+EndFunction
+
+; Leitura de actor value segura (None -> 0.0)
+float Function GetAVSafe(Actor akActor, string avName) global
+    if akActor == None
+        return 0.0
+    endif
+    return akActor.GetActorValue(avName)
+EndFunction
+
+int Function GetLevelSafe(Actor akActor) global
+    if akActor == None
+        return 0
+    endif
+    return akActor.GetLevel()
+EndFunction
+
+; Monta fragmento stats JSON; quando omit==true retorna omit marker sem valores
+; Forma: {"omit":true} ou {"omit":false,"health":..,"magicka":..,"stamina":..,"level":..,"empty":bool}
+string Function BuildStatsJson(Actor akActor, bool omit) global
+    if akActor == None
+        if omit
+            return "{\"omit\":true,\"empty\":true}"
+        endif
+        return "{\"omit\":false,\"empty\":true,\"health\":0,\"magicka\":0,\"stamina\":0,\"level\":0}"
+    endif
+    if omit
+        return "{\"omit\":true,\"empty\":false}"
+    endif
+    float h = GetAVSafe(akActor, "Health")
+    float m = GetAVSafe(akActor, "Magicka")
+    float s = GetAVSafe(akActor, "Stamina")
+    int lvl = GetLevelSafe(akActor)
+    return "{\"omit\":false,\"empty\":false,\"health\":" + h + ",\"magicka\":" + m + ",\"stamina\":" + s + ",\"level\":" + lvl + "}"
+EndFunction
+
+; BuildPanelJson estendido com omissao/stats/empty e hasFollowerStats.
+; Reusa BuildPanelJson base e injeta chaves adicionais antes do '}' final.
+string Function BuildPanelJsonE3(Actor akActor, string titleOverride, string subtitleOverride) global
+    string baseJson = BuildPanelJson(akActor, titleOverride, subtitleOverride)
+    bool hasStats = HasFollowerStats()
+    bool omit = hasStats
+    string hasStr = "false"
+    if hasStats
+        hasStr = "true"
+    endif
+    string omitStr = "false"
+    if omit
+        omitStr = "true"
+    endif
+    bool empty = (akActor == None)
+    string emptyStr = "false"
+    if empty
+        emptyStr = "true"
+    endif
+    string statsFrag = BuildStatsJson(akActor, omit)
+    ; injeta antes do } final: , "hasFollowerStats":bool,"omitStats":bool,"empty":bool,"stats":{...}
+    int len = StringUtil.GetLength(baseJson)
+    string inner = StringUtil.Substring(baseJson, 0, len - 1)
+    string ext = inner + ",\"hasFollowerStats\":" + hasStr + ",\"omitStats\":" + omitStr + ",\"empty\":" + emptyStr + ",\"stats\":" + statsFrag + "}"
+    LogMsg("BuildPanelJsonE3 ak=" + emptyStr + " hasStats=" + hasStr + " omit=" + omitStr)
+    return ext
+EndFunction
+
+; Gatilho principal: abrir painel para ator (None mostra vazio sem crash).
+; Usado por hotkey/comando do Lodestone e por dialogo/ativacao antes de recrutar.
+bool Function TryOpenForActor(Actor akActor) global
+    string name = "None"
+    if akActor
+        name = akActor.GetDisplayName()
+        if name == ""
+            ActorBase ab = akActor.GetActorBase()
+            if ab
+                name = ab.GetName()
+            endif
+        endif
+    endif
+    bool hasStats = HasFollowerStats()
+    string hasStr = "false"
+    if hasStats
+        hasStr = "true"
+    endif
+    LogMsg("TryOpenForActor ak=" + name + " hasStats=" + hasStr)
+    string payload = BuildPanelJsonE3(akActor, "", "")
+    bool ok = ShowPanel(payload)
+    string okStr = "false"
+    if ok
+        okStr = "true"
+    endif
+    LogMsg("TryOpenForActor result ok=" + okStr + " ak=" + name)
+    return ok
+EndFunction
+
+bool Function TryOpenForCrosshair() global
+    ObjectReference refr = Game.GetCurrentCrosshairRef()
+    Actor ak = refr as Actor
+    string kind = "None"
+    if ak
+        kind = "Actor"
+    elseif refr
+        kind = "Ref"
+    endif
+    LogMsg("TryOpenForCrosshair kind=" + kind)
+    return TryOpenForActor(ak)
+EndFunction
+
+bool Function TryOpenForDialogue(Actor akSpeaker) global
+    string name = "None"
+    if akSpeaker
+        name = akSpeaker.GetDisplayName()
+    endif
+    LogMsg("TryOpenForDialogue speaker=" + name)
+    return TryOpenForActor(akSpeaker)
+EndFunction
+
+Function TraceTrigger(Actor akActor, string tag) global
+    string name = "None"
+    if akActor
+        name = akActor.GetDisplayName()
+        if name == ""
+            ActorBase ab = akActor.GetActorBase()
+            if ab
+                name = ab.GetName()
+            endif
+        endif
+    endif
+    bool hasStats = HasFollowerStats()
+    string hasStr = "false"
+    if hasStats
+        hasStr = "true"
+    endif
+    LogMsg("TraceTrigger tag=" + tag + " ak=" + name + " hasStats=" + hasStr)
+    bool ok = TryOpenForActor(akActor)
+    string okStr = "false"
+    if ok
+        okStr = "true"
+    endif
+    LogMsg("TraceTrigger result ok=" + okStr + " tag=" + tag)
 EndFunction
 
 ; ---- helpers ----
