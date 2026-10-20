@@ -1,10 +1,14 @@
 Scriptname RotM_Panel Hidden
-; Rulers of the Mind - Fase 3 E1 - quadro via WebUI do Lodestone (D-27)
-; Hidden cria view quando WebUIAvailable, aguarda WebUIIsViewReady,
+; Rulers of the Mind - Fase 3 E1+E2 - quadro via WebUI do Lodestone (D-27) + secao de traco (D-1/D-22)
+; E1: Hidden cria view quando WebUIAvailable, aguarda WebUIIsViewReady,
 ; chama WebUICall/Show/Hide, registra WebUIRegisterListener para fechar.
 ; Backend escolhido pelo Lodestone (Meridian preferido, Prisma fallback - fronteira 9).
 ; Sem C++ proprio, so Papyrus via Lodestone.psc WebUI* (1048-1403).
 ; G4: um painel por vez, sem tomar foco (nao chama WebUIFocusView).
+; E2: secao de traco - 2-3 polos nunca mesmo eixo via RotM_Derive (pluginName:localID
+; + semente + versao), Housecarl Leal forcado (D-22), keyword RotM_NoPersonality 0x800
+; oculta secao, whatItDoes/whereItBites de RotM_Traits.json v1. JSON via WebUICall.
+; Acrescenta secao sem refazer E1 - quadro acumula secoes.
 
 ; ---- constants ----
 
@@ -30,6 +34,299 @@ EndFunction
 
 string Function GetReadyJs() global
     return "RotMPanelReady"
+EndFunction
+
+; ---- E2: trait config ----
+
+string Function GetTraitsFile() global
+    return "RulersOfTheMind"
+EndFunction
+
+string Function GetTraitsVersionKey() global
+    return "traitsVersion"
+EndFunction
+
+string Function GetSeedKey() global
+    return "seed"
+EndFunction
+
+int Function GetDefaultTraitsVersion() global
+    return 1
+EndFunction
+
+int Function GetTraitsVersion() global
+    string f = GetTraitsFile()
+    if JsonUtil.HasIntValue(f, GetTraitsVersionKey())
+        return JsonUtil.GetIntValue(f, GetTraitsVersionKey(), GetDefaultTraitsVersion())
+    endif
+    return GetDefaultTraitsVersion()
+EndFunction
+
+int Function GetSeed() global
+    string f = GetTraitsFile()
+    if JsonUtil.HasIntValue(f, GetSeedKey())
+        return JsonUtil.GetIntValue(f, GetSeedKey())
+    endif
+    ; first access: generate and persist per-save seed via JsonUtil
+    int s = Utility.RandomInt(1, 2147483647)
+    if s == 0
+        s = 91011
+    endif
+    JsonUtil.SetIntValue(f, GetSeedKey(), s)
+    if !JsonUtil.HasIntValue(f, GetTraitsVersionKey())
+        JsonUtil.SetIntValue(f, GetTraitsVersionKey(), GetDefaultTraitsVersion())
+    endif
+    return s
+EndFunction
+
+Function EnsureSeedAndVersion() global
+    string f = GetTraitsFile()
+    if !JsonUtil.HasIntValue(f, GetSeedKey())
+        int s = Utility.RandomInt(1, 2147483647)
+        if s == 0
+            s = 91011
+        endif
+        JsonUtil.SetIntValue(f, GetSeedKey(), s)
+    endif
+    if !JsonUtil.HasIntValue(f, GetTraitsVersionKey())
+        JsonUtil.SetIntValue(f, GetTraitsVersionKey(), GetDefaultTraitsVersion())
+    endif
+EndFunction
+
+; Housecarl detection via keyword JobHousecarl 0x2CDBF (Skyrim.esm) - A-15
+bool Function IsHousecarl(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    Form kw = Game.GetFormFromFile(0x0002CDBF, "Skyrim.esm")
+    if kw == None
+        return false
+    endif
+    Keyword k = kw as Keyword
+    if k == None
+        return false
+    endif
+    return akActor.HasKeyword(k)
+EndFunction
+
+; whatItDoes / whereItBites lookup - espelho de RotM_Traits.json v1 (10 eixos 20 polos)
+; Fonte canonica: rotm-src/Config/RotM_Traits.json ; texto copiado sem alteracao semantica
+; ASCII puro - sem acento no literal (Papyrus ascii padrao)
+string Function GetWhatItDoes(string poleId) global
+    if poleId == "Ganancioso"
+        return "saqueia tudo, compra pelo valor, protege o que e caro na troca, fica com tudo na saida"
+    elseif poleId == "Desapegado"
+        return "da de presente, vende barato, devolve tudo"
+    elseif poleId == "Honrado"
+        return "nao mexe em cadaver de civil, reprova roubo e assassinato"
+    elseif poleId == "Oportunista"
+        return "saqueia qualquer um, aprova o golpe"
+    elseif poleId == "Cauteloso"
+        return "escolhe pelo que protege, dentro da classe dele; estoca pocao e comida; prepara ou compra as proprias pocoes"
+    elseif poleId == "Temerario"
+        return "escolhe pelo que mata; troca defesa por dano"
+    elseif poleId == "Orgulhoso"
+        return "reage a ordem, a dispensa e a ser preterido por outro follower"
+    elseif poleId == "Humilde"
+        return "tolera tudo isso"
+    elseif poleId == "Leal"
+        return "aprovacao cai devagar, e nao vai embora. Polo forcado do housecarl (D-22)"
+    elseif poleId == "Voluvel"
+        return "cai rapido, sai cedo"
+    elseif poleId == "Estudioso"
+        return "varia skills; le livro; compra tomo e pergaminho; encanta e experimenta"
+    elseif poleId == "Pratico"
+        return "uma arma so, a vida inteira"
+    elseif poleId == "Sociavel"
+        return "fala muito, com o jogador e entre followers"
+    elseif poleId == "Arisco"
+        return "cala, e se incomoda com quem fala demais"
+    elseif poleId == "Glutao"
+        return "come e bebe mais, reclama cedo, gasta com comida"
+    elseif poleId == "Frugal"
+        return "aguenta, e poupa"
+    elseif poleId == "Exigente"
+        return "so o topo: dorme em pousada, come e bebe caro, quer o melhor equipamento - e paga da carteira dele"
+    elseif poleId == "Flexivel"
+        return "se adapta a situacao"
+    elseif poleId == "Corajoso"
+        return "encara o que estiver na frente; desaprova fuga, suborno e briga evitada"
+    elseif poleId == "Covarde"
+        return "recua em combate desfavoravel, mantem distancia, hesita em entrar; mais propenso a sair depois de quase morrer"
+    endif
+    return ""
+EndFunction
+
+string Function GetWhereItBites(string poleId) global
+    if poleId == "Ganancioso"
+        return "autonomia, saida, troca"
+    elseif poleId == "Desapegado"
+        return "autonomia, saida"
+    elseif poleId == "Honrado"
+        return "aprovacao, autonomia"
+    elseif poleId == "Oportunista"
+        return "aprovacao, autonomia"
+    elseif poleId == "Cauteloso"
+        return "build, autonomia, necessidade"
+    elseif poleId == "Temerario"
+        return "build, autonomia"
+    elseif poleId == "Orgulhoso"
+        return "aprovacao, troca"
+    elseif poleId == "Humilde"
+        return "aprovacao"
+    elseif poleId == "Leal"
+        return "aprovacao, saida"
+    elseif poleId == "Voluvel"
+        return "aprovacao, saida"
+    elseif poleId == "Estudioso"
+        return "build, autonomia"
+    elseif poleId == "Pratico"
+        return "build, autonomia"
+    elseif poleId == "Sociavel"
+        return "aprovacao entre followers, volume de fala"
+    elseif poleId == "Arisco"
+        return "aprovacao entre followers"
+    elseif poleId == "Glutao"
+        return "necessidade, carteira"
+    elseif poleId == "Frugal"
+        return "necessidade, carteira"
+    elseif poleId == "Exigente"
+        return "autonomia de compra, necessidade, aprovacao"
+    elseif poleId == "Flexivel"
+        return "autonomia, necessidade"
+    elseif poleId == "Corajoso"
+        return "autonomia, aprovacao, build"
+    elseif poleId == "Covarde"
+        return "autonomia, saida, build"
+    endif
+    return ""
+EndFunction
+
+; ---- E2: JSON helpers (sem JsonUtil write - construcao manual) ----
+
+string Function EscapeJson(string s) global
+    ; Texto dos polos nao contem aspas nem barra; titulo tambem nao em jogo.
+    ; Mantem pass-through para nao custar ramificacao com Find de aspas.
+    return s
+EndFunction
+
+; Build traits JSON array fragment: [{"id":"Leal","whatItDoes":"...","whereItBites":"..."},...]
+string Function BuildTraitsJson(string[] poles) global
+    if poles == None || poles.Length == 0
+        return "[]"
+    endif
+    string out = "["
+    int i = 0
+    while i < poles.Length
+        string pid = poles[i]
+        string what = EscapeJson(GetWhatItDoes(pid))
+        string where = EscapeJson(GetWhereItBites(pid))
+        out += "{\"id\":\"" + pid + "\",\"whatItDoes\":\"" + what + "\",\"whereItBites\":\"" + where + "\"}"
+        if i < poles.Length - 1
+            out += ","
+        endif
+        i += 1
+    endWhile
+    out += "]"
+    return out
+EndFunction
+
+; Resolve allowed/forbidden por RotM_Profiles.json v1 (0 perfis hoje - fallback vazio)
+; Leitura futura: JsonUtil PathMembers em arquivo RulersOfTheMind_Profiles se existir
+string[] Function GetAllowedFor(string stableId) global
+    return Utility.CreateStringArray(0)
+EndFunction
+
+string[] Function GetForbiddenFor(string stableId) global
+    return Utility.CreateStringArray(0)
+EndFunction
+
+; Derive polos para ator usando RotM_Derive + seed + versao + housecarl + keyword
+string[] Function GetPolesForActor(Actor akActor) global
+    if akActor == None
+        return Utility.CreateStringArray(0)
+    endif
+    if RotM_Derive.HasNoPersonality(akActor)
+        return Utility.CreateStringArray(0)
+    endif
+    EnsureSeedAndVersion()
+    int seed = GetSeed()
+    int ver = GetTraitsVersion()
+    bool isH = IsHousecarl(akActor)
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    string[] allowed = GetAllowedFor(sid)
+    string[] forbidden = GetForbiddenFor(sid)
+    return RotM_Derive.DeriveForActor(akActor, seed, ver, isH, allowed, forbidden)
+EndFunction
+
+; Build JSON completo do painel (titulo + secao de traco). Cada exibicao rele versao e semente.
+string Function BuildPanelJson(Actor akActor, string titleOverride, string subtitleOverride) global
+    string title = "Rulers of the Mind"
+    if titleOverride != ""
+        title = titleOverride
+    endif
+    string subtitle = "--"
+    if subtitleOverride != ""
+        subtitle = subtitleOverride
+    elseif akActor != None
+        string nm = akActor.GetDisplayName()
+        if nm == ""
+            ActorBase ab = akActor.GetActorBase()
+            if ab
+                nm = ab.GetName()
+            endif
+        endif
+        if nm != ""
+            subtitle = nm
+        endif
+    endif
+
+    string stableId = ""
+    string fidHex = "0x00000000"
+    bool isH = false
+    bool hasNoPers = false
+    string[] poles = Utility.CreateStringArray(0)
+    if akActor != None
+        stableId = RotM_Derive.GetStableIdentity(akActor)
+        fidHex = stableId
+        isH = IsHousecarl(akActor)
+        hasNoPers = RotM_Derive.HasNoPersonality(akActor)
+        if !hasNoPers
+            poles = GetPolesForActor(akActor)
+        endif
+    endif
+
+    string traitsJson = BuildTraitsJson(poles)
+    string stableEsc = EscapeJson(stableId)
+    string titleEsc = EscapeJson(title)
+    string subtitleEsc = EscapeJson(subtitle)
+
+    string isHStr = "false"
+    if isH
+        isHStr = "true"
+    endif
+    string noPersStr = "false"
+    if hasNoPers
+        noPersStr = "true"
+    endif
+    int ver = GetTraitsVersion()
+    int seed = GetSeed()
+
+    ; traitsHidden true quando keyword presente -> secao oculta
+    string hiddenStr = "false"
+    if hasNoPers
+        hiddenStr = "true"
+    endif
+
+    string json = "{\"title\":\"" + titleEsc + "\",\"subtitle\":\"" + subtitleEsc + "\",\"stableId\":\"" + stableEsc + "\",\"fid\":\"" + fidHex + "\",\"isHousecarl\":" + isHStr + ",\"hasNoPersonality\":" + noPersStr + ",\"traitsHidden\":" + hiddenStr + ",\"traitsVersion\":" + ver + ",\"seed\":" + seed + ",\"traits\":" + traitsJson + "}"
+    return json
+EndFunction
+
+; Show panel para ator - atalho que constroi JSON e chama ShowPanel
+bool Function ShowTraitsPanel(Actor akActor, string titleOverride, string subtitleOverride) global
+    string json = BuildPanelJson(akActor, titleOverride, subtitleOverride)
+    LogMsg("ShowTraitsPanel stableId=" + RotM_Derive.GetStableIdentity(akActor) + " isHousecarl=" + IsHousecarl(akActor) + " hasNoPers=" + RotM_Derive.HasNoPersonality(akActor) + " jsonLen=" + StringUtil.GetLength(json))
+    return ShowPanel(json)
 EndFunction
 
 ; ---- helpers ----
