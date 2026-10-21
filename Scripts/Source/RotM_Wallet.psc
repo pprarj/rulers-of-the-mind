@@ -1,0 +1,650 @@
+Scriptname RotM_Wallet Hidden
+; Rulers of the Mind - Fase 5 - carteira e autonomia economica (D-7/D-8/D-9/D-25)
+; E1: dois contadores por follower, co-save via JsonUtil file RulersOfTheMind
+;     chaves wallet_received_<stableId> / wallet_earned_<stableId> via RotM_Derive.GetStableIdentity
+;     default 0, nao-negativo, clamp. API: GetGoldReceived/Earned/Total, SpendGold earned-first,
+;     GiveGoldFromPlayer (received). Log RotM_Wallet: <stableId> received=<r> earned=<e> total=<t>
+; E2: saque autonomo - quando ShouldActAutonomously autoriza (Fase 4 E3 housecarl 0x2CDBF + approval<=-50)
+;     loot para earned por evento sem polling (funcao chamada por evento, sem loop). Leal bloqueia.
+;     Log RotM_Wallet: loot <stableId> earned+<n> total=<t>
+; E3: compra/venda presencial + recusa/protecao (D-7/D-8/D-9) - so mesma cell/distancia curta e horario
+;     8-20 via GetCurrentGameTime + IsInFaction MerchantFaction 0x51596. Fora -> recusa vendor_closed|too_far
+;     wallet intacta. Debita/credita earned primeiro. D-8: ShouldTrade/IsProtectedItem (equipado/keyword)
+;     como flag; se superficie A-1/A-2 negativa (medida: EquipVeto so equipa, Barter/ContainerMenu sem veto),
+;     entrega flag sem fingir bloqueio (contador puro + pendencia registrada).
+; Revisao 26 mapa linha 5. D-25 dois contadores com earned-first, P-12, A-1/A-2 medidos antes de propor D-8.
+
+; ---- file / keys ----
+
+string Function GetWalletFile() global
+    return "RulersOfTheMind"
+EndFunction
+
+string Function GetReceivedKeyPrefix() global
+    return "wallet_received_"
+EndFunction
+
+string Function GetEarnedKeyPrefix() global
+    return "wallet_earned_"
+EndFunction
+
+string Function GetReceivedKeyForStableId(string stableId) global
+    if stableId == ""
+        return ""
+    endif
+    return "wallet_received_" + stableId
+EndFunction
+
+string Function GetEarnedKeyForStableId(string stableId) global
+    if stableId == ""
+        return ""
+    endif
+    return "wallet_earned_" + stableId
+EndFunction
+
+string Function GetReceivedKey(Actor akActor) global
+    if akActor == None
+        return ""
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return ""
+    endif
+    return GetReceivedKeyForStableId(sid)
+EndFunction
+
+string Function GetEarnedKey(Actor akActor) global
+    if akActor == None
+        return ""
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return ""
+    endif
+    return GetEarnedKeyForStableId(sid)
+EndFunction
+
+; ---- clamp ----
+
+int Function ClampWallet(int value) global
+    if value < 0
+        return 0
+    endif
+    return value
+EndFunction
+
+; ---- core get/set ----
+
+int Function GetGoldReceivedByStableId(string stableId) global
+    if stableId == ""
+        return 0
+    endif
+    string jFile = GetWalletFile()
+    string jKey = GetReceivedKeyForStableId(stableId)
+    int v = 0
+    if JsonUtil.HasIntValue(jFile, jKey)
+        v = JsonUtil.GetIntValue(jFile, jKey, 0)
+    else
+        v = 0
+    endif
+    v = ClampWallet(v)
+    return v
+EndFunction
+
+int Function GetGoldReceived(Actor akActor) global
+    if akActor == None
+        return 0
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return 0
+    endif
+    return GetGoldReceivedByStableId(sid)
+EndFunction
+
+int Function GetGoldEarnedByStableId(string stableId) global
+    if stableId == ""
+        return 0
+    endif
+    string jFile = GetWalletFile()
+    string jKey = GetEarnedKeyForStableId(stableId)
+    int v = 0
+    if JsonUtil.HasIntValue(jFile, jKey)
+        v = JsonUtil.GetIntValue(jFile, jKey, 0)
+    else
+        v = 0
+    endif
+    v = ClampWallet(v)
+    return v
+EndFunction
+
+int Function GetGoldEarned(Actor akActor) global
+    if akActor == None
+        return 0
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return 0
+    endif
+    return GetGoldEarnedByStableId(sid)
+EndFunction
+
+int Function GetGoldTotalByStableId(string stableId) global
+    if stableId == ""
+        return 0
+    endif
+    int r = GetGoldReceivedByStableId(stableId)
+    int e = GetGoldEarnedByStableId(stableId)
+    return r + e
+EndFunction
+
+int Function GetGoldTotal(Actor akActor) global
+    if akActor == None
+        return 0
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return 0
+    endif
+    return GetGoldTotalByStableId(sid)
+EndFunction
+
+Function SetGoldReceivedByStableId(string stableId, int value) global
+    if stableId == ""
+        return
+    endif
+    int clamped = ClampWallet(value)
+    string jFile = GetWalletFile()
+    string jKey = GetReceivedKeyForStableId(stableId)
+    JsonUtil.SetIntValue(jFile, jKey, clamped)
+EndFunction
+
+Function SetGoldEarnedByStableId(string stableId, int value) global
+    if stableId == ""
+        return
+    endif
+    int clamped = ClampWallet(value)
+    string jFile = GetWalletFile()
+    string jKey = GetEarnedKeyForStableId(stableId)
+    JsonUtil.SetIntValue(jFile, jKey, clamped)
+EndFunction
+
+; ---- trace ----
+
+Function TraceWalletByStableId(string stableId, string tag) global
+    int r = GetGoldReceivedByStableId(stableId)
+    int e = GetGoldEarnedByStableId(stableId)
+    int t = r + e
+    Debug.Trace("RotM_Wallet: " + tag + " " + stableId + " received=" + r + " earned=" + e + " total=" + t)
+EndFunction
+
+Function TraceWallet(Actor akActor, string tag) global
+    if akActor == None
+        Debug.Trace("RotM_Wallet: " + tag + " None received=0 earned=0 total=0")
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        Debug.Trace("RotM_Wallet: " + tag + " NoneSid received=0 earned=0 total=0")
+        return
+    endif
+    int r = GetGoldReceivedByStableId(sid)
+    int e = GetGoldEarnedByStableId(sid)
+    int t = r + e
+    Debug.Trace("RotM_Wallet: " + sid + " received=" + r + " earned=" + e + " total=" + t + " tag=" + tag)
+EndFunction
+
+; ============================================================
+; E1 - carteira: give, add earned, spend earned-first
+; ============================================================
+
+; Ouro recebido do jogador -> contador received. Nao mexe no inventario vanilla (D-8: intocavel).
+Function GiveGoldFromPlayerByStableId(string stableId, int amount) global
+    if stableId == ""
+        return
+    endif
+    if amount <= 0
+        TraceWalletByStableId(stableId, "give_ignored")
+        return
+    endif
+    int cur = GetGoldReceivedByStableId(stableId)
+    int next = ClampWallet(cur + amount)
+    SetGoldReceivedByStableId(stableId, next)
+    int r = GetGoldReceivedByStableId(stableId)
+    int e = GetGoldEarnedByStableId(stableId)
+    int t = r + e
+    Debug.Trace("RotM_Wallet: " + stableId + " received=" + r + " earned=" + e + " total=" + t + " give+" + amount)
+EndFunction
+
+Function GiveGoldFromPlayer(Actor akActor, int amount) global
+    if akActor == None
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return
+    endif
+    GiveGoldFromPlayerByStableId(sid, amount)
+EndFunction
+
+; Ouro ganho (saque, venda) -> contador earned.
+Function AddEarnedGoldByStableId(string stableId, int amount) global
+    if stableId == ""
+        return
+    endif
+    if amount <= 0
+        TraceWalletByStableId(stableId, "addEarned_ignored")
+        return
+    endif
+    int cur = GetGoldEarnedByStableId(stableId)
+    int next = ClampWallet(cur + amount)
+    SetGoldEarnedByStableId(stableId, next)
+    int r = GetGoldReceivedByStableId(stableId)
+    int e = GetGoldEarnedByStableId(stableId)
+    int t = r + e
+    Debug.Trace("RotM_Wallet: " + stableId + " received=" + r + " earned=" + e + " total=" + t + " earned+" + amount)
+EndFunction
+
+Function AddEarnedGold(Actor akActor, int amount) global
+    if akActor == None
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return
+    endif
+    AddEarnedGoldByStableId(sid, amount)
+EndFunction
+
+; Gasta gold: earned primeiro, depois received. Retorna true se tinha saldo suficiente.
+bool Function SpendGoldByStableId(string stableId, int amount) global
+    if stableId == ""
+        return false
+    endif
+    if amount <= 0
+        return true
+    endif
+    int r = GetGoldReceivedByStableId(stableId)
+    int e = GetGoldEarnedByStableId(stableId)
+    int t = r + e
+    if amount > t
+        Debug.Trace("RotM_Wallet: " + stableId + " received=" + r + " earned=" + e + " total=" + t + " spend_fail amount=" + amount)
+        return false
+    endif
+    int fromEarned = amount
+    if fromEarned > e
+        fromEarned = e
+    endif
+    int fromReceived = amount - fromEarned
+    int newE = e - fromEarned
+    int newR = r - fromReceived
+    SetGoldEarnedByStableId(stableId, newE)
+    SetGoldReceivedByStableId(stableId, newR)
+    int r2 = GetGoldReceivedByStableId(stableId)
+    int e2 = GetGoldEarnedByStableId(stableId)
+    int t2 = r2 + e2
+    Debug.Trace("RotM_Wallet: " + stableId + " received=" + r2 + " earned=" + e2 + " total=" + t2 + " spend-" + amount + " fromEarned=" + fromEarned + " fromReceived=" + fromReceived)
+    return true
+EndFunction
+
+bool Function SpendGold(Actor akActor, int amount) global
+    if akActor == None
+        return false
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return false
+    endif
+    return SpendGoldByStableId(sid, amount)
+EndFunction
+
+; Limpa carteira (para teste/isolamento). Nao e saida D-19.
+bool Function ClearWalletByStableId(string stableId) global
+    if stableId == ""
+        return false
+    endif
+    string jFile = GetWalletFile()
+    string kR = GetReceivedKeyForStableId(stableId)
+    string kE = GetEarnedKeyForStableId(stableId)
+    bool okR = JsonUtil.UnsetIntValue(jFile, kR)
+    bool okE = JsonUtil.UnsetIntValue(jFile, kE)
+    Debug.Trace("RotM_Wallet: " + stableId + " clear received=" + okR + " earned=" + okE)
+    return okR || okE
+EndFunction
+
+bool Function ClearWallet(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return false
+    endif
+    return ClearWalletByStableId(sid)
+EndFunction
+
+; ============================================================
+; E2 - saque autonomo (D-7) por evento sem polling
+; ============================================================
+; Evento sem polling: funcao chamada por evento (ex.: loot, OnItemAdded do container,
+; ou gatilho de autonomia). Nao ha RegisterForUpdate/Wait. O gating e ShouldActAutonomously
+; (Fase 4 E3: housecarl com approval<=-50 -> false). Leal bloqueado.
+; Se o traco futuro parametrizar saque, esta funcao ganha peso; hoje e traco stub (aprovacao).
+
+bool Function TryAutoLootGoldByStableId(string stableId, bool isHousecarl, int approval, int amount) global
+    if stableId == ""
+        return false
+    endif
+    if amount <= 0
+        return false
+    endif
+    bool canAct = RotM_Approval.ShouldActAutonomouslyByStableId(stableId, isHousecarl, approval)
+    if !canAct
+        int r = GetGoldReceivedByStableId(stableId)
+        int e = GetGoldEarnedByStableId(stableId)
+        int t = r + e
+        Debug.Trace("RotM_Wallet: loot " + stableId + " blocked approval=" + approval + " housecarl=" + isHousecarl + " total=" + t)
+        return false
+    endif
+    AddEarnedGoldByStableId(stableId, amount)
+    int r2 = GetGoldReceivedByStableId(stableId)
+    int e2 = GetGoldEarnedByStableId(stableId)
+    int t2 = r2 + e2
+    Debug.Trace("RotM_Wallet: loot " + stableId + " earned+" + amount + " total=" + t2)
+    return true
+EndFunction
+
+bool Function TryAutoLootGold(Actor akFollower, int amount) global
+    if akFollower == None
+        return false
+    endif
+    if amount <= 0
+        return false
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akFollower)
+    if sid == ""
+        return false
+    endif
+    bool isH = RotM_Panel.IsHousecarl(akFollower)
+    int ap = RotM_Approval.GetApproval(akFollower)
+    return TryAutoLootGoldByStableId(sid, isH, ap, amount)
+EndFunction
+
+; Variante direta para teste: aplica loot sem passar por ShouldAct (usar com controle).
+Function AddLootGoldForTestByStableId(string stableId, int amount) global
+    AddEarnedGoldByStableId(stableId, amount)
+    int r = GetGoldReceivedByStableId(stableId)
+    int e = GetGoldEarnedByStableId(stableId)
+    int t = r + e
+    Debug.Trace("RotM_Wallet: loot " + stableId + " earned+" + amount + " total=" + t + " test")
+EndFunction
+
+; ============================================================
+; E3 - compra/venda presencial + recusa/protecao (D-7/D-8/D-9)
+; ============================================================
+; D-9: so presencial, vendedor em horario de trabalho, nunca por script abstraido.
+; Heuristica documentada (criterio): mesma cell OU distancia < 1024, horario 8-20 via
+; Utility.GetCurrentGameTime (dias *24), e vendedor IsInFaction JobMerchantFaction 0x51596.
+; Fora -> recusa vendor_closed|too_far|no_vendor, wallet intacta.
+; D-8: ShouldTrade (flag) e IsProtectedItem (equipado/keyword) - se superficie A-1/A-2 negativa,
+; entrega flag sem fingir bloqueio (consumidor decide). Medicao A-1/A-2: EquipVeto so equipa
+; (ActorEquipManager::EquipObject), BarterMenu/ContainerMenu/GiftMenu sem veto nativo - ver
+; Dev/Medicao/Fase-5-E1/A1A2-scout.md. Nao ha OnBarterVeto/ContainerVeto em Papyrus.
+
+Faction Function GetMerchantFaction() global
+    Form f = Game.GetFormFromFile(0x00051596, "Skyrim.esm")
+    return f as Faction
+EndFunction
+
+bool Function IsVendor(Actor akVendor) global
+    if akVendor == None
+        return false
+    endif
+    Faction mf = GetMerchantFaction()
+    if mf == None
+        return false
+    endif
+    return akVendor.IsInFaction(mf)
+EndFunction
+
+bool Function IsVendorOpenHours() global
+    float gt = Utility.GetCurrentGameTime()
+    float dayFrac = gt - Math.Floor(gt)
+    float hour = dayFrac * 24.0
+    if hour >= 8.0 && hour < 20.0
+        return true
+    endif
+    return false
+EndFunction
+
+bool Function IsNearby(Actor akFollower, Actor akVendor) global
+    if akFollower == None || akVendor == None
+        return false
+    endif
+    Cell cF = akFollower.GetParentCell()
+    Cell cV = akVendor.GetParentCell()
+    if cF != None && cV != None && cF == cV
+        return true
+    endif
+    float d = akFollower.GetDistance(akVendor)
+    if d < 1024.0
+        return true
+    endif
+    return false
+EndFunction
+
+string Function GetTradeRefusalReason(Actor akFollower, Actor akVendor) global
+    if akVendor == None
+        return "no_vendor"
+    endif
+    if !IsVendor(akVendor)
+        return "no_vendor"
+    endif
+    if !IsVendorOpenHours()
+        return "vendor_closed"
+    endif
+    if !IsNearby(akFollower, akVendor)
+        return "too_far"
+    endif
+    return ""
+EndFunction
+
+bool Function ShouldTrade(Actor akFollower, Actor akVendor) global
+    string reason = GetTradeRefusalReason(akFollower, akVendor)
+    return reason == ""
+EndFunction
+
+bool Function ShouldTradeByStableId(string stableId, Actor akVendor) global
+    ; sem follower Actor nao ha distancia/cell; so checa horario e vendor
+    if akVendor == None
+        return false
+    endif
+    if !IsVendor(akVendor)
+        return false
+    endif
+    if !IsVendorOpenHours()
+        return false
+    endif
+    return true
+EndFunction
+
+; Protecao de valioso: equipado ou keyword cara. Sem veto de container nativo (A-1/A-2 negativa),
+; esta funcao e flag para o consumidor; o bloqueio real e reequip/substitute futuro via EquipVeto
+; quando for equipagem, nao troca.
+bool Function IsProtectedItem(Actor akFollower, Form akItem) global
+    if akFollower == None || akItem == None
+        return false
+    endif
+    if akFollower.IsEquipped(akItem)
+        return true
+    endif
+    ; keyword de valor: ex. ArmorJewelry / Weapon etc pode vir aqui; por ora so equipado protege
+    ; Extensao futura: HasKeyword WornHasKeyword para VendorItemArrow etc
+    return false
+EndFunction
+
+; Compra: follower paga price ao vendor. Debita earned primeiro. So se presencial+horario.
+bool Function TryPurchaseByStableId(string stableId, Actor akVendor, int price) global
+    if stableId == ""
+        return false
+    endif
+    if price <= 0
+        return false
+    endif
+    string vendorId = ""
+    if akVendor
+        vendorId = RotM_Derive.GetStableIdentity(akVendor)
+        if vendorId == ""
+            vendorId = akVendor.GetDisplayName()
+        endif
+    endif
+    ; need follower actor for distance? caller with Actor preferred; this overload keeps horario+vendor
+    bool canTrade = ShouldTradeByStableId(stableId, akVendor)
+    if !canTrade
+        string reason = "vendor_closed"
+        if akVendor && !IsVendor(akVendor)
+            reason = "no_vendor"
+        elseif !IsVendorOpenHours()
+            reason = "vendor_closed"
+        else
+            reason = "too_far_unknown"
+        endif
+        int r = GetGoldReceivedByStableId(stableId)
+        int e = GetGoldEarnedByStableId(stableId)
+        int t = r + e
+        Debug.Trace("RotM_Wallet: barter " + stableId + " vendor=" + vendorId + " ok=0 reason=" + reason + " price=" + price + " total=" + t)
+        return false
+    endif
+    bool ok = SpendGoldByStableId(stableId, price)
+    int r2 = GetGoldReceivedByStableId(stableId)
+    int e2 = GetGoldEarnedByStableId(stableId)
+    int t2 = r2 + e2
+    string okStr = "0"
+    if ok
+        okStr = "1"
+    endif
+    Debug.Trace("RotM_Wallet: barter " + stableId + " vendor=" + vendorId + " ok=" + okStr + " total=" + t2 + " price=" + price)
+    return ok
+EndFunction
+
+bool Function TryPurchase(Actor akFollower, Actor akVendor, int price) global
+    if akFollower == None
+        return false
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akFollower)
+    if sid == ""
+        return false
+    endif
+    string reason = GetTradeRefusalReason(akFollower, akVendor)
+    string vendorId = ""
+    if akVendor
+        vendorId = RotM_Derive.GetStableIdentity(akVendor)
+        if vendorId == ""
+            vendorId = akVendor.GetDisplayName()
+        endif
+        if vendorId == ""
+            vendorId = "vendor"
+        endif
+    else
+        vendorId = "None"
+    endif
+    if reason != ""
+        int r = GetGoldReceivedByStableId(sid)
+        int e = GetGoldEarnedByStableId(sid)
+        int t = r + e
+        Debug.Trace("RotM_Wallet: barter " + sid + " vendor=" + vendorId + " ok=0 reason=" + reason + " price=" + price + " total=" + t)
+        return false
+    endif
+    bool ok = SpendGoldByStableId(sid, price)
+    int r2 = GetGoldReceivedByStableId(sid)
+    int e2 = GetGoldEarnedByStableId(sid)
+    int t2 = r2 + e2
+    string okStr = "0"
+    if ok
+        okStr = "1"
+    endif
+    Debug.Trace("RotM_Wallet: barter " + sid + " vendor=" + vendorId + " ok=" + okStr + " total=" + t2 + " price=" + price)
+    return ok
+EndFunction
+
+; Venda: follower recebe price do vendor (earned). So se presencial+horario.
+bool Function TrySaleByStableId(string stableId, Actor akVendor, int price) global
+    if stableId == ""
+        return false
+    endif
+    if price <= 0
+        return false
+    endif
+    bool canTrade = ShouldTradeByStableId(stableId, akVendor)
+    string vendorId = ""
+    if akVendor
+        vendorId = RotM_Derive.GetStableIdentity(akVendor)
+        if vendorId == ""
+            vendorId = akVendor.GetDisplayName()
+        endif
+    endif
+    if !canTrade
+        string reason = "vendor_closed"
+        if akVendor && !IsVendor(akVendor)
+            reason = "no_vendor"
+        elseif !IsVendorOpenHours()
+            reason = "vendor_closed"
+        endif
+        int r = GetGoldReceivedByStableId(stableId)
+        int e = GetGoldEarnedByStableId(stableId)
+        int t = r + e
+        Debug.Trace("RotM_Wallet: barter " + stableId + " vendor=" + vendorId + " ok=0 reason=" + reason + " sale=" + price + " total=" + t)
+        return false
+    endif
+    AddEarnedGoldByStableId(stableId, price)
+    int r2 = GetGoldReceivedByStableId(stableId)
+    int e2 = GetGoldEarnedByStableId(stableId)
+    int t2 = r2 + e2
+    Debug.Trace("RotM_Wallet: barter " + stableId + " vendor=" + vendorId + " ok=1 total=" + t2 + " sale=" + price)
+    return true
+EndFunction
+
+bool Function TrySale(Actor akFollower, Actor akVendor, int price) global
+    if akFollower == None
+        return false
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akFollower)
+    if sid == ""
+        return false
+    endif
+    string reason = GetTradeRefusalReason(akFollower, akVendor)
+    string vendorId = ""
+    if akVendor
+        vendorId = RotM_Derive.GetStableIdentity(akVendor)
+        if vendorId == ""
+            vendorId = akVendor.GetDisplayName()
+        endif
+        if vendorId == ""
+            vendorId = "vendor"
+        endif
+    else
+        vendorId = "None"
+    endif
+    if reason != ""
+        int r = GetGoldReceivedByStableId(sid)
+        int e = GetGoldEarnedByStableId(sid)
+        int t = r + e
+        Debug.Trace("RotM_Wallet: barter " + sid + " vendor=" + vendorId + " ok=0 reason=" + reason + " sale=" + price + " total=" + t)
+        return false
+    endif
+    AddEarnedGoldByStableId(sid, price)
+    int r2 = GetGoldReceivedByStableId(sid)
+    int e2 = GetGoldEarnedByStableId(sid)
+    int t2 = r2 + e2
+    Debug.Trace("RotM_Wallet: barter " + sid + " vendor=" + vendorId + " ok=1 total=" + t2 + " sale=" + price)
+    return true
+EndFunction
+
+; Alias para criterio: compra/venda generica (legibilidade)
+bool Function TryBarterPurchase(Actor akFollower, Actor akVendor, int price) global
+    return TryPurchase(akFollower, akVendor, price)
+EndFunction
+
+bool Function TryBarterSale(Actor akFollower, Actor akVendor, int price) global
+    return TrySale(akFollower, akVendor, price)
+EndFunction
