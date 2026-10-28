@@ -13,6 +13,10 @@ Scriptname RotM_Panel Hidden
 ; painel via crosshair/dialogo; omissao quando sem Follower Stats / sem follower
 ; (mostrar vazio sem crash). Deteccao Follower Stats na abertura do painel
 ; (A-16) via Game.GetModByName / GetFormFromFile / IsPluginInstalled sem MCM.
+; Fase 6 E3: secao de build e craft (BuildPanelJsonE4) - classe do record do NPC,
+; criterio do polo derivado em texto curto, perks planejados com o papel de cada
+; um, teto por follower e o que ele fabricou. Nada que o Follower Stats ja mostre
+; (D-26): a secao nao repete vida/magicka/vigor/nivel/skills.
 
 ; ---- constants ----
 
@@ -447,6 +451,23 @@ string Function BuildPanelJsonE3(Actor akActor, string titleOverride, string sub
     return ext
 EndFunction
 
+; ==== Fase 6 E3 - secao de build e craft no painel (D-16/D-26) ====
+; Acrescenta a secao SEM refazer E1/E2/E3. O que o Follower Stats ja mostra
+; (vida, magicka, vigor, nivel, skills) continua omitido por ShouldOmitStats;
+; a secao nova traz so o que e nosso: classe (do record), criterio do polo em
+; texto curto, perks planejados com o papel de cada um, teto, e o que o follower
+; fabricou (RotM_Craft). Nenhum campo duplicado do vizinho (D-26).
+string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string subtitleOverride) global
+    string baseJson = BuildPanelJsonE3(akActor, titleOverride, subtitleOverride)
+    string buildFrag = RotM_Build.BuildSectionJson(akActor)
+    string craftFrag = RotM_Craft.BuildCraftSectionJson(akActor)
+    int len = StringUtil.GetLength(baseJson)
+    string inner = StringUtil.Substring(baseJson, 0, len - 1)
+    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + "}"
+    LogMsg("BuildPanelJsonE4 jsonLen=" + StringUtil.GetLength(ext))
+    return ext
+EndFunction
+
 ; Gatilho principal: abrir painel para ator (None mostra vazio sem crash).
 ; Usado por hotkey/comando do Lodestone e por dialogo/ativacao antes de recrutar.
 bool Function TryOpenForActor(Actor akActor) global
@@ -466,7 +487,7 @@ bool Function TryOpenForActor(Actor akActor) global
         hasStr = "true"
     endif
     LogMsg("TryOpenForActor ak=" + name + " hasStats=" + hasStr)
-    string payload = BuildPanelJsonE3(akActor, "", "")
+    string payload = BuildPanelJsonE4(akActor, "", "")
     bool ok = ShowPanel(payload)
     string okStr = "false"
     if ok
