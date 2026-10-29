@@ -12,7 +12,8 @@ Scriptname RotM_Panel Hidden
 ; E3: gatilho - falar com ator antes de recrutar (ainda nao IsFollower) abre mesmo
 ; painel via crosshair/dialogo; omissao quando sem Follower Stats / sem follower
 ; (mostrar vazio sem crash). Deteccao Follower Stats na abertura do painel
-; (A-16) via Game.GetModByName / GetFormFromFile / IsPluginInstalled sem MCM.
+; (A-16) via Game.GetModByName / GetLightModByName / GetFormFromFile /
+; IsPluginInstalled sem MCM (sentinela de ausencia: ver HasFollowerStats).
 ; Fase 6 E3: secao de build e craft (BuildPanelJsonE4) - classe do record do NPC,
 ; criterio do polo derivado em texto curto, perks planejados com o papel de cada
 ; um, teto por follower e o que ele fabricou. Nada que o Follower Stats ja mostre
@@ -346,8 +347,9 @@ EndFunction
 
 ; ==== Fase 3 E3 - gatilho antes de recrutar + omissao Follower Stats (D-26/A-16) ====
 ; Gatilho: falar com ator ainda nao IsFollower abre mesmo painel com secao de traco.
-; Omissao: na abertura do painel detecta Follower Stats via GetModByName/GetFormFromFile
-; /IsPluginInstalled (sem MCM). Havendo, omite vida/magicka/vigor/nivel/skills -
+; Omissao: na abertura do painel detecta Follower Stats via GetModByName /
+; GetLightModByName / GetFormFromFile / IsPluginInstalled (sem MCM). Havendo,
+; omite vida/magicka/vigor/nivel/skills -
 ; campos duplicados (Revisao 1); onde dado dele e contexto para dado nosso, fica.
 ; Sem follower (akActor==None) mostra vazio sem crash; sem Follower Stats mostra tudo.
 
@@ -360,29 +362,52 @@ string[] Function GetFollowerStatsCandidates() global
     return a
 EndFunction
 
+; Deteccao de plugin presente, com o teste de sentinela certo nos QUATRO
+; caminhos. MEDIDO no reteste-c2 (2026-10-29): com o FollowerStats.esp FORA do
+; perfil, o log dizia
+;   HasFollowerStats true via GetLightModByName FollowerStats.esp idx=65535
+; - o GetLightModByName devolve 65535 (0xFFFF) para plugin ausente, e o codigo
+; antigo testava `lidx != -1`: o sentinela passava como "presente" e
+; hasFollowerStats/omitStats saiam TRUE. O GetModByName devolve 255 (0xFF).
+; O teste de indice e RotM_Derive.IsFullModIndexValid/IsLightModIndexValid:
+; faixa [0, contagem), que cobre 255, 65535, -1 e qualquer outro sentinela.
+; O GetFormFromFile e o unico dos quatro que escreve Error: no log quando o
+; arquivo falta (Error: File "<nome>" does not exist or is not currently
+; loaded - foi o defeito do HasNoPersonality), por isso ele so roda depois que
+; um dos tres caminhos que NAO logam confirmou a presenca; ali ele confirma a
+; FormID 0x000800 do plugin e nao muda o veredito.
 bool Function HasFollowerStats() global
     string[] cands = GetFollowerStatsCandidates()
     int i = 0
     while i < cands.Length
         string cand = cands[i]
         if cand != ""
+            bool present = false
+            string via = ""
             int idx = Game.GetModByName(cand)
-            if idx != 255
-                LogMsg("HasFollowerStats true via GetModByName " + cand + " idx=" + idx)
-                return true
+            if RotM_Derive.IsFullModIndexValid(idx)
+                present = true
+                via = "GetModByName idx=" + idx
             endif
-            int lidx = Game.GetLightModByName(cand)
-            if lidx != -1
-                LogMsg("HasFollowerStats true via GetLightModByName " + cand + " idx=" + lidx)
-                return true
+            if !present
+                int lidx = Game.GetLightModByName(cand)
+                if RotM_Derive.IsLightModIndexValid(lidx)
+                    present = true
+                    via = "GetLightModByName idx=" + lidx
+                endif
             endif
-            Form f = Game.GetFormFromFile(0x00000800, cand)
-            if f != None
-                LogMsg("HasFollowerStats true via GetFormFromFile " + cand)
-                return true
+            if !present
+                if Game.IsPluginInstalled(cand)
+                    present = true
+                    via = "IsPluginInstalled"
+                endif
             endif
-            if Game.IsPluginInstalled(cand)
-                LogMsg("HasFollowerStats true via IsPluginInstalled " + cand)
+            if present
+                Form f = Game.GetFormFromFile(0x00000800, cand)
+                if f != None
+                    via = via + " form=0x00000800"
+                endif
+                LogMsg("HasFollowerStats true via " + via + " " + cand)
                 return true
             endif
         endif

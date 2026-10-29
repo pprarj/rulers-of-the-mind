@@ -319,20 +319,97 @@ string[] Function DeriveForHousecarl(string stableId, int seed, int version, str
     return out
 EndFunction
 
-; Keyword check: returns true if actor has RotM_NoPersonality.
-; Keyword FormID placeholder: 0x000800 in RulersOfTheMind.esp (see README). If keyword not found, returns false.
+; ---- presenca de plugin, sem sujar o Papyrus.0.log ----
+; MEDIDO no reteste fase6-build-e-craft-reteste-c2 (2026-10-29):
+;   - Game.GetLightModByName devolve 65535 (0xFFFF) para plugin ausente, e NAO
+;     -1: o teste antigo (lidx != -1) lia o sentinela como "presente";
+;   - Game.GetModByName devolve 255 (0xFF) para plugin ausente;
+;   - Game.GetFormFromFile com o arquivo ausente escreve no log
+;     Error: File "<nome>" does not exist or is not currently loaded em TODA
+;     chamada (as 40 linhas de um boot do painel saiam do HasNoPersonality).
+; As duas APIs de indice e o IsPluginInstalled nao logam. Indice valido fica em
+; [0, contagem) - Game.psc: "returns the index of the specified mod" e "returns
+; the number of active mods" -, entao o teste e de faixa e nao depende de qual
+; sentinela o runtime usa.
+int Function GetModIndexNone() global
+    return 255
+EndFunction
+
+int Function GetLightModIndexNone() global
+    return 65535
+EndFunction
+
+bool Function IsModIndexValid(int aiIndex, int aiSentinel, int aiCount) global
+    if aiIndex < 0
+        return false
+    endif
+    if aiIndex == aiSentinel
+        return false
+    endif
+    if aiCount > 0
+        if aiIndex >= aiCount
+            return false
+        endif
+    endif
+    return true
+EndFunction
+
+bool Function IsFullModIndexValid(int aiIndex) global
+    return IsModIndexValid(aiIndex, GetModIndexNone(), Game.GetModCount())
+EndFunction
+
+bool Function IsLightModIndexValid(int aiIndex) global
+    return IsModIndexValid(aiIndex, GetLightModIndexNone(), Game.GetLightModCount())
+EndFunction
+
+; Plugin presente? So as tres APIs que NAO logam. Nunca chama GetFormFromFile:
+; com o arquivo ausente ele escreve Error: no log (medido, acima).
+bool Function IsPluginPresent(string asPlugin) global
+    if asPlugin == ""
+        return false
+    endif
+    if IsFullModIndexValid(Game.GetModByName(asPlugin))
+        return true
+    endif
+    if IsLightModIndexValid(Game.GetLightModByName(asPlugin))
+        return true
+    endif
+    return Game.IsPluginInstalled(asPlugin)
+EndFunction
+
+; Nome do plugin do mod: `RulersOfTheMind.esl`, o plugin leve (ESL-flagged)
+; criado em 2026-10-29 por Dev/Pascal/RotM_CreateKeywordPlugin.pas, com UMA
+; keyword - RotM_NoPersonality 0x000800 (A-30). Um .esl so, e nao .esp/.esl
+; alternativos: o mod nunca teve plugin antes e nao tem os dois.
+string Function GetSelfPluginName() global
+    return "RulersOfTheMind.esl"
+EndFunction
+
+; Keyword check: returns true if actor has RotM_NoPersonality (A-30).
+; A keyword e 0x000800 no `RulersOfTheMind.esl`. A presenca do plugin e
+; conferida ANTES do GetFormFromFile: com o arquivo ausente (perfil sem o
+; plugin, ou load order que nao o carrega) ele loga
+; Error: File "<nome>" does not exist or is not currently loaded em TODA
+; chamada - MEDIDO no reteste-c2, 40 linhas num boot do painel, por
+; DeriveForActor/BuildPanelJson/BuildSectionJson -, e nao se sonda arquivo que
+; nao existe. Sem o plugin, a funcao devolve false sem tocar no log.
 bool Function HasNoPersonality(Actor akActor) global
     if akActor == None
         return false
     endif
-    Form kw = Game.GetFormFromFile(0x000800, "RulersOfTheMind.esp")
-    if kw == None
-        kw = Game.GetFormFromFile(0x000800, "RulersOfTheMind.esl")
-    endif
-    if kw == None
+    string pluginName = GetSelfPluginName()
+    if !IsPluginPresent(pluginName)
         return false
     endif
-    Keyword k = kw as Keyword
+    return HasKeywordForm(akActor, Game.GetFormFromFile(0x000800, pluginName))
+EndFunction
+
+; true se akActor tem a keyword do form dado; form None ou nao-Keyword -> false.
+bool Function HasKeywordForm(Actor akActor, Form akForm) global
+    if akForm == None
+        return false
+    endif
+    Keyword k = akForm as Keyword
     if k == None
         return false
     endif
