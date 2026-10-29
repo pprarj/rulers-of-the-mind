@@ -3,6 +3,8 @@ Scriptname RotM_Derive Hidden
 ; traco = f(hash(identidade estavel, semente, versao)) -> 2-3 polos, nunca mesmo eixo
 ; Identidade estavel = pluginName + ":" + localFormID do ActorBase (sobrevive a reordenacao e a ESL)
 ; Hash = (h * 31 + c) & 0x7FFFFFFF, ASCII only, deterministico com espelho Python em Dev/Python/RotM_Derive.py
+; D018: c e dobrado para MAIUSCULA (a-z -> A-Z) porque o GetNthChar do Papyrus
+; devolve a caixa do cache case-insensitive do engine; ver HashString.
 ; D-1 D-29 D-30 D-36 D-37 D-41
 
 ; Returns stable identity "PluginName:localID" for the actor's base.
@@ -34,6 +36,13 @@ string Function GetStableIdentity(Actor akActor) global
 EndFunction
 
 ; Pure hash over ASCII string, 31-bit positive. Mirrors Python.
+; D018: no Skyrim a string e BSFixedString case-insensitive, e StringUtil.GetNthChar
+; devolve o caractere de um cache de UM caractere - a caixa e a que foi registrada
+; primeiro na sessao (medido 2026-10-29: MAIUSCULA; o comentario do StringUtil.psc
+; instalado registra a mesma coisa). Sem normalizar, o mesmo stableId teria dois
+; hashes (e dois tracos) conforme a ordem de carga. A dobra ASCII minuscula ->
+; maiuscula abaixo e o que torna o hash deterministico; o espelho Python faz igual
+; (Dev/Python/RotM_Derive.py, hash_string).
 int Function HashString(string s) global
     int h = 0
     int len = StringUtil.GetLength(s)
@@ -41,6 +50,9 @@ int Function HashString(string s) global
     while i < len
         string ch = StringUtil.GetNthChar(s, i)
         int c = StringUtil.AsOrd(ch)
+        if c >= 97 && c <= 122
+            c -= 32
+        endif
         h = Math.LogicalAnd(h * 31 + c, 0x7FFFFFFF)
         i += 1
     endWhile
