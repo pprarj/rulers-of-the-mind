@@ -14,8 +14,17 @@ contribution is accepted.
 
 ```
 Scripts/Source/     Papyrus source (.psc)
+Config/             versioned data the scripts mirror (traits, build, craft recipes)
 plugin-skse/        SKSE plugin source (C++), when the project has one
 ```
+
+**Versioned data.** `Config/*.json` is the canonical table and the Papyrus
+scripts carry a mirror of it in code; the two are compared item by item by a
+development tool that lives in the private repository, so data and code cannot
+disagree silently. `RotM_Traits.json` holds the 20 trait poles,
+`RotM_Build.json` the class-to-perk table and the per-pole criterion (the trait
+decides **how** to choose, the NPC record decides the class), and
+`RotM_Craft.json` the smelt/breakdown/temper recipes.
 
 **This repository holds the source of what players receive.** The development
 records - design notes, phase logs, decision history - and the development

@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "description": "Craft proprio (D-7 craft): fundir, desmontar, temperar por receita do projeto - consome exatamente o declarado e entrega exatamente o declarado. Paga do contador earned (D-25). FormIDs medidos no Skyrim.esm por Dev/Python/rotm_fase6_data.py.",
+  "temperNote": "Papyrus nao altera o temper quality de um item: a receita de temperar troca a peca por uma versao de material superior, consumindo a peca e o material. E o unico caminho sem record novo (plugin: nao ha).",
+  "stations": {
+    "smelter": [
+      {
+        "edid": "CraftingSmelter",
+        "formId": 679118
+      },
+      {
+        "edid": "isSmelter",
+        "formId": 640707
+      }
+    ],
+    "forge": [
+      {
+        "edid": "CraftingSmithingForge",
+        "formId": 557317
+      },
+      {
+        "edid": "isBlacksmithForge",
+        "formId": 830986
+      }
+    ],
+    "tanning": [
+      {
+        "edid": "CraftingTanningRack",
+        "formId": 493162
+      },
+      {
+        "edid": "isTanning",
+        "formId": 468896
+      }
+    ],
+    "grindstone": [
+      {
+        "edid": "CraftingSmithingSharpeningWheel",
+        "formId": 557320
+      }
+    ],
+    "workbench": [
+      {
+        "edid": "CraftingSmithingArmorTable",
+        "formId": 711544
+      },
+      {
+        "edid": "isBlacksmithWorkbench",
+        "formId": 889646
+      }
+    ]
+  },
+  "recipes": [
+    {
+      "id": "smelt_iron_ingot",
+      "kind": "smelt",
+      "station": "smelter",
+      "fee": 3,
+      "value": 10,
+      "tag": "material",
+      "inputs": [
+        {
+          "edid": "OreIron",
+          "formId": 466163,
+          "count": 1
+        }
+      ],
+      "outputs": [
+        {
+          "edid": "IngotIron",
+          "formId": 371940,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "smelt_steel_ingot",
+      "kind": "smelt",
+      "station": "smelter",
+      "fee": 4,
+      "value": 16,
+      "tag": "material",
+      "inputs": [
+        {
+          "edid": "OreIron",
+          "formId": 466163,
+          "count": 1
+        },
+        {
+          "edid": "Charcoal",
+          "formId": 210784,
+          "count": 1
+        }
+      ],
+      "outputs": [
+        {
+          "edid": "IngotSteel",
+          "formId": 371941,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "smelt_gold_ingot",
+      "kind": "smelt",
+      "station": "smelter",
+      "fee": 8,
+      "value": 40,
+      "tag": "material",
+      "inputs": [
+        {
+          "edid": "OreGold",
+          "formId": 371934,
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "edid": "IngotGold",
+          "formId": 372126,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "breakdown_iron_sword",
+      "kind": "breakdown",
+      "station": "forge",
+      "fee": 4,
+      "value": 6,
+      "tag": "material",
+      "inputs": [
+        {
+          "edid": "IronSword",
+          "formId": 77495,
+          "count": 1
+        }
+      ],
+      "outputs": [
+        {
+          "edid": "IngotIron",
+          "formId": 371940,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "breakdown_leather_boots",
+      "kind": "breakdown",
+      "station": "tanning",
+      "fee": 2,
+      "value": 4,
+      "tag": "material",
+      "inputs": [
+        {
+          "edid": "ArmorLeatherBoots",
+          "formId": 80160,
+          "count": 1
+        }
+      ],
+      "outputs": [
+        {
+          "edid": "Leather01",
+          "formId": 898514,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "temper_iron_sword_to_steel",
+      "kind": "temper",
+      "station": "grindstone",
+      "fee": 10,
+      "value": 45,
+      "tag": "damage",
+      "inputs": [
+        {
+          "edid": "IronSword",
+          "formId": 77495,
+          "count": 1
+        },
+        {
+          "edid": "IngotIron",
+          "formId": 371940,
+          "count": 1
+        }
+      ],
+      "outputs": [
+        {
+          "edid": "SteelSword",
+          "formId": 80265,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "temper_iron_cuirass_to_steel",
+      "kind": "temper",
+      "station": "workbench",
+      "fee": 12,
+      "value": 60,
+      "tag": "defense",
+      "inputs": [
+        {
+          "edid": "ArmorIronCuirass",
+          "formId": 77385,
+          "count": 1
+        },
+        {
+          "edid": "IngotSteel",
+          "formId": 371941,
+          "count": 1
+        }
+      ],
+      "outputs": [
+        {
+          "edid": "ArmorSteelCuirassA",
+          "formId": 80210,
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

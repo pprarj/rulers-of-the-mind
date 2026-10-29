@@ -298,6 +298,41 @@ bool Function SpendGold(Actor akActor, int amount) global
     return SpendGoldByStableId(sid, amount)
 EndFunction
 
+; Fase 6 E2 (D-25/D-7 craft): gasta SO do contador earned - craft proprio e
+; trabalho do follower, entao nao alcanca o ouro que o jogador deu (received).
+; false quando earned < amount; nesse caso nenhum dos dois contadores muda.
+bool Function SpendEarnedGoldByStableId(string stableId, int amount) global
+    if stableId == ""
+        return false
+    endif
+    if amount <= 0
+        return true
+    endif
+    int paid = GetGoldEarnedByStableId(stableId)
+    if amount > paid
+        int r0 = GetGoldReceivedByStableId(stableId)
+        Debug.Trace("RotM_Wallet: " + stableId + " earned=" + paid + " received=" + r0 + " spend_earned_fail amount=" + amount)
+        return false
+    endif
+    int newE = paid - amount
+    SetGoldEarnedByStableId(stableId, newE)
+    int r = GetGoldReceivedByStableId(stableId)
+    int e = GetGoldEarnedByStableId(stableId)
+    Debug.Trace("RotM_Wallet: " + stableId + " received=" + r + " earned=" + e + " total=" + (r + e) + " spend_earned-" + amount)
+    return true
+EndFunction
+
+bool Function SpendEarnedGold(Actor akActor, int amount) global
+    if akActor == None
+        return false
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return false
+    endif
+    return SpendEarnedGoldByStableId(sid, amount)
+EndFunction
+
 ; Limpa carteira (para teste/isolamento). Nao e saida D-19.
 bool Function ClearWalletByStableId(string stableId) global
     if stableId == ""

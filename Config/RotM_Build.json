@@ -1,0 +1,440 @@
+{
+  "version": 1,
+  "description": "Build propria (D-16/D-23/D-28/D-31): a classe vem do record do NPC (ActorBase.GetClass), o criterio do polo derivado. FormIDs medidos no Skyrim.esm por Dev/Python/rotm_fase6_data.py - nao escrever de memoria. Aplicacao de perk NULA enquanto A-9 nao for medido: perkApply=0.",
+  "perkApply": 0,
+  "perkApplyNote": "A-9 (AddPerk na instancia ou no actorbase) e runtime e nao foi medido. Enquanto perkApply=0 nenhuma distribuicao corre; ligar so depois do veredito do item 1 do Docs/Touchstone/pedido-fase6.toml.",
+  "cap": {
+    "perksPerFollower": 3,
+    "note": "Teto por follower. MCM na Fase 12; aqui e dado versionado."
+  },
+  "archetypes": [
+    "warrior",
+    "archer",
+    "mage",
+    "thief"
+  ],
+  "classMap": [
+    {
+      "edid": "CombatWarrior1H",
+      "formId": 78198,
+      "archetype": "warrior"
+    },
+    {
+      "edid": "CombatWarrior2H",
+      "formId": 118293,
+      "archetype": "warrior"
+    },
+    {
+      "edid": "CombatBarbarian",
+      "formId": 118294,
+      "archetype": "warrior"
+    },
+    {
+      "edid": "CombatMonk",
+      "formId": 78210,
+      "archetype": "warrior"
+    },
+    {
+      "edid": "GuardOrc1H",
+      "formId": 173175,
+      "archetype": "warrior"
+    },
+    {
+      "edid": "GuardOrc2H",
+      "formId": 1107732,
+      "archetype": "warrior"
+    },
+    {
+      "edid": "CombatRanger",
+      "formId": 78209,
+      "archetype": "archer"
+    },
+    {
+      "edid": "CombatScout",
+      "formId": 78205,
+      "archetype": "archer"
+    },
+    {
+      "edid": "CombatMageDestruction",
+      "formId": 124880,
+      "archetype": "mage"
+    },
+    {
+      "edid": "CombatMageConjurer",
+      "formId": 118292,
+      "archetype": "mage"
+    },
+    {
+      "edid": "CombatMageElemental",
+      "formId": 78202,
+      "archetype": "mage"
+    },
+    {
+      "edid": "CombatMageNecro",
+      "formId": 824991,
+      "archetype": "mage"
+    },
+    {
+      "edid": "CombatSorcerer",
+      "formId": 78201,
+      "archetype": "mage"
+    },
+    {
+      "edid": "CombatWitchblade",
+      "formId": 78200,
+      "archetype": "mage"
+    },
+    {
+      "edid": "CombatMystic",
+      "formId": 78203,
+      "archetype": "mage"
+    },
+    {
+      "edid": "CombatThief",
+      "formId": 78206,
+      "archetype": "thief"
+    },
+    {
+      "edid": "CombatRogue",
+      "formId": 78208,
+      "archetype": "thief"
+    },
+    {
+      "edid": "CombatAssassin",
+      "formId": 78207,
+      "archetype": "thief"
+    },
+    {
+      "edid": "CombatNightblade",
+      "formId": 78204,
+      "archetype": "thief"
+    },
+    {
+      "edid": "CombatNightingale",
+      "formId": 1028314,
+      "archetype": "thief"
+    }
+  ],
+  "skillFallback": {
+    "warrior": [
+      "OneHanded",
+      "TwoHanded",
+      "Block",
+      "HeavyArmor"
+    ],
+    "archer": [
+      "Marksman",
+      "LightArmor",
+      "Sneak"
+    ],
+    "mage": [
+      "Destruction",
+      "Restoration",
+      "Alteration",
+      "Conjuration",
+      "Illusion"
+    ],
+    "thief": [
+      "Sneak",
+      "Pickpocket",
+      "Lockpicking",
+      "Speechcraft"
+    ]
+  },
+  "tiers": {
+    "warrior": [
+      {
+        "level": 1,
+        "perks": {
+          "damage": {
+            "edid": "Armsman00",
+            "formId": 764900
+          },
+          "defense": {
+            "edid": "Juggernaut00",
+            "formId": 773418
+          },
+          "utility": {
+            "edid": "FightingStance",
+            "formId": 339280
+          }
+        }
+      },
+      {
+        "level": 5,
+        "perks": {
+          "damage": {
+            "edid": "Bladesman30",
+            "formId": 390511
+          },
+          "defense": {
+            "edid": "ShieldWall00",
+            "formId": 773294
+          },
+          "utility": {
+            "edid": "Conditioning",
+            "formId": 364397
+          }
+        }
+      },
+      {
+        "level": 10,
+        "perks": {
+          "damage": {
+            "edid": "DeepWounds30",
+            "formId": 241539
+          },
+          "defense": {
+            "edid": "MagicResistance30",
+            "formId": 340264
+          },
+          "utility": {
+            "edid": "MatchingSet",
+            "formId": 334615
+          }
+        }
+      }
+    ],
+    "archer": [
+      {
+        "level": 1,
+        "perks": {
+          "damage": {
+            "edid": "Overdraw00",
+            "formId": 764909
+          },
+          "defense": {
+            "edid": "AgileDefender00",
+            "formId": 778531
+          },
+          "utility": {
+            "edid": "EagleEye30",
+            "formId": 364385
+          }
+        }
+      },
+      {
+        "level": 5,
+        "perks": {
+          "damage": {
+            "edid": "CriticalShot30",
+            "formId": 1072924
+          },
+          "defense": {
+            "edid": "CustomFit",
+            "formId": 334619
+          },
+          "utility": {
+            "edid": "Ranger",
+            "formId": 364387
+          }
+        }
+      },
+      {
+        "level": 10,
+        "perks": {
+          "damage": {
+            "edid": "QuickShot",
+            "formId": 1072921
+          },
+          "defense": {
+            "edid": "MagicResistance30",
+            "formId": 340264
+          },
+          "utility": {
+            "edid": "HuntersDiscipline",
+            "formId": 334610
+          }
+        }
+      }
+    ],
+    "mage": [
+      {
+        "level": 1,
+        "perks": {
+          "damage": {
+            "edid": "AugmentedFlames",
+            "formId": 360935
+          },
+          "defense": {
+            "edid": "MagicResistance30",
+            "formId": 340264
+          },
+          "utility": {
+            "edid": "Recovery30",
+            "formId": 360948
+          }
+        }
+      },
+      {
+        "level": 5,
+        "perks": {
+          "damage": {
+            "edid": "AugmentedFrost",
+            "formId": 360938
+          },
+          "defense": {
+            "edid": "ElementalProtection",
+            "formId": 364393
+          },
+          "utility": {
+            "edid": "Regeneration",
+            "formId": 360952
+          }
+        }
+      },
+      {
+        "level": 10,
+        "perks": {
+          "damage": {
+            "edid": "AugmentedShock",
+            "formId": 360960
+          },
+          "defense": {
+            "edid": "MagicResistance50",
+            "formId": 340265
+          },
+          "utility": {
+            "edid": "Respite",
+            "formId": 360953
+          }
+        }
+      }
+    ],
+    "thief": [
+      {
+        "level": 1,
+        "perks": {
+          "damage": {
+            "edid": "Stealth00",
+            "formId": 778534
+          },
+          "defense": {
+            "edid": "MuffledMovement",
+            "formId": 360979
+          },
+          "utility": {
+            "edid": "ExtraPockets",
+            "formId": 615824
+          }
+        }
+      },
+      {
+        "level": 5,
+        "perks": {
+          "damage": {
+            "edid": "SilentRoll",
+            "formId": 1072931
+          },
+          "defense": {
+            "edid": "LightFoot",
+            "formId": 360972
+          },
+          "utility": {
+            "edid": "GoldenTouch",
+            "formId": 360970
+          }
+        }
+      },
+      {
+        "level": 10,
+        "perks": {
+          "damage": {
+            "edid": "Stealth20",
+            "formId": 788422
+          },
+          "defense": {
+            "edid": "WindWalker",
+            "formId": 1072930
+          },
+          "utility": {
+            "edid": "TreasureHunter",
+            "formId": 1072934
+          }
+        }
+      }
+    ]
+  },
+  "criteria": {
+    "Ganancioso": {
+      "mode": "value",
+      "text": "escolhe pelo valor"
+    },
+    "Desapegado": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Honrado": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Oportunista": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Cauteloso": {
+      "mode": "defense",
+      "text": "escolhe pelo que protege"
+    },
+    "Temerario": {
+      "mode": "damage",
+      "text": "escolhe pelo que mata"
+    },
+    "Orgulhoso": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Humilde": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Leal": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Voluvel": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Estudioso": {
+      "mode": "variety",
+      "text": "varia skills e experimenta"
+    },
+    "Pratico": {
+      "mode": "focus",
+      "text": "uma arma so, a vida inteira"
+    },
+    "Sociavel": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Arisco": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Glutao": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Frugal": {
+      "mode": "default",
+      "text": "segue a classe"
+    },
+    "Exigente": {
+      "mode": "value",
+      "text": "so o topo - o melhor"
+    },
+    "Flexivel": {
+      "mode": "variety",
+      "text": "se adapta ao que falta"
+    },
+    "Corajoso": {
+      "mode": "damage",
+      "text": "encara o que estiver na frente"
+    },
+    "Covarde": {
+      "mode": "defense",
+      "text": "recua - o que protege primeiro"
+    }
+  }
+}
