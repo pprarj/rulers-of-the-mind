@@ -440,30 +440,30 @@ EndFunction
 ; estacao equivalente perto, por keyword de mobilia
 ; ============================================================
 
+; NUNCA devolve array de tamanho 0 e nunca encolhe o array (D017): em Papyrus
+; comparar um array com None lanca "Cannot cast from None to Form[]" e aborta a
+; funcao. Slot nulo e pulado por quem consome (BaseHasAnyKeyword).
 Form[] Function GetStationKeywords(string station) global
     int n = GetStationKeywordCount(station)
-    if n <= 0
-        return Utility.CreateFormArray(0)
+    int size = n
+    if size < 1
+        size = 1
     endif
-    Form[] kws = Utility.CreateFormArray(n)
-    int filled = 0
+    Form[] kws = Utility.CreateFormArray(size)
     int i = 0
     while i < n
         Form f = Game.GetFormFromFile(GetStationKeywordFormId(station, i), GetSkyrimFile())
         if f != None
-            kws[filled] = f
-            filled += 1
+            kws[i] = f
         endif
         i += 1
     endWhile
-    if filled == n
-        return kws
-    endif
-    return Utility.ResizeFormArray(kws, filled)
+    return kws
 EndFunction
 
 bool Function BaseHasAnyKeyword(Form akBase, Form[] kws) global
-    if akBase == None || kws == None || kws.Length == 0
+    ; sem "kws == None": comparacao de array com None e o defeito D017
+    if akBase == None || kws.Length == 0
         return false
     endif
     int i = 0
@@ -482,7 +482,8 @@ EndFunction
 ; O retorno e a referencia mais proxima, MESMO que esteja longe: quem chama
 ; distingue station_none (None) de station_far (distancia > GetStationMaxDistance).
 ObjectReference Function FindNearestStation(Actor akActor, string station, float[] result) global
-    if result != None && result.Length > 0
+    ; sem "result != None": o chamador sempre passa array de tamanho 1 (D017)
+    if result.Length > 0
         result[0] = -1.0
     endif
     if akActor == None
@@ -518,7 +519,7 @@ ObjectReference Function FindNearestStation(Actor akActor, string station, float
         endif
         i += 1
     endWhile
-    if best != None && result != None && result.Length > 0
+    if best != None && result.Length > 0
         result[0] = bestD
     endif
     return best

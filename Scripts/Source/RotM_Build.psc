@@ -459,7 +459,8 @@ EndFunction
 
 ; Primeiro polo derivado com criterio proprio; sem ele, "default" (segue a classe).
 string Function GetDominantPole(string[] poles) global
-    if poles == None || poles.Length == 0
+    ; sem "poles == None": comparacao de array com None e o defeito D017
+    if poles.Length == 0
         return ""
     endif
     int i = 0
@@ -654,14 +655,26 @@ EndFunction
 ; ============================================================
 ; A-9 - sonda descartavel (runtime; roda na rodada do Touchstone)
 ; ============================================================
-; Pergunta: Actor.AddPerk escreve na INSTANCIA do ator ou no ACTORBASE?
-; Metodo: le HasPerk no ator; cria um clone do MESMO actorbase ANTES de dar o
-; perk (controle negativo); da o perk com AddPerk; le HasPerk no ator; cria um
-; SEGUNDO clone do mesmo actorbase DEPOIS. Se o clone de depois tem o perk
-; (cloneAfter=true e cloneBefore=false), o AddPerk vazou para o actorbase. Se
-; nao tem, ficou na instancia.
-; Limpeza: RemovePerk no ator e Disable+Delete nos dois clones. Rodar em save
-; descartavel (o clone e um ator temporario na cell).
+; Pergunta: Actor.AddPerk alcanca um NPC? e, alcancando, escreve na INSTANCIA do
+; ator ou no ACTORBASE?
+;
+; A rodada de 2026-10-29 respondeu "AddPerk nao acende HasPerk em ator NPC"
+; (Hrongar 0x00013BBC e Lydia 0x000A2C8E, 2 boots) e o CK Wiki documenta
+; "This does nothing for NPCs" em AddPerk - Actor (D014). Esta v2 separa as duas
+; causas possiveis com sinais independentes:
+;
+;  1. JOGADOR (controle positivo): AddPerk(ExtraPockets) no jogador TEM de
+;     acender HasPerk - medido na Adventurers of Tamriel (AddPerk no jogador
+;     funciona). Jogador falhando = sonda/formulario errado, nao NPC.
+;  2. NPC: HasPerk E GetActorValue("CarryWeight"). ExtraPockets soma 100 de
+;     carga: se a carga mudar e o HasPerk nao, o perk foi APLICADO e o HasPerk
+;     e cego para perk de runtime em NPC. Se nada mudar, o AddPerk e no-op.
+;  3. Clones do MESMO actorbase antes/depois, com registro se a criacao deu
+;     certo (cloneMade) - clone nulo nao se confunde com clone sem o perk.
+;
+; Ator correto: follower recrutado, com 3D carregado (Is3DLoaded true), e nao
+; uma ref recem-habilitada. Limpeza: RemovePerk nos dois e Disable+Delete nos
+; clones. Save descartavel.
 Function ProbeA9(Actor akActor) global
     if akActor == None
         Debug.Trace("RotM_Probe_A9: none perk=0x00000000 actorBefore=false actorAfter=false cloneBefore=false cloneAfter=false verdict=undetermined reason=no_actor")
@@ -675,32 +688,80 @@ Function ProbeA9(Actor akActor) global
         Debug.Trace("RotM_Probe_A9: " + sid + " perk=" + ToHex32(perkId) + " actorBefore=false actorAfter=false cloneBefore=false cloneAfter=false verdict=undetermined reason=bad_fixture")
         return
     endif
+
+    ; --- 1. controle positivo no jogador (ExtraPockets: +100 de carga) ---
+    int pocketId = 0x00096590 ; ExtraPockets
+    Perk pocket = Game.GetFormFromFile(pocketId, GetSkyrimFile()) as Perk
+    Actor player = Game.GetPlayer()
+    string playerVerdict = "none"
+    if pocket == None || player == None
+        playerVerdict = "bad_fixture"
+    else
+        bool pBefore = player.HasPerk(pocket)
+        float pCarryA = player.GetActorValue("CarryWeight")
+        player.AddPerk(pocket)
+        bool pAfter = player.HasPerk(pocket)
+        float pCarryB = player.GetActorValue("CarryWeight")
+        player.RemovePerk(pocket)
+        playerVerdict = "falhou"
+        if pAfter && !pBefore
+            playerVerdict = "ok"
+        endif
+        Debug.Trace("RotM_Probe_A9: player perk=0x00096590 before=" + BoolStr(pBefore) + " after=" + BoolStr(pAfter) + " carry=" + pCarryA + " carryAfter=" + pCarryB + " verdict=" + playerVerdict)
+    endif
+
+    ; --- 2. o mesmo perk no NPC: HasPerk e carga ---
+    string npcPerkVerdict = "bad_fixture"
+    if pocket != None
+        bool nBefore = akActor.HasPerk(pocket)
+        float nCarryA = akActor.GetActorValue("CarryWeight")
+        akActor.AddPerk(pocket)
+        bool nAfter = akActor.HasPerk(pocket)
+        float nCarryB = akActor.GetActorValue("CarryWeight")
+        akActor.RemovePerk(pocket)
+        npcPerkVerdict = "noop"
+        if nAfter && !nBefore
+            npcPerkVerdict = "hasperk"
+        elseif nCarryB != nCarryA
+            npcPerkVerdict = "aplicado_hasperk_cego"
+        endif
+        Debug.Trace("RotM_Probe_A9: npc " + sid + " perk=0x00096590 before=" + BoolStr(nBefore) + " after=" + BoolStr(nAfter) + " carry=" + nCarryA + " carryAfter=" + nCarryB + " verdict=" + npcPerkVerdict)
+    endif
+
+    ; --- 3. instancia x actorbase, com o perk da tabela (Armsman00) ---
     Actor cloneBefore = akActor.PlaceActorAtMe(ab, 1)
+    bool madeBefore = cloneBefore != None
     bool bBefore = false
-    if cloneBefore != None
+    if madeBefore
         bBefore = cloneBefore.HasPerk(pk)
     endif
     bool actorBefore = akActor.HasPerk(pk)
     akActor.AddPerk(pk)
     bool actorAfter = akActor.HasPerk(pk)
     Actor cloneAfter = akActor.PlaceActorAtMe(ab, 1)
+    bool madeAfter = cloneAfter != None
     bool bAfter = false
-    if cloneAfter != None
+    if madeAfter
         bAfter = cloneAfter.HasPerk(pk)
     endif
     string verdict = "undetermined"
-    if bAfter && !bBefore
+    if !madeBefore || !madeAfter
+        verdict = "undetermined"
+    elseif bAfter && !bBefore
         verdict = "leak_base"
     elseif !bAfter && actorAfter
         verdict = "instance"
+    elseif playerVerdict == "ok"
+        ; jogador acendeu o HasPerk e o NPC nao: AddPerk nao alcanca NPC neste runtime
+        verdict = "npc_noop"
     endif
-    Debug.Trace("RotM_Probe_A9: " + sid + " perk=" + ToHex32(perkId) + " actorBefore=" + BoolStr(actorBefore) + " actorAfter=" + BoolStr(actorAfter) + " cloneBefore=" + BoolStr(bBefore) + " cloneAfter=" + BoolStr(bAfter) + " verdict=" + verdict)
+    Debug.Trace("RotM_Probe_A9: " + sid + " perk=" + ToHex32(perkId) + " actorBefore=" + BoolStr(actorBefore) + " actorAfter=" + BoolStr(actorAfter) + " cloneBefore=" + BoolStr(bBefore) + " cloneAfter=" + BoolStr(bAfter) + " cloneMade=" + BoolStr(madeBefore && madeAfter) + " player=" + playerVerdict + " npcPerk=" + npcPerkVerdict + " verdict=" + verdict)
     akActor.RemovePerk(pk)
-    if cloneBefore != None
+    if madeBefore
         cloneBefore.Disable(false)
         cloneBefore.Delete()
     endif
-    if cloneAfter != None
+    if madeAfter
         cloneAfter.Disable(false)
         cloneAfter.Delete()
     endif

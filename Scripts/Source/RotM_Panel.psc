@@ -225,7 +225,8 @@ EndFunction
 
 ; Build traits JSON array fragment: [{"id":"Leal","whatItDoes":"...","whereItBites":"..."},...]
 string Function BuildTraitsJson(string[] poles) global
-    if poles == None || poles.Length == 0
+    ; sem "poles == None": comparacao de array com None e o defeito D017
+    if poles.Length == 0
         return "[]"
     endif
     string out = "["
@@ -246,12 +247,13 @@ EndFunction
 
 ; Resolve allowed/forbidden por RotM_Profiles.json v1 (0 perfis hoje - fallback vazio)
 ; Leitura futura: JsonUtil PathMembers em arquivo RulersOfTheMind_Profiles se existir
+; "Sem filtro" e UM elemento "" (RotM_Derive.FilterNone), nunca array de tamanho 0 (D017).
 string[] Function GetAllowedFor(string stableId) global
-    return Utility.CreateStringArray(0)
+    return RotM_Derive.FilterNone()
 EndFunction
 
 string[] Function GetForbiddenFor(string stableId) global
-    return Utility.CreateStringArray(0)
+    return RotM_Derive.FilterNone()
 EndFunction
 
 ; Derive polos para ator usando RotM_Derive + seed + versao + housecarl + keyword

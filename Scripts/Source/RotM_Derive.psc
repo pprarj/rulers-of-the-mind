@@ -93,8 +93,21 @@ string[] Function DeriveTraits(string stableId, int seed, int version, string[] 
 
     ; Filter by allowed/forbidden at pole level
     ; If allowed is non-empty, a pole must be in allowed; if forbidden contains it, skip.
-    bool hasAllow = allowed != None && allowed.Length > 0
-    bool hasForbid = forbidden != None && forbidden.Length > 0
+    ; D017: em Papyrus comparar array com None ("allowed != None") lanca
+    ; "Cannot cast from None to String[]" e aborta a funcao. "Sem filtro" e um
+    ; array de UM elemento "" (FilterNone), nunca array de tamanho 0.
+    bool hasAllow = false
+    if allowed.Length > 0
+        if allowed[0] != ""
+            hasAllow = true
+        endif
+    endif
+    bool hasForbid = false
+    if forbidden.Length > 0
+        if forbidden[0] != ""
+            hasForbid = true
+        endif
+    endif
 
     ; Track which axes are still available (indices 0..9)
     int[] availAxes = Utility.CreateIntArray(10)
@@ -143,6 +156,7 @@ string[] Function DeriveTraits(string stableId, int seed, int version, string[] 
         count = availCount
     endif
     if count <= 0
+        Debug.Trace("RotM_Derive: " + stableId + " seed=" + seed + " ver=" + version + " count=0 avail=" + availCount + " poles=none")
         return Utility.CreateStringArray(0)
     endif
 
@@ -209,7 +223,32 @@ string[] Function DeriveTraits(string stableId, int seed, int version, string[] 
         cur = Math.LogicalAnd(cur * 1664525 + 1013904223, 0x7FFFFFFF)
         picked += 1
     endWhile
+    ; Linha observavel da derivacao (D015): o criterio compara ESTES polos com o
+    ; espelho Dev/Python/RotM_Derive.py. Sem ela, o ator nao derivou.
+    Debug.Trace("RotM_Derive: " + stableId + " seed=" + seed + " ver=" + version + " count=" + count + " avail=" + availCount + " poles=" + JoinPoles(result))
     return result
+EndFunction
+
+; "Sem filtro" para allowed/forbidden: UM elemento "" (D017). Nunca array de
+; tamanho 0 e nunca None - comparar array com None em Papyrus lanca erro.
+string[] Function FilterNone() global
+    string[] t = Utility.CreateStringArray(1)
+    t[0] = ""
+    return t
+EndFunction
+
+; Polos separados por "|" para a linha de log.
+string Function JoinPoles(string[] poles) global
+    string s = ""
+    int i = 0
+    while i < poles.Length
+        if i > 0
+            s += "|"
+        endif
+        s += poles[i]
+        i += 1
+    endWhile
+    return s
 EndFunction
 
 ; Housecarl variant: forces Leal (D-22), never forces Corajoso, remaining 1-2 derived avoiding axis 5
@@ -220,7 +259,6 @@ string[] Function DeriveForHousecarl(string stableId, int seed, int version, str
     ; Ensure forbidden does not hide Leal; allowed if present must contain Leal or we still force it
     ; Build extended forbidden that excludes Voluvel? No, Leal forced means Voluvel cannot appear.
     ; So add Voluvel to forbidden for the remaining picks and remove Leal axis from pool.
-    string[] forbid2 = forbidden
     ; Derive remaining traits from pool without axis 5 (Leal/Voluvel index 4)
     ; Create temp allowed/forbidden that exclude axis 5
     ; Simpler: call DeriveTraits for 1-2 picks then prepend Leal
@@ -232,7 +270,13 @@ string[] Function DeriveForHousecarl(string stableId, int seed, int version, str
     endif
     ; Build filter that excludes Leal/Voluvel axis for remainder
     string[] extraForbid
-    if forbidden != None && forbidden.Length > 0
+    bool hasForbidIn = false
+    if forbidden.Length > 0
+        if forbidden[0] != ""
+            hasForbidIn = true
+        endif
+    endif
+    if hasForbidIn
         extraForbid = Utility.CreateStringArray(forbidden.Length + 2)
         int i = 0
         while i < forbidden.Length
@@ -259,6 +303,7 @@ string[] Function DeriveForHousecarl(string stableId, int seed, int version, str
         out[i + 1] = rest[i]
         i += 1
     endWhile
+    Debug.Trace("RotM_Derive: " + stableId + " seed=" + seed + " ver=" + version + " count=" + restLen + " avail=-1 housecarl=1 poles=" + JoinPoles(out))
     return out
 EndFunction
 
