@@ -97,20 +97,25 @@ Function EnsureSeedAndVersion() global
     endif
 EndFunction
 
-; Housecarl detection via keyword JobHousecarl 0x2CDBF (Skyrim.esm) - A-15
+; Housecarl detection via faction PlayerHousecarlFaction 0x000A2C8D (Skyrim.esm) - A-15/D012.
+; A keyword nao marca housecarl: JobHousecarl 0x0002CDBF so existe na Faleen (D011,
+; medido), enquanto a faction e exatamente das 8 housecarls vanilla - 5 em Skyrim.esm
+; (Whiterun/Solitude/Windhelm/Riften/Markarth) e 3 em HearthFires.esm (Falkreath/
+; Hjaalmarch/Pale) - e de mais ninguem, em toda a load order da DEV.
+Faction Function GetHousecarlFaction() global
+    Form f = Game.GetFormFromFile(0x000A2C8D, "Skyrim.esm")
+    return f as Faction
+EndFunction
+
 bool Function IsHousecarl(Actor akActor) global
     if akActor == None
         return false
     endif
-    Form kw = Game.GetFormFromFile(0x0002CDBF, "Skyrim.esm")
-    if kw == None
+    Faction fac = GetHousecarlFaction()
+    if fac == None
         return false
     endif
-    Keyword k = kw as Keyword
-    if k == None
-        return false
-    endif
-    return akActor.HasKeyword(k)
+    return akActor.IsInFaction(fac)
 EndFunction
 
 ; whatItDoes / whereItBites lookup - espelho de RotM_Traits.json v1 (10 eixos 20 polos)
