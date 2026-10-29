@@ -321,7 +321,7 @@ EndFunction
 ; ============================================================
 ; E3 - leal com aprovacao baixa (D-24 / P-13)
 ; ============================================================
-; Housecarl (JobHousecarl 0x2CDBF via RotM_Panel.IsHousecarl) com aprovacao baixa
+; Housecarl (PlayerHousecarlFaction 0x000A2C8D via RotM_Panel.IsHousecarl, D012) com aprovacao baixa
 ; (ex.: -80) FICA (IsFollower permanece true, nao dispensa), mas para de agir
 ; por conta propria: ShouldActAutonomously retorna false quando
 ; IsHousecarl && approval <= -50 (stub D-7 Fase 5 - saque/compra/venda).

@@ -4,7 +4,7 @@ Scriptname RotM_Wallet Hidden
 ;     chaves wallet_received_<stableId> / wallet_earned_<stableId> via RotM_Derive.GetStableIdentity
 ;     default 0, nao-negativo, clamp. API: GetGoldReceived/Earned/Total, SpendGold earned-first,
 ;     GiveGoldFromPlayer (received). Log RotM_Wallet: <stableId> received=<r> earned=<e> total=<t>
-; E2: saque autonomo - quando ShouldActAutonomously autoriza (Fase 4 E3 housecarl 0x2CDBF + approval<=-50)
+; E2: saque autonomo - quando ShouldActAutonomously autoriza (Fase 4 E3 housecarl PlayerHousecarlFaction 0xA2C8D + approval<=-50, D012)
 ;     loot para earned por evento sem polling (funcao chamada por evento, sem loop). Leal bloqueia.
 ;     Log RotM_Wallet: loot <stableId> earned+<n> total=<t>
 ; E3: compra/venda presencial + recusa/protecao (D-7/D-8/D-9) - so mesma cell/distancia curta e horario
