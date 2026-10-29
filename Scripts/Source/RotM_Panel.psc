@@ -18,6 +18,9 @@ Scriptname RotM_Panel Hidden
 ; criterio do polo derivado em texto curto, perks planejados com o papel de cada
 ; um, teto por follower e o que ele fabricou. Nada que o Follower Stats ja mostre
 ; (D-26): a secao nao repete vida/magicka/vigor/nivel/skills.
+; Fase 7 E3: secao "exit" no MESMO BuildPanelJsonE4 (D008: a secao acumula, nao
+; refaz) - o que o follower devolveria agora, por modo (RotM_Exit). Tambem sem
+; campo do Follower Stats.
 
 ; ---- constants ----
 
@@ -493,9 +496,10 @@ string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string sub
     string baseJson = BuildPanelJsonE3(akActor, titleOverride, subtitleOverride)
     string buildFrag = RotM_Build.BuildSectionJson(akActor)
     string craftFrag = RotM_Craft.BuildCraftSectionJson(akActor)
+    string exitFrag = RotM_Exit.BuildExitSectionJson(akActor)
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
-    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + "}"
+    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + "}"
     LogMsg("BuildPanelJsonE4 jsonLen=" + StringUtil.GetLength(ext))
     return ext
 EndFunction
