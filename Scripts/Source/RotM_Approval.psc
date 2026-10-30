@@ -327,6 +327,15 @@ EndFunction
 ; IsHousecarl && approval <= -50 (stub D-7 Fase 5 - saque/compra/venda).
 ; GetApprovalResponse retorna "amargo" quando leal+baixa (stub Fase 10 fala).
 ; Log: RotM_Approval: <stableId> housecarl=true approval=-80 shouldAct=false response=amargo
+;
+; Fase 8 E3 (D-11): a NECESSIDADE NAO ATENDIDA e uma das ENTRADAS desta aprovacao, nao
+; um medidor separado. `RotM_Needs.GetApprovalShift` devolve 0/-5/-12/-25 conforme a pior
+; carencia (reclama/triste/nervoso) e ele entra como deslocamento na LEITURA: a aprovacao
+; persistida nao muda (nenhum delta novo gravado), e o portao e a resposta usam a
+; aprovacao EFETIVA (aprovacao + needs). Assim a carencia desaparece quando o follower e
+; atendido, e nao ha contagem dupla. A linha do log cresce com `needs=` e `approvalEff=`.
+; Sem survival (RotM_Needs enabled=false) o deslocamento e 0 e a linha fica igual a de
+; antes da fase - e o controle negativo do criterio.
 ; ============================================================
 
 string Function GetApprovalResponseByStableId(string stableId, bool isHousecarl, int approval) global
@@ -341,9 +350,32 @@ string Function GetApprovalResponse(Actor akActor) global
         return ""
     endif
     bool isH = RotM_Panel.IsHousecarl(akActor)
-    int ap = GetApproval(akActor)
     string sid = RotM_Derive.GetStableIdentity(akActor)
-    return GetApprovalResponseByStableId(sid, isH, ap)
+    int ap = GetApproval(akActor)
+    int shift = GetNeedsShift(akActor)
+    int eff = GetEffectiveApprovalByStableId(sid, ap, shift)
+    return GetApprovalResponseByStableId(sid, isH, eff)
+EndFunction
+
+; ---- Fase 8 E3: a necessidade como ENTRADA (D-11) ----
+
+; Deslocamento vindo das necessidades nao atendidas: 0 (ok) / -5 (reclama) / -12 (triste) /
+; -25 (nervoso), e 0 quando o modulo esta inerte (sem survival), quando o ator nao e
+; follower ou quando ele esta atendido.
+int Function GetNeedsShift(Actor akActor) global
+    return RotM_Needs.GetApprovalShift(akActor)
+EndFunction
+
+string Function GetNeedsReason(Actor akActor) global
+    return RotM_Needs.GetApprovalReason(akActor)
+EndFunction
+
+; Aprovacao EFETIVA = persistida + necessidade, clampada no mesmo -100..100.
+int Function GetEffectiveApprovalByStableId(string stableId, int approval, int needsShift) global
+    if stableId == ""
+        return approval
+    endif
+    return ClampApproval(approval + needsShift)
 EndFunction
 
 bool Function ShouldActAutonomouslyByStableId(string stableId, bool isHousecarl, int approval) global
@@ -366,8 +398,15 @@ bool Function ShouldActAutonomously(Actor akActor) global
     endif
     bool isH = RotM_Panel.IsHousecarl(akActor)
     int ap = GetApproval(akActor)
-    bool shouldAct = ShouldActAutonomouslyByStableId(sid, isH, ap)
-    string resp = GetApprovalResponseByStableId(sid, isH, ap)
+    ; Fase 8 E3 (D-11): a carencia entra AQUI, na leitura, e nao como delta gravado.
+    int shift = GetNeedsShift(akActor)
+    int eff = GetEffectiveApprovalByStableId(sid, ap, shift)
+    bool shouldAct = ShouldActAutonomouslyByStableId(sid, isH, eff)
+    string resp = GetApprovalResponseByStableId(sid, isH, eff)
+    string needReason = GetNeedsReason(akActor)
+    if needReason == ""
+        needReason = "none"
+    endif
     string isHStr = "false"
     if isH
         isHStr = "true"
@@ -376,7 +415,7 @@ bool Function ShouldActAutonomously(Actor akActor) global
     if shouldAct
         shouldStr = "true"
     endif
-    Debug.Trace("RotM_Approval: " + sid + " housecarl=" + isHStr + " approval=" + ap + " shouldAct=" + shouldStr + " response=" + resp)
+    Debug.Trace("RotM_Approval: " + sid + " housecarl=" + isHStr + " approval=" + ap + " shouldAct=" + shouldStr + " response=" + resp + " needs=" + shift + " needreason=" + needReason + " approvalEff=" + eff)
     return shouldAct
 EndFunction
 
@@ -410,5 +449,10 @@ Function TraceE3(Actor akActor, string tag) global
     if isF
         isFStr = "true"
     endif
-    Debug.Trace("RotM_Approval: " + tag + " sid=" + sid + " housecarl=" + isHStr + " approval=" + ap + " shouldAct=" + shouldStr + " response=" + resp + " isFollower=" + isFStr)
+    int shift = GetNeedsShift(akActor)
+    string needReason = GetNeedsReason(akActor)
+    if needReason == ""
+        needReason = "none"
+    endif
+    Debug.Trace("RotM_Approval: " + tag + " sid=" + sid + " housecarl=" + isHStr + " approval=" + ap + " shouldAct=" + shouldStr + " response=" + resp + " isFollower=" + isFStr + " needs=" + shift + " needreason=" + needReason + " approvalEff=" + GetEffectiveApprovalByStableId(sid, ap, shift))
 EndFunction

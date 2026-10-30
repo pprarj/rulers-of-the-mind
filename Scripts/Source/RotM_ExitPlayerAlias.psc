@@ -1,6 +1,6 @@
 Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
-; Rulers of the Mind - receptor do JOGADOR na quest do plugin (D023) e o gancho de morte
-; sem refill (D024).
+; Rulers of the Mind - receptor do JOGADOR na quest do plugin (D023), o gancho de morte
+; sem refill (D024) e os ganchos das NECESSIDADES (Fase 8, D-13).
 ;
 ; POR QUE ESTE SCRIPT EXISTE
 ; `OnActorKilled` nao e evento do ator: quem entrega e o PO3 Papyrus Extender, e quem se
@@ -12,8 +12,11 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ;
 ; ONDE ELE VIVE
 ; QUST 0x000801 RotM_ExitQuest do RulersOfTheMind.esl (Start Game Enabled):
-;   alias 0 "Player"    forced ref 0x14 -> ESTE script (arma o gancho e recebe a morte)
+;   alias 0 "Player"    forced ref 0x14 -> ESTE script (arma os ganchos e recebe os eventos)
 ;   alias 1 "Follower"  sem fill data   -> script RotM_Exit (inerte, D024)
+; Este e o UNICO script preso a um Form do jogador no VMAD do plugin (a pasta do mod e o
+; .esl estao congelados na Fase 8), e por isso os eventos da necessidade moram aqui e o
+; modelo em RotM_Needs (biblioteca Hidden). Nenhum record novo, nenhum alias preenchido.
 ;
 ; ASSINATURA, LIDA DO .psc INSTALADO (nunca de memoria)
 ; mods\powerofthree's Papyrus Extender\Source\scripts\PO3_Events_Alias.psc:
@@ -24,22 +27,74 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ; precisa herdar de PO3_Events_Alias. Padrao medido no projeto irmao desta arvore
 ; (`TOTD_PlayerAlias.psc` l. 8-10 e 33).
 ;
+; ASSINATURAS DA FASE 8, tambem lidas do .psc instalado
+;   Form.psc l. 44          Function RegisterForSleep() native
+;   Form.psc l. 102         Event OnSleepStart(float afSleepStartTime, float afDesiredSleepEndTime)
+;   Form.psc l. 106         Event OnSleepStop(bool abInterrupted)
+;   ReferenceAlias.psc l. 340/344  Event OnSit(ObjectReference akFurniture) / OnGetUp(...)
+;   ReferenceAlias.psc l. 262      Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
+;   ReferenceAlias.psc l. 401      Event OnPlayerFastTravelEnd(float afTravelGameTimeHours)
+;   ReferenceAlias.psc l. 360      Event OnLocationChange(Location akOldLoc, Location akNewLoc)
+; Detalhe medido: `Alias.psc` NAO tem Form como pai (`Scriptname Alias Hidden`, sem
+; `extends`), entao a alias nao pode chamar `RegisterForSleep()` em si; o registro e feito
+; no FORM do jogador por `RotM_Needs.ArmNeedsHooks`. Se o evento nao chegar a alias, o
+; fallback medido no MESMO alias e o par OnSit/OnGetUp com tempo de jogo - os dois
+; caminhos estao no RotM_Needs e o criterio da fase separa os dois.
+;
 ; REGISTRO EM DOIS PONTOS, E NENHUM DELES E DEPENDENCIA DE LOAD
 ; OnInit (start da quest: jogo novo ou o primeiro load de um save que ainda nao tinha a
 ; quest) e OnPlayerLoadGame (re-arme; e barato e um registro perdido silenciaria a mesa -
 ; mesmo padrao do TOTD). Nenhum dos dois PREENCHE alias, e a morte funciona sem load
 ; nenhum: o que cada um deixa no log e a linha `killhook armed`.
 ;
-; Sem polling: nada de RegisterForUpdate/RegisterForSingleUpdate (condicao 6 do criterio).
+; Sem polling: nada de RegisterForUpdate/RegisterForSingleUpdate/RegisterForUpdateGameTime
+; (condicao 6 do criterio). O tempo de jogo e lido no instante do EVENTO
+; (Utility.GetCurrentGameTime) por RotM_Needs, nunca por tique.
 
 Event OnInit()
     RotM_Exit.ArmKillHook(Self)
+    RotM_Needs.ArmNeedsHooks(Self)
 EndEvent
 
 Event OnPlayerLoadGame()
     RotM_Exit.ArmKillHook(Self)
+    RotM_Needs.ArmNeedsHooks(Self)
 EndEvent
 
 Event OnActorKilled(Actor akVictim, Actor akKiller)
     RotM_Exit.HandleActorKilled(akVictim, akKiller)
+EndEvent
+
+; ---- Fase 8: necessidades (D-13) - o modulo so age com survival presente ----
+
+Event OnSleepStart(float afSleepStartTime, float afDesiredSleepEndTime)
+    RotM_Needs.HandleSleepStart(afSleepStartTime)
+EndEvent
+
+Event OnSleepStop(bool abInterrupted)
+    RotM_Needs.HandleSleepStop()
+EndEvent
+
+; Fallback de sono: dormir tambem senta numa mobilia, e o tempo de jogo da sessao separa
+; cama de cadeira (limiar em dado, RotM_Needs.GetSleepMinHours).
+Event OnSit(ObjectReference akFurniture)
+    RotM_Needs.HandleSit()
+EndEvent
+
+Event OnGetUp(ObjectReference akFurniture)
+    RotM_Needs.HandleGetUp()
+EndEvent
+
+; Comer/beber: o efeito que chega ao jogador diz o que ele ingeriu (RotM_Needs).
+Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
+    RotM_Needs.HandleMagicEffect(akEffect)
+EndEvent
+
+; Viagem rapida e troca de local: o tempo de jogo andou sem evento de necessidade.
+Event OnPlayerFastTravelEnd(float afTravelGameTimeHours)
+    RotM_Needs.HandleTimeJump(afTravelGameTimeHours)
+EndEvent
+
+Event OnLocationChange(Location akOldLoc, Location akNewLoc)
+    RotM_Needs.HandleTimeJump(0.0)
 EndEvent

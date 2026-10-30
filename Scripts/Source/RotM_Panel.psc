@@ -21,6 +21,10 @@ Scriptname RotM_Panel Hidden
 ; Fase 7 E3: secao "exit" no MESMO BuildPanelJsonE4 (D008: a secao acumula, nao
 ; refaz) - o que o follower devolveria agora, por modo (RotM_Exit). Tambem sem
 ; campo do Follower Stats.
+; Fase 8 E4: secao "needs" no MESMO BuildPanelJsonE4 (D-13) - fome/sede/sono/estado
+; do follower, so quando ha survival instalado (RotM_Needs). Desligado, a secao sai
+; {"enabled":false}: vazia, sem numero inventado. Tambem sem campo do Follower Stats
+; (D-26) - vida/magicka/vigor/nivel/skills continuam omitidos por ShouldOmitStats.
 
 ; ---- constants ----
 
@@ -497,9 +501,12 @@ string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string sub
     string buildFrag = RotM_Build.BuildSectionJson(akActor)
     string craftFrag = RotM_Craft.BuildCraftSectionJson(akActor)
     string exitFrag = RotM_Exit.BuildExitSectionJson(akActor)
+    ; Fase 8 E4 (D-13/D008): necessidades. Sem survival a secao sai {"enabled":false} e
+    ; nenhum numero de fome/sede/sono e calculado (o modulo esta inerte).
+    string needsFrag = RotM_Needs.BuildNeedsSectionJson(akActor)
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
-    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + "}"
+    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + "}"
     LogMsg("BuildPanelJsonE4 jsonLen=" + StringUtil.GetLength(ext))
     return ext
 EndFunction
