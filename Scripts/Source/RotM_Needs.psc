@@ -30,13 +30,15 @@ Scriptname RotM_Needs Hidden
 ; 1. Fome/sede/sono sobem com o tempo de JOGO. O avanco e PREGUICOSO: cada leitura ou
 ;    evento calcula (agora - ultimaLeitura) * 24 horas e soma `ratesPerHour`.
 ; 2. Queda por EVENTO de engine, nunca por tique:
-;      dormir  -> Event OnSleepStart/OnSleepStop (Form.psc l. 102/106, registrado por
-;                 Form.RegisterForSleep l. 44). O alias nao tem Form como pai
-;                 (Alias.psc: `Scriptname Alias Hidden`, sem extends), entao o registro
-;                 e feito em Game.GetPlayer() pelo ArmNeedsHooks, e o evento chega ao
-;                 script da alias que e o do jogador. INFERIDO: nao medido em jogo.
-;                 Fallback medido no MESMO alias: OnSit/OnGetUp (ReferenceAlias.psc
-;                 l. 340/344) + tempo de jogo sentado >= sleepMinHours.
+;      dormir  -> Event OnSleepStart/OnSleepStop (Form.psc l. 102/106), registrado
+;                 pelo Form.RegisterForSleep (l. 44) no FORM DA QUEST que carrega o
+;                 RotM_MealBoot (D041). O contrato do .psc instalado diz que quem
+;                 recebe e o FORM registrado (l. 43), e o `Quest` herda `Form`
+;                 (Quest.psc l. 1): o script preso a quest registra `Self` e recebe
+;                 os dois eventos. `Alias.psc` nao herda Form, e o registro no form
+;                 do jogador nao alcancava script nenhum nosso. O fallback
+;                 OnSit/OnGetUp morreu com D041: `Quest.psc` nao declara esses
+;                 eventos. A entrega em jogo e a rodada; aqui se le o contrato.
 ;      comer   -> Event OnMagicEffectApply do JOGADOR (D040). NAO e mais o evento da
 ;                 alias 0: o reteste `fase7-saida-c6` MEDIU a alias vazia
 ;                 (`quest_running=true` + `alias_ref=None`) e evento de referencia
@@ -80,7 +82,7 @@ string Function GetNeedsFile() global
 EndFunction
 
 int Function GetNeedsVersion() global
-    return 1
+    return 2
 EndFunction
 
 string Function GetKeyHunger() global
@@ -101,10 +103,6 @@ EndFunction
 
 string Function GetKeySleepStart() global
     return "needs_sleepstart"
-EndFunction
-
-string Function GetKeySitStart() global
-    return "needs_sitstart"
 EndFunction
 
 int Function GetSurvivalCount() global
@@ -175,10 +173,6 @@ EndFunction
 
 float Function GetSleepRecoverPerHour() global
     return 12.0
-EndFunction
-
-float Function GetSleepMinHours() global
-    return 1.0
 EndFunction
 
 ; Portao por necessidade (D039): o follower so recebe a refeicao se a fome dele estiver
@@ -577,8 +571,8 @@ Function ApplySleepToFollowers(float afHours) global
 EndFunction
 
 ; ============================================================
-; eventos - dois donos, separados por D040
-;   SONO  -> RotM_ExitPlayerAlias (alias 0, QUST 0x801): Form.RegisterForSleep
+; eventos - dois donos, nenhum deles a alias 0 (D040/D041)
+;   SONO  -> RotM_MealBoot (script DE QUEST do QUST 0x801): Form.RegisterForSleep
 ;   COMER -> RotM_MealEffect (ActiveMagicEffect do MGEF 0x802): OnMagicEffectApply
 ; ============================================================
 
@@ -666,18 +660,22 @@ Function TraceMealEffectStart(Actor akTarget) global
     Debug.Trace("RotM_Needs: mealhook effect target=player start" + RotM_Panel.LogBool(isPlayer))
 EndFunction
 
-; Registra o evento de sono no FORM do jogador (Form.RegisterForSleep, Form.psc l. 44).
-; O alias nao pode registrar direto: Alias.psc nao tem Form como pai (medido).
-Function ArmNeedsHooks(Alias akAlias) global
+; Registra o evento de sono no FORM DESTE script (Form.RegisterForSleep, Form.psc l. 44).
+; O contrato do .psc instalado diz que quem RECEBE e o form REGISTRADO (l. 43:
+; "Registers this form to receive events when the player sleeps and wakes up"), e o
+; evento vai para o script preso a esse form. Por isso o registro e no FORM da quest,
+; feito pelo RotM_MealBoot.OnInit (D041) - `Quest` herda `Form` (Quest.psc l. 1) e o
+; script da quest e o que recebe. Nao se registra o form do jogador (nenhum script
+; nosso esta preso a ele) nem a alias (`Alias.psc` nao herda Form).
+Function ArmSleepHook(Form akForm) global
     TraceSurvival()
     if !IsEnabled()
         Debug.Trace("RotM_Needs: hooks skipped enabled=false")
         return
     endif
-    Actor player = Game.GetPlayer()
     bool armed = false
-    if player != None
-        player.RegisterForSleep()
+    if akForm != None
+        akForm.RegisterForSleep()
         armed = true
     endif
     Debug.Trace("RotM_Needs: hooks armed survival=" + GetSurvivalTagOrNone() + " sleep" + RotM_Panel.LogBool(armed))
@@ -758,13 +756,15 @@ bool Function IsDrinkEffect(Form akEffect) global
     return false
 EndFunction
 
-; Inicio do sono: o evento traz o inicio em dias de jogo (Form.psc l. 102).
+; Inicio do sono: o evento traz o inicio em dias de jogo (Form.psc l. 102). A linha de
+; ENTRADA do evento (D031) separa "o evento nao chegou ao script da quest" de "chegou e
+; nao havia inicio" na rodada.
 Function HandleSleepStart(float afSleepStartTime) global
     if !IsEnabled()
         return
     endif
+    Debug.Trace("RotM_Needs: sleephook event=start")
     JsonUtil.SetFloatValue(GetNeedsFile(), GetKeySleepStart(), afSleepStartTime)
-    JsonUtil.SetFloatValue(GetNeedsFile(), GetKeySitStart(), -1.0)
 EndFunction
 
 ; Fim do sono: horas dormidas = tempo de JOGO decorrido; sem o inicio, nao aplica nada.
@@ -772,10 +772,10 @@ Function HandleSleepStop() global
     if !IsEnabled()
         return
     endif
+    Debug.Trace("RotM_Needs: sleephook event=stop")
     string f = GetNeedsFile()
     float start = JsonUtil.GetFloatValue(f, GetKeySleepStart(), -1.0)
     JsonUtil.SetFloatValue(f, GetKeySleepStart(), -1.0)
-    JsonUtil.SetFloatValue(f, GetKeySitStart(), -1.0)
     if start < 0.0
         return
     endif
@@ -785,33 +785,6 @@ Function HandleSleepStop() global
     endif
     ApplySleepToFollowers(hours)
     TraceAllFollowers("sleepstop")
-EndFunction
-
-; Fallback medido no MESMO alias: OnSit/OnGetUp (ReferenceAlias.psc l. 340/344).
-; So vale quando nao houve OnSleepStop: o HandleSleepStop zera o marcador de sessao.
-Function HandleSit() global
-    if !IsEnabled()
-        return
-    endif
-    JsonUtil.SetFloatValue(GetNeedsFile(), GetKeySitStart(), Utility.GetCurrentGameTime())
-EndFunction
-
-Function HandleGetUp() global
-    if !IsEnabled()
-        return
-    endif
-    string f = GetNeedsFile()
-    float start = JsonUtil.GetFloatValue(f, GetKeySitStart(), -1.0)
-    JsonUtil.SetFloatValue(f, GetKeySitStart(), -1.0)
-    if start < 0.0
-        return
-    endif
-    float hours = (Utility.GetCurrentGameTime() - start) * 24.0
-    if hours < GetSleepMinHours()
-        return
-    endif
-    ApplySleepToFollowers(hours)
-    TraceAllFollowers("reststop")
 EndFunction
 
 ; Viagem/local: o tempo de jogo andou sem evento de necessidade. Avanca e registra.

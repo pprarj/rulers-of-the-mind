@@ -1,14 +1,13 @@
 {
-  "_comment": "Rulers of the Mind - Fase 8 - necessidades (D-13). Dado canonico (D010): RotM_Needs.psc espelha estes valores e Dev/Python/rotm_fase8_verify.py cobra a paridade item a item. Nenhum valor aqui le o SunHelm/Frostfall: a deteccao so liga o modulo. O `gates` e o portao por necessidade individual (D039): sem a fome/sede ACIMA do limiar o follower NAO come/bebe, mesmo com o jogador comendo.",
-  "version": 1,
+  "_comment": "Rulers of the Mind - Fase 8 - necessidades (D-13). Dado canonico (D010): RotM_Needs.psc espelha estes valores e Dev/Python/rotm_fase8_verify.py cobra a paridade item a item. Nenhum valor aqui le o SunHelm/Frostfall: a deteccao so liga o modulo. O `gates` e o portao por necessidade individual (D039): sem a fome/sede ACIMA do limiar o follower NAO come/bebe, mesmo com o jogador comendo. Desde D041 nao ha `sitStart`/`sleepMinHours`: o fallback OnSit/OnGetUp saiu com o sono, que passou para o script de quest.",
+  "version": 2,
   "file": "RulersOfTheMind",
   "keys": {
     "hunger": "needs_hunger_",
     "thirst": "needs_thirst_",
     "sleep": "needs_sleep_",
     "last": "needs_last_",
-    "sleepStart": "needs_sleepstart",
-    "sitStart": "needs_sitstart"
+    "sleepStart": "needs_sleepstart"
   },
   "survival": [
     { "tag": "sunhelm", "plugin": "SunHelmSurvival.esp" },
@@ -19,7 +18,7 @@
   "maxValue": 100.0,
   "ratesPerHour": { "hunger": 1.6, "thirst": 2.2, "sleep": 1.2 },
   "thresholds": { "level1": 40.0, "level2": 65.0, "level3": 85.0 },
-  "restore": { "mealHunger": 30.0, "drinkThirst": 40.0, "sleepPerHour": 12.0, "sleepMinHours": 1.0 },
+  "restore": { "mealHunger": 30.0, "drinkThirst": 40.0, "sleepPerHour": 12.0 },
   "gates": { "mealHunger": 40.0, "drinkThirst": 40.0 },
   "states": {
     "hunger": ["ok", "hungry", "famished", "starving"],
