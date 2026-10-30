@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "description": "Saida e devolucao (D-12/D-18/D-19/A-11/D-25/D024): tres modos de saida mais a dispensa, que NAO e saida. A devolucao e REGRA OBSERVAVEL - le o estado do ator na hora da saida (o que esta equipado) e nunca guarda procedencia item a item (A-10 fechada por D-19). O dinheiro sai dos dois contadores da carteira (D-25). O item de quest depende do traco (D024): o Ganancioso mantem, os demais devolvem o nao equipado. FormID do ouro medido no Skyrim.esm, nao escrito de memoria.",
+  "modes": [
+    {
+      "id": "a",
+      "label": "amigavel",
+      "items": "non_equipped",
+      "gold": "received",
+      "note": "Devolve todo o `received` e o que nao esta equipado; mantem o `earned` e o que esta equipado (D-12 A + D-19)."
+    },
+    {
+      "id": "b",
+      "label": "desacordo",
+      "items": "by_trait",
+      "gold": "by_trait",
+      "note": "Depende do traco (D-12 B): o ganancioso mantem tudo; os demais devolvem como o modo A."
+    },
+    {
+      "id": "c",
+      "label": "morte",
+      "items": "none",
+      "gold": "materialize",
+      "note": "O jogador loteia o cadaver e recupera 100%; a carteira materializa no corpo (A-11) e os dois contadores zeram. Nada e devolvido ao jogador no instante da morte."
+    },
+    {
+      "id": "dispensa",
+      "label": "dispensa",
+      "items": "none",
+      "gold": "none",
+      "note": "D-18: dispensa normal nao devolve nada - o vinculo nao acabou, entao ela e ausencia de saida, nao um quarto modo."
+    }
+  ],
+  "greedy": {
+    "pole": "Ganancioso",
+    "note": "O unico polo que muda o modo B (com ele o follower mantem ouro e equipamento; sem ele, B se comporta como A) e o que decide o quest item na devolucao (D024)."
+  },
+  "questItem": {
+    "keepWhenGreedy": true,
+    "note": "D024: o Ganancioso mantem o quest item NAO equipado - ele entrega e pega a recompensa; os demais devolvem o quest item nao equipado junto com o resto (compartilham com o grupo). Quest item equipado nunca se move (a regra so devolve o que nao esta equipado). Desapegado que nem pega quest item e fase futura de loot/fala, fora da Fase 7."
+  },
+  "gold": {
+    "edid": "Gold001",
+    "formId": 15,
+    "plugin": "Skyrim.esm",
+    "note": "MISC Gold001 = 0x0000000F, medido no Skyrim.esm instalado (Dev/Python/rotm_fase7_verify.py)."
+  },
+  "equipment": {
+    "slots": {
+      "first": 30,
+      "last": 43,
+      "note": "Slots biped do CK que um follower veste (30=Head .. 43=Ears). Armor.GetMaskForSlot traduz slot para mask; GetWornForm le o Form vestido. Slots de decorador (44+) ficam cobertos pela leitura direta IsEquipped."
+    },
+    "hands": {
+      "left": 0,
+      "right": 1,
+      "note": "GetEquippedObject(0|1) devolve o Form equipado na mao. GetEquippedItemId/GetWornItemId devolvem o itemId da INSTANCIA, nao o Form: nao servem para comparar com um Form do inventario (D-19 compara por Form)."
+    },
+    "note": "Equipado = o que o ator veste/empunha NESTE instante. A regra nao consulta a tabela de build: a build explica o que o follower mantem, nao decide a saida."
+  },
+  "observable": {
+    "exit": "RotM_Exit: <sid> mode=<a|b|c|dispensa> returned=<n> gold=<g> kept=<n>",
+    "death": "RotM_Exit: death <sid> materialized=<g> received=0 earned=0",
+    "return": "RotM_Exit: return sid=<sid> greedy=<b> stacks=<m> scanned=<n> questitem=<p> questitemkept=<k>",
+    "killhook": "RotM_Exit: killhook armed alias=0 po3=<v>",
+    "note": "returned = pecas (stacks) devolvidas ao jogador; gold = ouro devolvido; kept = stacks que o follower mantem. questitem = entradas de quest item no inventario e questitemkept = quantas ficaram com o follower (ou unavailable sem PO3). A linha `death` sai do caminho de morte (OnActorKilled -> HandleActorKilled -> OnFollowerDeath -> MaterializeOnDeath), e a `killhook armed` do OnInit/OnPlayerLoadGame do alias do jogador (D024)."
+  },
+  "panel": {
+    "key": "exit",
+    "nonEquippedKey": "nonEquipped",
+    "note": "Secao acrescentada pelo RotM_Panel no mesmo BuildPanelJsonE4 que acumula build e craft (D008). Nao repete campo do Follower Stats (D-26)."
+  }
+}
