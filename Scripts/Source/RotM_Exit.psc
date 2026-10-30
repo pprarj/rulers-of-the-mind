@@ -214,11 +214,11 @@ Function ArmKillHook(Alias akAlias) global
         return
     endif
     if !IsPo3Present()
-        Debug.Trace("RotM_Exit: killhook refused reason=no_po3")
+        Debug.Trace("RotM_Exit: killhook refused reason=no_po3 declared=" + GetPo3Plugin() + " dll=" + GetPo3Dll())
         return
     endif
     PO3_Events_Alias.RegisterForActorKilled(akAlias)
-    Debug.Trace("RotM_Exit: killhook armed alias=" + GetPlayerAliasId() + " po3=" + SKSE.GetPluginVersion(GetPo3Plugin()))
+    Debug.Trace("RotM_Exit: killhook armed alias=" + GetPlayerAliasId() + " po3=" + GetPo3Version())
 EndFunction
 
 ; ============================================================
@@ -383,16 +383,40 @@ EndFunction
 ; chamada por operacao, e a comparacao e por Form (D-19).
 ;
 ; PO3 e dependencia declarada (fronteira 9). O guarda e SKSE.GetPluginVersion
-; (SKSE.psc l. 20) com o nome da DLL, SKSE\Plugins\po3_PapyrusExtender.dll -
-; nao ha .esp/.esl do PO3 para Game.GetModByName. Sem PO3 a lista sai vazia, a
-; devolucao volta a mover quest item e a linha do return diz
-; `questitem=unavailable`: falha visivel, nunca silenciosa.
+; (SKSE.psc l. 20) com o nome DECLARADO pela DLL, e NAO o nome do arquivo.
+; MEDIDO na Fase 7 (rodada TS-20261029-220104-070b): com o nome do arquivo o
+; nativo responde -1 em todo boot, o gancho recusa e a devolucao nunca ve o
+; quest item:
+;   SKSE GetPluginVersion ["po3_PapyrusExtender"] -> returned:-1
+;   RotM_Exit: killhook refused reason=no_po3
+; O nome declarado esta no skse64.log de uma sessao que carregou o PO3 (lido do
+; log instalado, nunca de memoria):
+;   plugin po3_PapyrusExtender.dll (00000001 powerofthree's Papyrus Extender 06050020) loaded correctly
+; O .psc instalado do PO3 nao carrega esse nome (ele vive na DLL), entao a prova
+; e o log do SKSE, nao o fonte do PO3.
 string Function GetPo3Plugin() global
+    return "powerofthree's Papyrus Extender"
+EndFunction
+
+; Nome do ARQUIVO da DLL. NAO resolve em GetPluginVersion (medido: -1), por isso
+; e a segunda tentativa e nunca a primeira: se uma versao futura do SKSE passar a
+; casar pelo arquivo, o guarda continua de pe; hoje ela nao muda o veredito.
+string Function GetPo3Dll() global
     return "po3_PapyrusExtender"
 EndFunction
 
+; Versao do PO3: a maior das duas sondas (declarado, depois arquivo); -1 quando
+; nenhuma resolve. O numero tambem vai para a linha `killhook armed po3=<v>`.
+int Function GetPo3Version() global
+    int v = SKSE.GetPluginVersion(GetPo3Plugin())
+    if v < 0
+        v = SKSE.GetPluginVersion(GetPo3Dll())
+    endif
+    return v
+EndFunction
+
 bool Function IsPo3Present() global
-    return SKSE.GetPluginVersion(GetPo3Plugin()) >= 0
+    return GetPo3Version() >= 0
 EndFunction
 
 ; Regra do traco (D024), espelhada de Config/RotM_Exit.json ("questItem.keepWhenGreedy").
@@ -497,10 +521,7 @@ int Function DoReturnByRule(Actor akActor, ObjectReference akTo) global
         qi = "unavailable"
         qk = "unavailable"
     endif
-    string greedyStr = "false"
-    if greedy
-        greedyStr = "true"
-    endif
+    string greedyStr = RotM_Panel.JsonBool(greedy)
     Debug.Trace("RotM_Exit: return sid=" + sid + " greedy=" + greedyStr + " stacks=" + moved + " scanned=" + n + " questitem=" + qi + " questitemkept=" + qk)
     return moved
 EndFunction
@@ -746,10 +767,7 @@ string Function BuildExitSectionJson(Actor akActor) global
     string bMod = BuildExitModeJson(bItems, bGold, bKept)
     string cMod = "{\"materialized\":" + (received + earned) + "}"
     string dMod = BuildExitModeJson(0, 0, keptAll)
-    string greedyStr = "false"
-    if greedy
-        greedyStr = "true"
-    endif
+    string greedyStr = RotM_Panel.JsonBool(greedy)
     return "{\"greedy\":" + greedyStr + ",\"a\":" + aMod + ",\"b\":" + bMod + ",\"c\":" + cMod + ",\"dispensa\":" + dMod + ",\"nonEquipped\":" + list + "}"
 EndFunction
 
@@ -780,9 +798,6 @@ Function TraceExit(Actor akActor, string tag) global
         received = RotM_Wallet.GetGoldReceived(akActor)
         earned = RotM_Wallet.GetGoldEarned(akActor)
     endif
-    string greedyStr = "false"
-    if greedy
-        greedyStr = "true"
-    endif
+    string greedyStr = RotM_Panel.JsonBool(greedy)
     Debug.Trace("RotM_Exit: state " + sid + " greedy=" + greedyStr + " total=" + total + " equipped=" + equipped + " nonEquipped=" + nonEq + " received=" + received + " earned=" + earned + " tag=" + tag)
 EndFunction
