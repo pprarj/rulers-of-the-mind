@@ -1,5 +1,5 @@
 Scriptname RotM_Exit extends ReferenceAlias Hidden
-; Rulers of the Mind - Fase 7 E1+E2+E3 - saida e devolucao (D-12/D-18/D-19/A-11/D-25)
+; Rulers of the Mind - Fase 7 E1+E2+E3 - saida e devolucao (D-12/D-18/D-19/A-11/D-25/D024)
 ;
 ; E1 - tres modos de saida, mais a dispensa:
 ;   a        amigavel    devolve todo o `received` e o que NAO esta equipado; mantem o
@@ -32,19 +32,30 @@ Scriptname RotM_Exit extends ReferenceAlias Hidden
 ; e, no caminho de morte, mais uma:
 ;   RotM_Exit: death <sid> materialized=<g> received=0 earned=0
 ; `returned` = stacks devolvidas ao jogador; `gold` = ouro devolvido; `kept` = stacks que o
-; follower mantem (equipados no modo A/B sem ganancia; todos na dispensa, na morte e no B do
-; ganancioso).
+; follower mantem (os equipados; no Ganancioso tambem os quest items nao equipados; na
+; dispensa, na morte e no B do ganancioso, tudo).
 ;
-; O receptor de A-11 e o Event OnDeath no fim do arquivo, ANEXADO ao alias 1
-; ("Follower") da QUST 0x000801 RotM_ExitQuest do RulersOfTheMind.esl - quest
-; criada no conserto do A-11 (D023), com o alias preenchido por ForceRefTo
-; (TrackFollower/RefillAlias, abaixo). Sem esse record o evento nao chega: o
-; harness chamava OnFollowerDeath direto, e o criterio item 6 media o CORPO do
-; evento e nao o gatilho.
+; Linhas de apoio do criterio:
+;   RotM_Exit: return sid=<sid> greedy=<b> stacks=<m> scanned=<n> questitem=<p> questitemkept=<k>
+;   RotM_Exit: killhook armed alias=0 po3=<v>        (OnInit e OnPlayerLoadGame do alias)
+;   RotM_Exit: killhook refused reason=<no_alias|no_po3>
+; `questitem` = entradas de quest item no inventario; `questitemkept` = quantas FICARAM com o
+; follower (equipadas + as que o traco manteve).
 ;
-; Item de quest: a devolucao NAO move item de quest (GetQuestItemForms, secao
-; abaixo). Ele fica com o follower - e o caso que o Papyrus puro nao detecta, e
-; por isso o PO3 Papyrus Extender entra como dependencia declarada (fronteira 9).
+; GATILHO DA MORTE (D024) - PO3 RegisterForActorKilled, SEM refill e SEM load.
+; A alias 0 "Player" da QUST 0x000801 RotM_ExitQuest esta sempre cheia (forced ref
+; PlayerRef 0x14) e o script dela (RotM_ExitPlayerAlias) chama ArmKillHook(Self):
+; a partir dai a alias recebe OnActorKilled(victim, killer) de TODA morte do jogo.
+; HandleActorKilled pergunta RotM_Follower.IsFollower(victim) e so entao materializa
+; a carteira no corpo. Nao ha alias rastreando follower, nao ha ForceRefTo, e
+; recrutar depois do load nao exige load nenhum. A assinatura foi lida do .psc
+; instalado (PO3_Events_Alias.psc l. 17-20), nunca de memoria.
+;
+; Item de quest (D024): a devolucao depende do TRACO. O Ganancioso mantem o quest
+; item nao equipado (ele entrega e pega a recompensa); os demais devolvem o quest
+; item nao equipado junto com o resto. Quem detecta quest item e o PO3
+; (GetQuestItemForms, secao abaixo) - o Papyrus puro nao le esse flag. "Desapegado
+; nem pega quest item" e fase futura de loot/fala, fora desta.
 ;
 ; Sem polling: nada de RegisterForUpdate/RegisterForSingleUpdate (a morte e evento; a saida e
 ; chamada direta). O `.pex` deste script e o `RotM_ExitPlayerAlias.pex` estao na pasta do mod
@@ -147,24 +158,21 @@ Form Function GetGoldForm() global
 EndFunction
 
 ; ============================================================
-; quest + alias do plugin - o gatilho de A-11 (D023)
+; quest + alias do plugin - o alvo do gancho de morte (D023/D024)
 ; ============================================================
-; `Event OnDeath` so chega a script ANEXADO ao ator: `ReferenceAlias.psc` l. 348
-; declara o evento, e nao ha `RegisterForDeath` no Papyrus desta instalacao
-; (D021). Quem anexa e o alias 1 ("Follower") da quest do plugin:
+; `OnActorKilled` NAO e evento do ator: quem entrega e o PO3 Papyrus Extender, e quem se
+; registra e uma ALIAS (D024). O record nao mudou desde D023:
 ;
 ;   RulersOfTheMind.esl, QUST 0x000801 RotM_ExitQuest (Start Game Enabled)
-;     alias 0 "Player"    forced ref 0x14, script RotM_ExitPlayerAlias
-;     alias 1 "Follower"  ForceRefTo,        script RotM_Exit
+;     alias 0 "Player"    forced ref 0x14, script RotM_ExitPlayerAlias  <- arma o gancho
+;     alias 1 "Follower"  sem fill data,    script RotM_Exit            <- inerte (D024)
 ;
-; O preenchimento e EXPLICITO porque nao ha condicao de engine para "o follower
-; atual": o sinal vanilla (IsPlayerTeammate / CurrentFollowerFaction 0x5C84E /
-; CurrentHireling 0xBD738) esta em RotM_Follower.IsFollower, e condition de
-; alias nao chama Papyrus. RefillAlias() roda no OnInit e no OnPlayerLoadGame do
-; alias do jogador (os dois eventos existem: `ReferenceAlias.psc` l. 405); entre
-; um load e outro o alias aponta o follower registrado naquele load. O buraco
-; residual (recrutar depois do load e morrer antes do proximo) esta declarado no
-; D023 e e pergunta de desenho do autor - a fase proibe polling.
+; A alias 0 esta SEMPRE cheia (forced ref PlayerRef): nao ha o que preencher no load, e o
+; registro vale para o follower que existir na hora da morte. Por isso sairam
+; RefillAlias/ForceRefTo/TraceTracking de D023 - o "recrutar depois do load" que exigia
+; recarregar o save deixou de existir. A alias 1 continua no record (nao se regera o .esl por
+; um alias morto) e o VMAD ainda aponta o RotM_Exit nela; o script nao declara mais
+; `Event OnDeath`, entao ela nao recebe nada.
 string Function GetPluginFile() global
     return "RulersOfTheMind.esl"
 EndFunction
@@ -174,87 +182,43 @@ int Function GetExitQuestFormId() global
     return 0x00000801
 EndFunction
 
+int Function GetPlayerAliasId() global
+    return 0
+EndFunction
+
+; Alias 1 do record: continua no .esl e no VMAD, e inerte de proposito (D024).
 int Function GetFollowerAliasId() global
     return 1
 EndFunction
 
-bool Function IsPluginPresent() global
-    return RotM_Derive.IsPluginPresent(GetPluginFile())
-EndFunction
-
-; GetFormFromFile so DEPOIS do IsPluginPresent: com o arquivo ausente ele
-; escreve `Error: File "<nome>" does not exist or is not currently loaded` em
-; TODA chamada (medido, D019). Sem o plugin: None, e nenhuma linha no log.
-Quest Function GetExitQuest() global
-    if !IsPluginPresent()
-        return None
-    endif
-    return Game.GetFormFromFile(GetExitQuestFormId(), GetPluginFile()) as Quest
-EndFunction
-
-ReferenceAlias Function GetFollowerAlias() global
-    Quest q = GetExitQuest()
-    if q == None
-        return None
-    endif
-    return q.GetAlias(GetFollowerAliasId()) as ReferenceAlias
-EndFunction
-
-; Aponta o alias do follower para akActor (None esvazia). Nao loga no caminho
-; normal - a linha sai so quando o alvo MUDA.
-Function TrackFollower(Actor akActor) global
-    ReferenceAlias ra = GetFollowerAlias()
-    if ra == None
+; ============================================================
+; gancho de morte - PO3 RegisterForActorKilled (D024)
+; ============================================================
+; Assinatura LIDA do .psc instalado, nunca de memoria:
+;   mods\powerofthree's Papyrus Extender\Source\scripts\PO3_Events_Alias.psc
+;     l. 17  Function RegisterForActorKilled(Alias akAlias) global native
+;     l. 18  Function UnregisterForActorKilled(Alias akAlias) global native
+;     l. 20  Event OnActorKilled(Actor akVictim, Actor akKiller)
+; O registro e GLOBAL e recebe a alias; o evento e despachado para o script anexado a ela
+; (RotM_ExitPlayerAlias, que declara o `Event OnActorKilled` e chama este modulo). O padrao -
+; registrar com `Self` e declarar o evento no proprio script, sem herdar de PO3_Events_Alias -
+; e o medido no projeto irmao desta arvore (`TOTD_PlayerAlias.psc` l. 8-10 e 33).
+;
+; O registro e refeito a cada load: e barato e um registro perdido silenciaria a mesa. NAO e
+; dependencia de load - a alias ja esta cheia e nenhum follower e rastreado. PO3 e dependencia
+; declarada (fronteira 9, D023): sem a DLL o gancho nao arma e a linha
+; `killhook refused reason=no_po3` denuncia; nada quebra, a morte so nao materializa.
+Function ArmKillHook(Alias akAlias) global
+    if akAlias == None
+        Debug.Trace("RotM_Exit: killhook refused reason=no_alias")
         return
     endif
-    Actor cur = ra.GetActorReference() as Actor
-    if akActor == None
-        if cur == None
-            return
-        endif
-        ra.Clear()
-        Debug.Trace("RotM_Exit: track cleared")
+    if !IsPo3Present()
+        Debug.Trace("RotM_Exit: killhook refused reason=no_po3")
         return
     endif
-    if cur == akActor
-        return
-    endif
-    ra.ForceRefTo(akActor)
-    Debug.Trace("RotM_Exit: track sid=" + RotM_Derive.GetStableIdentity(akActor) + " alias=" + GetFollowerAliasId())
-EndFunction
-
-; O follower a rastrear: o primeiro de RotM_Follower.GetFollowers (0-2 vanilla,
-; estendido a NFF/SFF pelo mesmo sinal vanilla, D-4). Sem follower, None.
-Actor Function GetTrackedCandidate() global
-    Actor[] fs = RotM_Follower.GetFollowers()
-    if fs.Length > 0
-        Actor a = fs[0]
-        if a != None
-            return a
-        endif
-    endif
-    return None
-EndFunction
-
-Function RefillAlias() global
-    TrackFollower(GetTrackedCandidate())
-EndFunction
-
-; Estado do rastreio numa linha, sem mudar nada. E o que o criterio item 6 le
-; antes de matar o follower: prova que o alias aponta o ator que vai morrer, e
-; nao um follower antigo.
-Function TraceTracking() global
-    ReferenceAlias ra = GetFollowerAlias()
-    if ra == None
-        Debug.Trace("RotM_Exit: tracking refused reason=no_alias quest=" + GetExitQuestFormId() + " alias=" + GetFollowerAliasId())
-        return
-    endif
-    Actor a = ra.GetActorReference() as Actor
-    string sid = "None"
-    if a != None
-        sid = RotM_Derive.GetStableIdentity(a)
-    endif
-    Debug.Trace("RotM_Exit: tracking alias=" + GetFollowerAliasId() + " quest=" + GetExitQuestFormId() + " sid=" + sid)
+    PO3_Events_Alias.RegisterForActorKilled(akAlias)
+    Debug.Trace("RotM_Exit: killhook armed alias=" + GetPlayerAliasId() + " po3=" + SKSE.GetPluginVersion(GetPo3Plugin()))
 EndFunction
 
 ; ============================================================
@@ -323,48 +287,45 @@ int Function CountEquippedStacks(Actor akActor) global
     return c
 EndFunction
 
-; Stacks nao equipadas E que nao sao item de quest - o que a regra devolve.
-; Nao move nada; so conta. Item de quest conta em CountKeptStacks.
+; A regra de devolucao, numa funcao so: devolve o stack quando ele NAO esta equipado e
+; (nao e quest item OU o traco devolve quest item). Contagem, devolucao e painel chamam
+; esta funcao - e o que impede as tres de divergirem (D024).
+bool Function IsReturnableForm(Actor akActor, Form akForm, Form[] akQuestItems, bool abGreedy) global
+    if akActor == None || akForm == None
+        return false
+    endif
+    if IsFormEquipped(akActor, akForm)
+        return false
+    endif
+    if IsQuestItemForm(akQuestItems, akForm) && IsQuestItemKeptByTrait(abGreedy)
+        return false
+    endif
+    return true
+EndFunction
+
+; Stacks que a regra DEVOLVE. Nao move nada; so conta.
 int Function CountReturnableStacks(Actor akActor) global
     if akActor == None
         return 0
     endif
     int n = akActor.GetNumItems()
     Form[] questItems = GetQuestItemForms(akActor)
+    bool greedy = IsGreedy(akActor)
     int c = 0
     int i = 0
     while i < n
-        Form f = akActor.GetNthForm(i)
-        if f != None
-            if !IsFormEquipped(akActor, f) && !IsQuestItemForm(questItems, f)
-                c += 1
-            endif
+        if IsReturnableForm(akActor, akActor.GetNthForm(i), questItems, greedy)
+            c += 1
         endif
         i += 1
     endWhile
     return c
 EndFunction
 
-; Stacks que o follower mantem em A/B sem ganancia: as equipadas mais os quest
-; items nao equipados (que a regra nao move).
+; Stacks que o follower MANTEM: por construcao e o que a regra nao devolve, entao a soma
+; com CountReturnableStacks da o inventario inteiro - nao ha terceiro caso (D024).
 int Function CountKeptStacks(Actor akActor) global
-    if akActor == None
-        return 0
-    endif
-    int n = akActor.GetNumItems()
-    Form[] questItems = GetQuestItemForms(akActor)
-    int c = 0
-    int i = 0
-    while i < n
-        Form f = akActor.GetNthForm(i)
-        if f != None
-            if IsFormEquipped(akActor, f) || IsQuestItemForm(questItems, f)
-                c += 1
-            endif
-        endif
-        i += 1
-    endWhile
-    return c
+    return CountInventoryStacks(akActor) - CountReturnableStacks(akActor)
 EndFunction
 
 ; ============================================================
@@ -406,18 +367,20 @@ int Function ReturnReceivedGold(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; item de quest - PO3 Papyrus Extender (D023, fronteira 9)
+; item de quest - PO3 Papyrus Extender (D023/D024, fronteira 9)
 ; ============================================================
-; A devolucao por regra observavel (D-19) NAO move item de quest: ele nao pode
-; sair do inventario do jogador por script e voltaria preso na mao errada. O
-; teste NAO e `IsQuestItem`: o nativo existe e esta medido em
-; PO3_SKSEFunctions.psc l. 655, mas a assinatura e
-; IsQuestItem(ObjectReference akRef) - pergunta pelo flag de uma REFERENCIA, e
-; um Form dentro de um inventario (Weapon/Armor/MiscObject) nao e referencia.
-; O nativo que responde a pergunta certa e
+; A devolucao por regra observavel (D-19) so move quest item quando o TRACO devolve
+; (D024): o Ganancioso mantem o quest item nao equipado (ele entrega e pega a recompensa);
+; os demais devolvem o quest item nao equipado junto com o resto. Quest item EQUIPADO
+; nunca se move - a regra so devolve o que nao esta equipado.
+;
+; O teste NAO e `IsQuestItem`: o nativo existe e esta medido em PO3_SKSEFunctions.psc
+; l. 655, mas a assinatura e IsQuestItem(ObjectReference akRef) - pergunta pelo flag de
+; uma REFERENCIA, e um Form dentro de um inventario (Weapon/Armor/MiscObject) nao e
+; referencia. O nativo que responde a pergunta certa e
 ; GetQuestItems(ObjectReference akRef, bool abNoEquipped = false, bool
-; abNoFavorited = false) (l. 637): devolve os Forms dos quest items do
-; container, uma chamada por operacao, e a comparacao e por Form (D-19).
+; abNoFavorited = false) (l. 637): devolve os Forms dos quest items do container, uma
+; chamada por operacao, e a comparacao e por Form (D-19).
 ;
 ; PO3 e dependencia declarada (fronteira 9). O guarda e SKSE.GetPluginVersion
 ; (SKSE.psc l. 20) com o nome da DLL, SKSE\Plugins\po3_PapyrusExtender.dll -
@@ -430,6 +393,15 @@ EndFunction
 
 bool Function IsPo3Present() global
     return SKSE.GetPluginVersion(GetPo3Plugin()) >= 0
+EndFunction
+
+; Regra do traco (D024), espelhada de Config/RotM_Exit.json ("questItem.keepWhenGreedy").
+bool Function IsQuestItemKeptByGreedy() global
+    return true
+EndFunction
+
+bool Function IsQuestItemKeptByTrait(bool abGreedy) global
+    return abGreedy && IsQuestItemKeptByGreedy()
 EndFunction
 
 Form[] Function GetQuestItemForms(Actor akActor) global
@@ -458,17 +430,17 @@ bool Function IsQuestItemForm(Form[] akQuestItems, Form akForm) global
 EndFunction
 
 ; ============================================================
-; itens - devolve o que NAO esta equipado (D-19)
+; itens - devolve o que a regra de D-19/D024 devolve
 ; ============================================================
 ; Duas passadas de proposito: mover item durante a leitura invalida os indices de
 ; GetNthForm (o inventario encolhe no meio do laco). A primeira passada so COLETA os
 ; Forms; a segunda remove.
-; A regra vale para TODO stack do inventario que nao esteja equipado e que NAO seja item
-; de quest (o quest item fica com o follower - D023), ouro solto incluido:
-; o dinheiro DO follower vive nos dois contadores da carteira (D-25) e sai por
-; ReturnReceivedGold, mas se houver Gold no inventario (loot mod, save antigo) ele nao e
-; equipamento e volta junto como qualquer peca. `returned` conta stacks de ITEM; `gold`
-; conta o ouro dos contadores - as duas grandezas nao se misturam na linha.
+; O que volta e o que IsReturnableForm responde true: nao equipado E (nao quest item OU o
+; traco devolve quest item). Ouro solto incluido: o dinheiro DO follower vive nos dois
+; contadores da carteira (D-25) e sai por ReturnReceivedGold, mas se houver Gold no
+; inventario (loot mod, save antigo) ele nao e equipamento e volta junto como qualquer peca.
+; `returned` conta stacks de ITEM; `gold` conta o ouro dos contadores - as duas grandezas
+; nao se misturam na linha.
 int Function DoReturnByRule(Actor akActor, ObjectReference akTo) global
     if akActor == None || akTo == None
         return 0
@@ -483,24 +455,31 @@ int Function DoReturnByRule(Actor akActor, ObjectReference akTo) global
         Debug.Trace("RotM_Exit: refused return sid=" + sid + " reason=same_container")
         return 0
     endif
+    bool greedy = IsGreedy(akActor)
     Form[] questItems = GetQuestItemForms(akActor)
     Form[] forms = Utility.CreateFormArray(n)
     int count = 0
-    int qKept = 0
+    int qPresent = 0
+    int qReturned = 0
     int i = 0
     while i < n
         Form f = akActor.GetNthForm(i)
         if f != None
-            if IsQuestItemForm(questItems, f)
-                ; item de quest fica com o follower (D-19 + D023)
-                qKept += 1
-            elseif !IsFormEquipped(akActor, f)
+            bool isQ = IsQuestItemForm(questItems, f)
+            if isQ
+                qPresent += 1
+            endif
+            if IsReturnableForm(akActor, f, questItems, greedy)
                 forms[count] = f
                 count += 1
+                if isQ
+                    qReturned += 1
+                endif
             endif
         endif
         i += 1
     endWhile
+    int qKept = qPresent - qReturned
     int moved = 0
     i = 0
     while i < count
@@ -512,11 +491,17 @@ int Function DoReturnByRule(Actor akActor, ObjectReference akTo) global
         endif
         i += 1
     endWhile
-    string qi = "" + qKept
+    string qi = "" + qPresent
+    string qk = "" + qKept
     if !IsPo3Present()
         qi = "unavailable"
+        qk = "unavailable"
     endif
-    Debug.Trace("RotM_Exit: return sid=" + sid + " stacks=" + moved + " scanned=" + n + " questitem=" + qi)
+    string greedyStr = "false"
+    if greedy
+        greedyStr = "true"
+    endif
+    Debug.Trace("RotM_Exit: return sid=" + sid + " greedy=" + greedyStr + " stacks=" + moved + " scanned=" + n + " questitem=" + qi + " questitemkept=" + qk)
     return moved
 EndFunction
 
@@ -653,20 +638,32 @@ Function OnFollowerDeath(Actor akActor, Actor akKiller) global
     MaterializeOnDeath(akActor)
 EndFunction
 
-; Receptor de A-11. Precisa de um ReferenceAlias apontando para o follower (VMAD de uma
-; quest do plugin); sem esse record o evento nao chega, e o caminho medido e a chamada
-; direta a OnFollowerDeath. O alias e o veiculo certo porque OnDeath e evento do ator: so
-; recebe quem esta anexado a ele (script na ref ou alias/efeito ativo), e nao ha
-; RegisterForDeath no Papyrus - medido em Actor.psc l. 732 (Event OnDeath) contra as
-; funcoes RegisterFor* de Quest/Actor.
-Event OnDeath(Actor akKiller)
-    Actor dying = GetActorReference() as Actor
-    if dying == None
-        Debug.Trace("RotM_Exit: refused death reason=no_alias_actor materialized=0 received=0 earned=0")
+; ============================================================
+; gatilho de morte - OnActorKilled do PO3 (D024)
+; ============================================================
+; `OnActorKilled` chega para TODA morte do jogo (bicho, bandido, NPC): o filtro e aqui, e
+; nao no registro. `RotM_Follower.IsFollower` e o mesmo sinal vanilla do resto do mod (D-4),
+; e nao depende de alias preenchido, de load nem de quem foi recrutado quando. O jogador
+; nunca e follower; o guarda dele fica explicito para a carteira do jogador nao ser tocada
+; no dia em que isso mudar.
+bool Function IsKilledFollower(Actor akVictim) global
+    if akVictim == None
+        return false
+    endif
+    if akVictim == Game.GetPlayer()
+        return false
+    endif
+    return RotM_Follower.IsFollower(akVictim)
+EndFunction
+
+; Corpo do evento do PO3 (RotM_ExitPlayerAlias.Event OnActorKilled chama esta funcao).
+; Sem aliases, sem polling: quem chama e o motor.
+Function HandleActorKilled(Actor akVictim, Actor akKiller) global
+    if !IsKilledFollower(akVictim)
         return
     endif
-    OnFollowerDeath(dying, akKiller)
-EndEvent
+    OnFollowerDeath(akVictim, akKiller)
+EndFunction
 
 ; ============================================================
 ; E3 - secao "exit" do painel (D008/D-26)
@@ -674,8 +671,9 @@ EndEvent
 ; O que o follower devolveria AGORA, por modo. A projecao nao inventa gatilho nem limiar: os
 ; modos vivos sao a e b (c exige morte; dispensa nao devolve nada por D-18), e "b" so difere
 ; quando o traco derivado traz Ganancioso. A lista `nonEquipped` e o que o painel mostra e o
-; Follower Stats nao tem (D-26) - nenhum campo de vida/magicka/vigor/nivel/skills. Ela lista o
-; que a regra DEVOLVERIA: item de quest nao entra (D023), e conta em `kept`.
+; Follower Stats nao tem (D-26) - nenhum campo de vida/magicka/vigor/nivel/skills. Ela usa a
+; MESMA IsReturnableForm da devolucao: o quest item so entra na lista quando o traco o
+; devolve (D024).
 
 string Function JsonSafeText(string s) global
     ; nome de item vem do jogo. O payload e JSON montado a mao (RotM_Panel.EscapeJson e
@@ -708,7 +706,7 @@ string Function BuildExitSectionJson(Actor akActor) global
     int received = RotM_Wallet.GetGoldReceivedByStableId(sid)
     int earned = RotM_Wallet.GetGoldEarnedByStableId(sid)
     int total = CountInventoryStacks(akActor)
-    int equipped = CountKeptStacks(akActor)
+    int keptByRule = CountKeptStacks(akActor)
     int nonEq = CountReturnableStacks(akActor)
     int keptAll = total
     Form[] questItems = GetQuestItemForms(akActor)
@@ -720,7 +718,7 @@ string Function BuildExitSectionJson(Actor akActor) global
     while i < total
         Form f = akActor.GetNthForm(i)
         if f != None && f != gold
-            if !IsFormEquipped(akActor, f) && !IsQuestItemForm(questItems, f)
+            if IsReturnableForm(akActor, f, questItems, greedy)
                 string nm = f.GetName()
                 if nm == ""
                     nm = "item"
@@ -736,10 +734,10 @@ string Function BuildExitSectionJson(Actor akActor) global
         i += 1
     endWhile
     list += "]"
-    string aMod = BuildExitModeJson(nonEq, received, equipped)
+    string aMod = BuildExitModeJson(nonEq, received, keptByRule)
     int bItems = nonEq
     int bGold = received
-    int bKept = equipped
+    int bKept = keptByRule
     if greedy
         bItems = 0
         bGold = 0
@@ -758,6 +756,10 @@ EndFunction
 ; ============================================================
 ; traco observavel para o harness (uma linha com tudo que o item le)
 ; ============================================================
+; `equipped` conta o que esta vestido/empunhado AGORA; `nonEquipped` conta o que a regra
+; DEVOLVERIA (ja com o traco: quest item nao equipado so entra na conta quando o traco o
+; devolve). Um quest item mantido pelo Ganancioso nao aparece em nenhum dos dois, entao
+; `total` pode ser maior que `equipped + nonEquipped` - e isso que denuncia o caso (D024).
 
 Function TraceExit(Actor akActor, string tag) global
     string sid = "None"
