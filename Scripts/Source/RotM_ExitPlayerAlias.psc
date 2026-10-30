@@ -41,5 +41,9 @@ Event OnPlayerLoadGame()
 EndEvent
 
 Event OnActorKilled(Actor akVictim, Actor akKiller)
+    ; ENTRADA do evento (D031): esta linha e o que separa "o gancho nao disparou" de
+    ; "o filtro rejeitou". Sem ela a rodada fase7-saida-c1 viu o Kill voltar 200 com o
+    ; log vazio e nao pode dizer qual dos dois foi.
+    RotM_Exit.TraceKilledIn(akVictim, akKiller)
     RotM_Exit.HandleActorKilled(akVictim, akKiller)
 EndEvent

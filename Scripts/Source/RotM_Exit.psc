@@ -521,8 +521,8 @@ int Function DoReturnByRule(Actor akActor, ObjectReference akTo) global
         qi = "unavailable"
         qk = "unavailable"
     endif
-    string greedyStr = RotM_Panel.JsonBool(greedy)
-    Debug.Trace("RotM_Exit: return sid=" + sid + " greedy=" + greedyStr + " stacks=" + moved + " scanned=" + n + " questitem=" + qi + " questitemkept=" + qk)
+    string greedyStr = RotM_Panel.LogBool(greedy)
+    Debug.Trace("RotM_Exit: return sid=" + sid + " greedy" + greedyStr + " stacks=" + moved + " scanned=" + n + " questitem=" + qi + " questitemkept=" + qk)
     return moved
 EndFunction
 
@@ -667,6 +667,53 @@ EndFunction
 ; e nao depende de alias preenchido, de load nem de quem foi recrutado quando. O jogador
 ; nunca e follower; o guarda dele fica explicito para a carteira do jogador nao ser tocada
 ; no dia em que isso mudar.
+;
+; D031 - o que a rodada fase7-saida-c1 mediu e o que mudou aqui.
+; O `Actor.Kill` do Farengar voltou HTTP 200 e NENHUMA linha `mode=c`/`death` saiu, e o
+; ramo de rejeicao nao escrevia nada: "o evento nao chegou" e "o filtro rejeitou" davam o
+; mesmo log (vazio). Duas mudancas, as duas observaveis na proxima rodada:
+;   1. DUAS linhas novas por morte: `RotM_Exit: killed victim=<sid> killer=<sid>` na
+;      entrada do evento (a alias do jogador) e `RotM_Exit: handle victim=<sid>
+;      isfollower... teammate... cfac... crank... hfac... hrank... taken...` na saida do
+;      filtro. Sem `killed` o gancho nao disparou; com `killed` e `taken=false` o gatilho
+;      chegou e o filtro rejeitou. Nenhuma das duas usa a palavra `death` nem `mode=`,
+;      porque o criterio procura a AUSENCIA das duas no controle negativo.
+;   2. Cada sinal do vinculo e lido em FUNCAO PROPRIA (uma chamada nativa por funcao).
+;      Se uma delas falhar no ator recem-morto, o Papyrus aborta SO aquela funcao e
+;      devolve o padrao dela; as outras continuam medindo. Sem essa separacao, uma falha
+;      em `IsPlayerTeammate` derrubava `IsFollower` inteira e o filtro rejeitava em
+;      silencio - que e uma das duas explicacoes que a rodada nao conseguiu separar.
+; O sinal DURAVEL e a membership de faccao (`CurrentFollowerFaction`/`CurrentHireling`):
+; ela vive no ator e sobrevive a morte. O piso de rank 0 continua valendo porque o NFF
+; marca a faccao e deixa rank -1 ao dispensar (falso-positivo de D-4 fechado de novo).
+bool Function ProbeIsFollower(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    return RotM_Follower.IsFollower(akActor)
+EndFunction
+
+bool Function ProbeTeammate(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    return akActor.IsPlayerTeammate()
+EndFunction
+
+bool Function ProbeInFaction(Actor akActor, Faction akFaction) global
+    if akActor == None || akFaction == None
+        return false
+    endif
+    return akActor.IsInFaction(akFaction)
+EndFunction
+
+int Function ProbeFactionRank(Actor akActor, Faction akFaction) global
+    if akActor == None || akFaction == None
+        return -1
+    endif
+    return akActor.GetFactionRank(akFaction)
+EndFunction
+
 bool Function IsKilledFollower(Actor akVictim) global
     if akVictim == None
         return false
@@ -674,13 +721,64 @@ bool Function IsKilledFollower(Actor akVictim) global
     if akVictim == Game.GetPlayer()
         return false
     endif
-    return RotM_Follower.IsFollower(akVictim)
+    if ProbeIsFollower(akVictim)
+        return true
+    endif
+    ; segunda passada com as sondas isoladas (D031): o sinal que sobrevive a morte
+    if ProbeTeammate(akVictim)
+        return true
+    endif
+    Faction cf = RotM_Follower.GetCurrentFollowerFaction()
+    if ProbeInFaction(akVictim, cf) && ProbeFactionRank(akVictim, cf) >= 0
+        return true
+    endif
+    Faction hf = RotM_Follower.GetHirelingFaction()
+    if ProbeInFaction(akVictim, hf) && ProbeFactionRank(akVictim, hf) >= 0
+        return true
+    endif
+    return false
+EndFunction
+
+; Entrada do evento do PO3 - chamada pela alias do jogador, antes do filtro (D031).
+Function TraceKilledIn(Actor akVictim, Actor akKiller) global
+    string vsid = "None"
+    if akVictim != None
+        vsid = RotM_Derive.GetStableIdentity(akVictim)
+    endif
+    string ksid = "None"
+    if akKiller != None
+        ksid = RotM_Derive.GetStableIdentity(akKiller)
+    endif
+    Debug.Trace("RotM_Exit: killed victim=" + vsid + " killer=" + ksid)
+EndFunction
+
+; Saida do filtro - uma linha por morte com cada sonda e o veredito (D031).
+; Cada leitura esta numa funcao propria: a que falhar devolve o padrao dela e a linha sai
+; mesmo assim. `taken` e o que `HandleActorKilled` decidiu.
+Function TraceHandle(Actor akVictim, bool abTaken) global
+    string sid = "None"
+    if akVictim != None
+        sid = RotM_Derive.GetStableIdentity(akVictim)
+    endif
+    bool isF = ProbeIsFollower(akVictim)
+    bool team = ProbeTeammate(akVictim)
+    Faction cf = RotM_Follower.GetCurrentFollowerFaction()
+    bool cfac = ProbeInFaction(akVictim, cf)
+    int crank = ProbeFactionRank(akVictim, cf)
+    Faction hf = RotM_Follower.GetHirelingFaction()
+    bool hfac = ProbeInFaction(akVictim, hf)
+    int hrank = ProbeFactionRank(akVictim, hf)
+    Debug.Trace("RotM_Exit: handle victim=" + sid + " isfollower" + RotM_Panel.LogBool(isF) + " teammate" + RotM_Panel.LogBool(team) + " cfac" + RotM_Panel.LogBool(cfac) + " crank=" + crank + " hfac" + RotM_Panel.LogBool(hfac) + " hrank=" + hrank + " taken" + RotM_Panel.LogBool(abTaken))
 EndFunction
 
 ; Corpo do evento do PO3 (RotM_ExitPlayerAlias.Event OnActorKilled chama esta funcao).
-; Sem aliases, sem polling: quem chama e o motor.
+; Sem aliases, sem polling: quem chama e o motor. O veredito sai no log ANTES do efeito
+; (D031): a linha `handle` separa rejeicao de evento ausente, e `mode=c`/`death` continuam
+; saindo so quando o filtro aceita.
 Function HandleActorKilled(Actor akVictim, Actor akKiller) global
-    if !IsKilledFollower(akVictim)
+    bool taken = IsKilledFollower(akVictim)
+    TraceHandle(akVictim, taken)
+    if !taken
         return
     endif
     OnFollowerDeath(akVictim, akKiller)
@@ -768,7 +866,7 @@ string Function BuildExitSectionJson(Actor akActor) global
     string cMod = "{\"materialized\":" + (received + earned) + "}"
     string dMod = BuildExitModeJson(0, 0, keptAll)
     string greedyStr = RotM_Panel.JsonBool(greedy)
-    return "{\"greedy\":" + greedyStr + ",\"a\":" + aMod + ",\"b\":" + bMod + ",\"c\":" + cMod + ",\"dispensa\":" + dMod + ",\"nonEquipped\":" + list + "}"
+    return "{\"greedy\"" + greedyStr + ",\"a\":" + aMod + ",\"b\":" + bMod + ",\"c\":" + cMod + ",\"dispensa\":" + dMod + ",\"nonEquipped\":" + list + "}"
 EndFunction
 
 ; ============================================================
@@ -798,6 +896,6 @@ Function TraceExit(Actor akActor, string tag) global
         received = RotM_Wallet.GetGoldReceived(akActor)
         earned = RotM_Wallet.GetGoldEarned(akActor)
     endif
-    string greedyStr = RotM_Panel.JsonBool(greedy)
-    Debug.Trace("RotM_Exit: state " + sid + " greedy=" + greedyStr + " total=" + total + " equipped=" + equipped + " nonEquipped=" + nonEq + " received=" + received + " earned=" + earned + " tag=" + tag)
+    string greedyStr = RotM_Panel.LogBool(greedy)
+    Debug.Trace("RotM_Exit: state " + sid + " greedy" + greedyStr + " total=" + total + " equipped=" + equipped + " nonEquipped=" + nonEq + " received=" + received + " earned=" + earned + " tag=" + tag)
 EndFunction
