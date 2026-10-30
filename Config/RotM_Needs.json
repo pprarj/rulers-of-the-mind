@@ -1,0 +1,60 @@
+{
+  "_comment": "Rulers of the Mind - Fase 8 - necessidades (D-13). Dado canonico (D010): RotM_Needs.psc espelha estes valores e Dev/Python/rotm_fase8_verify.py cobra a paridade item a item. Nenhum valor aqui le o SunHelm/Frostfall: a deteccao so liga o modulo.",
+  "version": 1,
+  "file": "RulersOfTheMind",
+  "keys": {
+    "hunger": "needs_hunger_",
+    "thirst": "needs_thirst_",
+    "sleep": "needs_sleep_",
+    "last": "needs_last_",
+    "sleepStart": "needs_sleepstart",
+    "sitStart": "needs_sitstart"
+  },
+  "survival": [
+    { "tag": "sunhelm", "plugin": "SunHelmSurvival.esp" },
+    { "tag": "frostfall", "plugin": "Frostfall.esp" },
+    { "tag": "ineed", "plugin": "iNeed.esp" },
+    { "tag": "lastseed", "plugin": "LastSeed.esp" }
+  ],
+  "maxValue": 100.0,
+  "ratesPerHour": { "hunger": 1.6, "thirst": 2.2, "sleep": 1.2 },
+  "thresholds": { "level1": 40.0, "level2": 65.0, "level3": 85.0 },
+  "restore": { "mealHunger": 30.0, "drinkThirst": 40.0, "sleepPerHour": 12.0, "sleepMinHours": 1.0 },
+  "states": {
+    "hunger": ["ok", "hungry", "famished", "starving"],
+    "thirst": ["ok", "thirsty", "parched", "dehydrated"],
+    "sleep": ["ok", "tired", "weary", "exhausted"]
+  },
+  "approval": {
+    "shiftLevel1": -5,
+    "shiftLevel2": -12,
+    "shiftLevel3": -25,
+    "reasonLevel1": "reclama",
+    "reasonLevel2": "triste",
+    "reasonLevel3": "nervoso"
+  },
+  "consumption": {
+    "skyrimFileNote": "os efeitos abaixo sao do Skyrim.esm (indice de load order 0); o .psc compara Form.GetFormID() com estes inteiros, sem GetFormFromFile por evento",
+    "foodEffects": [
+      { "tag": "FoodRestoreHealth", "formId": 996299 },
+      { "tag": "FoodRestoreHealthDuration", "formId": 1071266 },
+      { "tag": "FoodRestoreStaminaDuration", "formId": 1071267 },
+      { "tag": "FoodFortifyStamina", "formId": 1071268 }
+    ],
+    "drinkEffects": [
+      { "tag": "FoodDamageStaminaRate", "formId": 1099333 }
+    ]
+  },
+  "observable": {
+    "survival": "RotM_Needs: survival <tag|none> enabled=<b>",
+    "hooks": "RotM_Needs: hooks armed survival=<tag> sleep=<b>",
+    "needs": "RotM_Needs: <sid> hunger=<n> thirst=<n> sleep=<n> state=<s> tag=<t>",
+    "approvalShift": "needs=<n> approvalEff=<n> needstate=<s>"
+  },
+  "panel": {
+    "sectionKey": "needs",
+    "disabledJson": "{\"enabled\":false}",
+    "notFollowerJson": "{\"enabled\":true,\"follower\":false}",
+    "fields": ["enabled", "follower", "hunger", "thirst", "sleep", "state", "approvalShift"]
+  }
+}
