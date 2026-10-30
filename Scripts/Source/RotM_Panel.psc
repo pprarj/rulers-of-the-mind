@@ -320,22 +320,13 @@ string Function BuildPanelJson(Actor akActor, string titleOverride, string subti
     string titleEsc = EscapeJson(title)
     string subtitleEsc = EscapeJson(subtitle)
 
-    string isHStr = "false"
-    if isH
-        isHStr = "true"
-    endif
-    string noPersStr = "false"
-    if hasNoPers
-        noPersStr = "true"
-    endif
+    string isHStr = JsonBool(isH)
+    string noPersStr = JsonBool(hasNoPers)
     int ver = GetTraitsVersion()
     int seed = GetSeed()
 
     ; traitsHidden true quando keyword presente -> secao oculta
-    string hiddenStr = "false"
-    if hasNoPers
-        hiddenStr = "true"
-    endif
+    string hiddenStr = JsonBool(hasNoPers)
 
     string json = "{\"title\":\"" + titleEsc + "\",\"subtitle\":\"" + subtitleEsc + "\",\"stableId\":\"" + stableEsc + "\",\"fid\":\"" + fidHex + "\",\"isHousecarl\":" + isHStr + ",\"hasNoPersonality\":" + noPersStr + ",\"traitsHidden\":" + hiddenStr + ",\"traitsVersion\":" + ver + ",\"seed\":" + seed + ",\"traits\":" + traitsJson + "}"
     return json
@@ -458,25 +449,35 @@ string Function BuildStatsJson(Actor akActor, bool omit) global
     return "{\"omit\":false,\"empty\":false,\"health\":" + h + ",\"magicka\":" + m + ",\"stamina\":" + s + ",\"level\":" + lvl + "}"
 EndFunction
 
+; ============================================================
+; token booleano do JSON - UM dono para o painel e para a saida
+; ============================================================
+; MEDIDO na Fase 7 (rodada TS-20261029-220104-070b): quando o valor concatenado
+; e um Bool, o Papyrus NAO escreve `true`/`false` - escreve `TRUE` (verdadeiro) e
+; `False` (falso), e o JSON sai invalido para JSON.parse:
+;   RotM_Exit: state ... greedy=TRUE ...                  (linha de traco)
+;   "isHousecarl":False ... "hasFollowerStats":False ...  (payload do painel)
+; O idioma `string s = "false" / if b / s = "true"` nao segura a caixa (o que
+; chegou ao log foi a forma do Bool, nao o literal). Por isso o token sai daqui e
+; daqui so, por Substring de um literal - chamada nativa que devolve String - e
+; nenhum `"chave":" + <Bool>` entra no JSON do painel nem no da saida.
+string Function JsonBool(bool abValue) global
+    if abValue
+        return StringUtil.Substring("true", 0, 4)
+    endif
+    return StringUtil.Substring("false", 0, 5)
+EndFunction
+
 ; BuildPanelJson estendido com omissao/stats/empty e hasFollowerStats.
 ; Reusa BuildPanelJson base e injeta chaves adicionais antes do '}' final.
 string Function BuildPanelJsonE3(Actor akActor, string titleOverride, string subtitleOverride) global
     string baseJson = BuildPanelJson(akActor, titleOverride, subtitleOverride)
     bool hasStats = HasFollowerStats()
     bool omit = hasStats
-    string hasStr = "false"
-    if hasStats
-        hasStr = "true"
-    endif
-    string omitStr = "false"
-    if omit
-        omitStr = "true"
-    endif
+    string hasStr = JsonBool(hasStats)
+    string omitStr = JsonBool(omit)
     bool empty = (akActor == None)
-    string emptyStr = "false"
-    if empty
-        emptyStr = "true"
-    endif
+    string emptyStr = JsonBool(empty)
     string statsFrag = BuildStatsJson(akActor, omit)
     ; injeta antes do } final: , "hasFollowerStats":bool,"omitStats":bool,"empty":bool,"stats":{...}
     int len = StringUtil.GetLength(baseJson)
@@ -518,17 +519,11 @@ bool Function TryOpenForActor(Actor akActor) global
         endif
     endif
     bool hasStats = HasFollowerStats()
-    string hasStr = "false"
-    if hasStats
-        hasStr = "true"
-    endif
+    string hasStr = JsonBool(hasStats)
     LogMsg("TryOpenForActor ak=" + name + " hasStats=" + hasStr)
     string payload = BuildPanelJsonE4(akActor, "", "")
     bool ok = ShowPanel(payload)
-    string okStr = "false"
-    if ok
-        okStr = "true"
-    endif
+    string okStr = JsonBool(ok)
     LogMsg("TryOpenForActor result ok=" + okStr + " ak=" + name)
     return ok
 EndFunction
@@ -567,16 +562,10 @@ Function TraceTrigger(Actor akActor, string tag) global
         endif
     endif
     bool hasStats = HasFollowerStats()
-    string hasStr = "false"
-    if hasStats
-        hasStr = "true"
-    endif
+    string hasStr = JsonBool(hasStats)
     LogMsg("TraceTrigger tag=" + tag + " ak=" + name + " hasStats=" + hasStr)
     bool ok = TryOpenForActor(akActor)
-    string okStr = "false"
-    if ok
-        okStr = "true"
-    endif
+    string okStr = JsonBool(ok)
     LogMsg("TraceTrigger result ok=" + okStr + " tag=" + tag)
 EndFunction
 
@@ -606,7 +595,7 @@ Function LogMsg(string msg) global
     string backend = Lodestone.WebUIGetBackend()
     int viewState = Lodestone.WebUIGetViewState(GetViewId())
     bool avail = Lodestone.WebUIAvailable()
-    Debug.Trace("RotM_Panel: " + msg + " backend=" + backend + " viewState=" + viewState + " available=" + avail)
+    Debug.Trace("RotM_Panel: " + msg + " backend=" + backend + " viewState=" + viewState + " available=" + JsonBool(avail))
 EndFunction
 
 ; Ensure view exists and is ready. Returns true when WebUICall can be delivered.
@@ -621,7 +610,7 @@ bool Function EnsureView() global
     string viewPath = GetViewPath()
 
     bool created = Lodestone.WebUICreateView(viewId, viewPath)
-    LogMsg("WebUICreateView id=" + viewId + " path=" + viewPath + " accepted=" + created)
+    LogMsg("WebUICreateView id=" + viewId + " path=" + viewPath + " accepted=" + JsonBool(created))
 
     int tries = 0
     while tries < 50 && !Lodestone.WebUIIsViewReady(viewId)
@@ -632,10 +621,7 @@ bool Function EnsureView() global
 
     bool ready = Lodestone.WebUIIsViewReady(viewId)
     int vs = Lodestone.WebUIGetViewState(viewId)
-    string readyStr = "false"
-    if ready
-        readyStr = "true"
-    endif
+    string readyStr = JsonBool(ready)
     LogMsg("EnsureView ready=" + readyStr + " tries=" + tries + " viewState=" + vs)
 
     if !ready
@@ -645,19 +631,13 @@ bool Function EnsureView() global
     string closeJs = GetCloseJs()
     string closeEv = GetCloseEvent()
     bool regClose = Lodestone.WebUIRegisterListener(viewId, closeJs, closeEv)
-    string regCloseStr = "false"
-    if regClose
-        regCloseStr = "true"
-    endif
+    string regCloseStr = JsonBool(regClose)
     LogMsg("WebUIRegisterListener close js=" + closeJs + " ev=" + closeEv + " ok=" + regCloseStr)
 
     string readyJs = GetReadyJs()
     string readyEv = GetReadyEvent()
     bool regReady = Lodestone.WebUIRegisterListener(viewId, readyJs, readyEv)
-    string regReadyStr = "false"
-    if regReady
-        regReadyStr = "true"
-    endif
+    string regReadyStr = JsonBool(regReady)
     LogMsg("WebUIRegisterListener ready js=" + readyJs + " ev=" + readyEv + " ok=" + regReadyStr)
 
     return ready
@@ -672,16 +652,10 @@ bool Function ShowPanel(string json) global
     endif
     string viewId = GetViewId()
     bool called = Lodestone.WebUICall(viewId, "RotMPanelUpdate", json)
-    string calledStr = "false"
-    if called
-        calledStr = "true"
-    endif
+    string calledStr = JsonBool(called)
     LogMsg("WebUICall RotMPanelUpdate ok=" + calledStr + " jsonLen=" + StringUtil.GetLength(json))
     bool shown = Lodestone.WebUIShow(viewId)
-    string shownStr = "false"
-    if shown
-        shownStr = "true"
-    endif
+    string shownStr = JsonBool(shown)
     LogMsg("WebUIShow ok=" + shownStr + " json=" + json)
     if called && shown
         return true
@@ -693,10 +667,7 @@ EndFunction
 bool Function HidePanel() global
     string viewId = GetViewId()
     bool hidden = Lodestone.WebUIHide(viewId)
-    string hs = "false"
-    if hidden
-        hs = "true"
-    endif
+    string hs = JsonBool(hidden)
     LogMsg("WebUIHide ok=" + hs)
     return hidden
 EndFunction
@@ -705,10 +676,7 @@ EndFunction
 bool Function DestroyPanel() global
     string viewId = GetViewId()
     bool destroyed = Lodestone.WebUIDestroyView(viewId)
-    string ds = "false"
-    if destroyed
-        ds = "true"
-    endif
+    string ds = JsonBool(destroyed)
     LogMsg("WebUIDestroyView ok=" + ds)
     return destroyed
 EndFunction
@@ -718,20 +686,14 @@ Function TraceOpen(string tag, string json) global
     string backend = Lodestone.WebUIGetBackend()
     LogMsg("TraceOpen tag=" + tag + " backend=" + backend)
     bool ok = ShowPanel(json)
-    string okStr = "false"
-    if ok
-        okStr = "true"
-    endif
+    string okStr = JsonBool(ok)
     LogMsg("TraceOpen result ok=" + okStr + " tag=" + tag)
 EndFunction
 
 Function TraceClose(string tag) global
     LogMsg("TraceClose tag=" + tag)
     bool ok = HidePanel()
-    string okStr = "false"
-    if ok
-        okStr = "true"
-    endif
+    string okStr = JsonBool(ok)
     LogMsg("TraceClose result ok=" + okStr + " tag=" + tag)
 EndFunction
 
