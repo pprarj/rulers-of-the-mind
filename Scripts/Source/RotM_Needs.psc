@@ -256,13 +256,11 @@ string Function GetSurvivalTagOrNone() global
 EndFunction
 
 ; Linha observavel do E1. Uma por sessao basta (o criterio le a ultima da rodada).
+; O token booleano sai de RotM_Panel.LogBool (D031): fragmento literal "=true"/"=false";
+; nunca string s = "true" - a caixa do Papyrus nao se controla.
 Function TraceSurvival() global
     string tag = GetSurvivalTagOrNone()
-    string enabledStr = "false"
-    if tag != "none"
-        enabledStr = "true"
-    endif
-    Debug.Trace("RotM_Needs: survival " + tag + " enabled=" + enabledStr)
+    Debug.Trace("RotM_Needs: survival " + tag + " enabled" + RotM_Panel.LogBool(tag != "none"))
 EndFunction
 
 ; ============================================================
@@ -560,11 +558,7 @@ Function ArmNeedsHooks(Alias akAlias) global
         player.RegisterForSleep()
         armed = true
     endif
-    string armedStr = "false"
-    if armed
-        armedStr = "true"
-    endif
-    Debug.Trace("RotM_Needs: hooks armed survival=" + GetSurvivalTagOrNone() + " sleep=" + armedStr)
+    Debug.Trace("RotM_Needs: hooks armed survival=" + GetSurvivalTagOrNone() + " sleep" + RotM_Panel.LogBool(armed))
 EndFunction
 
 ; Comer/beber: o efeito aplicado ao jogador diz o que ele ingeriu (ver cabecalho).
@@ -791,11 +785,7 @@ Function TraceNeeds(Actor akActor, string asTag) global
         s = GetSleepByStableId(sid)
         needState = GetWorstStateByStableId(sid)
     endif
-    string enabledStr = "false"
-    if IsEnabled()
-        enabledStr = "true"
-    endif
-    Debug.Trace("RotM_Needs: " + sid + " hunger=" + RoundNeed(h) + " thirst=" + RoundNeed(t) + " sleep=" + RoundNeed(s) + " state=" + needState + " enabled=" + enabledStr + " tag=" + asTag)
+    Debug.Trace("RotM_Needs: " + sid + " hunger=" + RoundNeed(h) + " thirst=" + RoundNeed(t) + " sleep=" + RoundNeed(s) + " state=" + needState + " enabled" + RotM_Panel.LogBool(IsEnabled()) + " tag=" + asTag)
 EndFunction
 
 Function TraceAllFollowers(string asTag) global

@@ -336,6 +336,10 @@ EndFunction
 ; atendido, e nao ha contagem dupla. A linha do log cresce com `needs=` e `approvalEff=`.
 ; Sem survival (RotM_Needs enabled=false) o deslocamento e 0 e a linha fica igual a de
 ; antes da fase - e o controle negativo do criterio.
+;
+; D031: os booleanos desta linha (housecarl, shouldAct, isFollower) saem de
+; RotM_Panel.LogBool - fragmento literal "=true"/"=false". string s = "true"
+; nao segura a caixa (BSFixedString em cache case-insensitive).
 ; ============================================================
 
 string Function GetApprovalResponseByStableId(string stableId, bool isHousecarl, int approval) global
@@ -407,15 +411,7 @@ bool Function ShouldActAutonomously(Actor akActor) global
     if needReason == ""
         needReason = "none"
     endif
-    string isHStr = "false"
-    if isH
-        isHStr = "true"
-    endif
-    string shouldStr = "false"
-    if shouldAct
-        shouldStr = "true"
-    endif
-    Debug.Trace("RotM_Approval: " + sid + " housecarl=" + isHStr + " approval=" + ap + " shouldAct=" + shouldStr + " response=" + resp + " needs=" + shift + " needreason=" + needReason + " approvalEff=" + eff)
+    Debug.Trace("RotM_Approval: " + sid + " housecarl" + RotM_Panel.LogBool(isH) + " approval=" + ap + " shouldAct" + RotM_Panel.LogBool(shouldAct) + " response=" + resp + " needs=" + shift + " needreason=" + needReason + " approvalEff=" + eff)
     return shouldAct
 EndFunction
 
@@ -437,22 +433,10 @@ Function TraceE3(Actor akActor, string tag) global
     if akActor
         isF = RotM_Follower.IsFollower(akActor)
     endif
-    string isHStr = "false"
-    if isH
-        isHStr = "true"
-    endif
-    string shouldStr = "false"
-    if shouldAct
-        shouldStr = "true"
-    endif
-    string isFStr = "false"
-    if isF
-        isFStr = "true"
-    endif
     int shift = GetNeedsShift(akActor)
     string needReason = GetNeedsReason(akActor)
     if needReason == ""
         needReason = "none"
     endif
-    Debug.Trace("RotM_Approval: " + tag + " sid=" + sid + " housecarl=" + isHStr + " approval=" + ap + " shouldAct=" + shouldStr + " response=" + resp + " isFollower=" + isFStr + " needs=" + shift + " needreason=" + needReason + " approvalEff=" + GetEffectiveApprovalByStableId(sid, ap, shift))
+    Debug.Trace("RotM_Approval: " + tag + " sid=" + sid + " housecarl" + RotM_Panel.LogBool(isH) + " approval=" + ap + " shouldAct" + RotM_Panel.LogBool(shouldAct) + " response=" + resp + " isFollower" + RotM_Panel.LogBool(isF) + " needs=" + shift + " needreason=" + needReason + " approvalEff=" + GetEffectiveApprovalByStableId(sid, ap, shift))
 EndFunction
