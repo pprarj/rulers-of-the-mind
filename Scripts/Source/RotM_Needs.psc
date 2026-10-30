@@ -37,12 +37,20 @@ Scriptname RotM_Needs Hidden
 ;                 script da alias que e o do jogador. INFERIDO: nao medido em jogo.
 ;                 Fallback medido no MESMO alias: OnSit/OnGetUp (ReferenceAlias.psc
 ;                 l. 340/344) + tempo de jogo sentado >= sleepMinHours.
-;      comer   -> Event OnMagicEffectApply (ReferenceAlias.psc l. 262) do jogador: o
-;                 efeito diz o que ele ingeriu. O GATILHO e do jogador (refeicao do
-;                 grupo, D027) - nao ha evento por follower sem script no alias do
-;                 follower, e o VMAD do .esl esta congelado. QUEM come e decidido pelo
-;                 portao da fome de cada follower (D039): junto do jogador, mas so se
-;                 estiver com fome; sem fome nao come.
+;      comer   -> Event OnMagicEffectApply do JOGADOR (D040). NAO e mais o evento da
+;                 alias 0: o reteste `fase7-saida-c6` MEDIU a alias vazia
+;                 (`quest_running=true` + `alias_ref=None`) e evento de referencia
+;                 so e despachado PELA referencia. O caminho agora e o
+;                 ActiveMagicEffect (ActiveMagicEffect.psc l. 141 "events are
+;                 received from the actor this effect is attached to", l. 209-210
+;                 OnMagicEffectApply, l. 105 OnEffectStart): o MGEF 0x000802
+;                 RotM_MealEffect e o unico efeito da SPEL 0x000803 RotM_MealAbility,
+;                 que o script de quest RotM_MealBoot da ao jogador por AddSpell.
+;                 O efeito diz o que ele ingeriu. O GATILHO e do jogador (refeicao
+;                 do grupo, D027) - nao ha evento por follower sem script no alias
+;                 do follower. QUEM come e decidido pelo portao da fome de cada
+;                 follower (D039): junto do jogador, mas so se estiver com fome; sem
+;                 fome nao come. Ver a secao D040 mais abaixo.
 ;      beber   -> o mesmo evento; o Marcador de bebida e medido no Skyrim.esm:
 ;                 FoodDamageStaminaRate 0x0010C645 aparece em 17 ALCH e em TODOS eles a
 ;                 bebida alcoolica (Ale, FoodMead, FoodWine*, MQ101JuniperMead, ...).
@@ -569,8 +577,94 @@ Function ApplySleepToFollowers(float afHours) global
 EndFunction
 
 ; ============================================================
-; eventos - chamados pelo RotM_ExitPlayerAlias (alias 0 do jogador, QUST 0x801)
+; eventos - dois donos, separados por D040
+;   SONO  -> RotM_ExitPlayerAlias (alias 0, QUST 0x801): Form.RegisterForSleep
+;   COMER -> RotM_MealEffect (ActiveMagicEffect do MGEF 0x802): OnMagicEffectApply
 ; ============================================================
+
+; ---- D040: a refeicao nao passa pela alias 0 ----
+; A ability SPEL 0x000803 RotM_MealAbility carrega o MGEF 0x000802, cujo script
+; (RotM_MealEffect, extends ActiveMagicEffect) recebe os eventos do ATOR a que
+; esta preso - o jogador, porque e nele que o AddSpell acontece. Isso dispensa
+; alias, VMAD de REFR do jogador e polling.
+; Quem chama ArmMealAbility e o script DE QUEST RotM_MealBoot.OnInit (VMAD do
+; QUST 0x801): script de quest nao depende de alias, e a quest roda (medido).
+
+; FormID LOCAL da ability no RulersOfTheMind.esl (D040). Nao e FormID de load
+; order: o GetFormFromFile recebe o id local para plugin leve, como a keyword
+; 0x000800 do A-30 (RotM_Derive.HasNoPersonality).
+int Function GetMealAbilityFormId() global
+    return 0x000803
+EndFunction
+
+; A ability do proprio plugin, ou None. A presenca do plugin e conferida ANTES do
+; Game.GetFormFromFile: com o arquivo ausente ele escreve Error: no log (D019,
+; rotina medicao do HasNoPersonality) e nao se sonda arquivo que pode faltar.
+Spell Function GetMealAbility() global
+    string pluginName = RotM_Derive.GetSelfPluginName()
+    if !RotM_Derive.IsPluginPresent(pluginName)
+        return None
+    endif
+    return Game.GetFormFromFile(GetMealAbilityFormId(), pluginName) as Spell
+EndFunction
+
+; O jogador, com espera CURTA e limitada: o OnInit de script de quest pode rodar
+; antes de o jogador existir (jogo novo). Utility.Wait (Utility.psc l. 32) e
+; bloqueio, nao registro: nenhum RegisterForUpdate* entra no jogo (G4).
+Actor Function WaitForPlayer(int aiTries) global
+    int i = 0
+    while i < aiTries
+        Actor player = Game.GetPlayer()
+        if player != None
+            return player
+        endif
+        Utility.Wait(0.5)
+        i += 1
+    endWhile
+    return Game.GetPlayer()
+EndFunction
+
+; Da a ability ao jogador. Idempotente: HasSpell antes do AddSpell (`Actor.psc`
+; l. 328 e l. 53). A linha observavel separa os tres desfechos de falha do
+; sucesso: sem survival (`skipped`), sem plugin (`no_ability`), sem jogador
+; (`no_player`) e `armed` com has/added.
+Function ArmMealAbility() global
+    TraceSurvival()
+    if !IsEnabled()
+        Debug.Trace("RotM_Needs: mealhook skipped enabled=false")
+        return
+    endif
+    Actor player = WaitForPlayer(6)
+    if player == None
+        Debug.Trace("RotM_Needs: mealhook skipped reason=no_player")
+        return
+    endif
+    Spell ability = GetMealAbility()
+    if ability == None
+        Debug.Trace("RotM_Needs: mealhook skipped reason=no_ability")
+        return
+    endif
+    bool had = player.HasSpell(ability)
+    bool added = false
+    if !had
+        added = player.AddSpell(ability, false)
+    endif
+    Debug.Trace("RotM_Needs: mealhook armed ability=0x000803 has" + RotM_Panel.LogBool(had) + " added" + RotM_Panel.LogBool(added))
+EndFunction
+
+; OnEffectStart do MGEF: prova que o efeito ativo esta preso ao JOGADOR (e nao a
+; um ator qualquer) - e o que separa "a ability nao foi dada" de "foi dada e o
+; evento nao chega" na rodada.
+Function TraceMealEffectStart(Actor akTarget) global
+    if !IsEnabled()
+        return
+    endif
+    bool isPlayer = akTarget != None
+    if isPlayer
+        isPlayer = akTarget == Game.GetPlayer()
+    endif
+    Debug.Trace("RotM_Needs: mealhook effect target=player start" + RotM_Panel.LogBool(isPlayer))
+EndFunction
 
 ; Registra o evento de sono no FORM do jogador (Form.RegisterForSleep, Form.psc l. 44).
 ; O alias nao pode registrar direto: Alias.psc nao tem Form como pai (medido).
@@ -590,6 +684,8 @@ Function ArmNeedsHooks(Alias akAlias) global
 EndFunction
 
 ; Comer/beber: o efeito aplicado ao jogador diz o que ele ingeriu (ver cabecalho).
+; Chamado pelo RotM_MealEffect (ActiveMagicEffect do MGEF 0x802) desde D040 - a
+; classificacao e o portao continuam AQUI, num dono so.
 Function HandleMagicEffect(MagicEffect akEffect) global
     if !IsEnabled()
         return
@@ -598,15 +694,33 @@ Function HandleMagicEffect(MagicEffect akEffect) global
         return
     endif
     Form ef = akEffect as Form
-    if IsFoodEffect(ef)
+    string kind = GetEffectKindName(ef)
+    ; ENTRADA do evento (D031): sem esta linha a rodada nao separa "o evento nao
+    ; chegou" de "chegou e o filtro rejeitou". Uma por efeito aplicado no jogador.
+    Debug.Trace("RotM_Needs: effect apply kind=" + kind)
+    if kind == "food"
         ApplyMealToFollowers()
         TraceAllFollowers("meal")
         return
     endif
-    if IsDrinkEffect(ef)
+    if kind == "drink"
         ApplyDrinkToFollowers()
         TraceAllFollowers("drink")
     endif
+EndFunction
+
+; "food", "drink" ou "other" - uma classificacao por efeito aplicado, e a mesma
+; que decide o que atende. comida = familia Food*, bebida = o marcador medido no
+; Skyrim.esm (FoodDamageStaminaRate 0x0010C645); pocao usa AlchRestore* e cai em
+; "other" de proposito (nao e refeicao).
+string Function GetEffectKindName(Form akEffect) global
+    if IsFoodEffect(akEffect)
+        return "food"
+    endif
+    if IsDrinkEffect(akEffect)
+        return "drink"
+    endif
+    return "other"
 EndFunction
 
 ; Comida e bebida se identificam pelo FormID do efeito, NAO por GetFormFromFile: o filtro

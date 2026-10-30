@@ -14,9 +14,13 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ; QUST 0x000801 RotM_ExitQuest do RulersOfTheMind.esl (Start Game Enabled):
 ;   alias 0 "Player"    forced ref 0x14 -> ESTE script (arma os ganchos e recebe os eventos)
 ;   alias 1 "Follower"  sem fill data   -> script RotM_Exit (inerte, D024)
-; Este e o UNICO script preso a um Form do jogador no VMAD do plugin (a pasta do mod e o
-; .esl estao congelados na Fase 8), e por isso os eventos da necessidade moram aqui e o
-; modelo em RotM_Needs (biblioteca Hidden). Nenhum record novo, nenhum alias preenchido.
+; Ate D040 este era o unico script preso a um Form do jogador, e por isso os
+; eventos das necessidades moravam aqui. D040 TIRA o comer/beber daqui: a alias 0
+; foi MEDIDA VAZIA no reteste `fase7-saida-c6` (`quest_running=true` +
+; `alias_ref=None`), e evento de referencia so e despachado PELA referencia. A
+; refeicao passou para o ActiveMagicEffect do MGEF 0x802 (script RotM_MealEffect),
+; dado ao jogador pelo script de quest RotM_MealBoot - nenhum dos dois depende de
+; alias. O SONO e o GANCHO DE MORTE ficam aqui, intocados.
 ;
 ; ASSINATURA, LIDA DO .psc INSTALADO (nunca de memoria)
 ; mods\powerofthree's Papyrus Extender\Source\scripts\PO3_Events_Alias.psc:
@@ -32,7 +36,6 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ;   Form.psc l. 102         Event OnSleepStart(float afSleepStartTime, float afDesiredSleepEndTime)
 ;   Form.psc l. 106         Event OnSleepStop(bool abInterrupted)
 ;   ReferenceAlias.psc l. 340/344  Event OnSit(ObjectReference akFurniture) / OnGetUp(...)
-;   ReferenceAlias.psc l. 262      Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
 ;   ReferenceAlias.psc l. 401      Event OnPlayerFastTravelEnd(float afTravelGameTimeHours)
 ;   ReferenceAlias.psc l. 360      Event OnLocationChange(Location akOldLoc, Location akNewLoc)
 ; Detalhe medido: `Alias.psc` NAO tem Form como pai (`Scriptname Alias Hidden`, sem
@@ -40,6 +43,10 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ; no FORM do jogador por `RotM_Needs.ArmNeedsHooks`. Se o evento nao chegar a alias, o
 ; fallback medido no MESMO alias e o par OnSit/OnGetUp com tempo de jogo - os dois
 ; caminhos estao no RotM_Needs e o criterio da fase separa os dois.
+; D040: o `ReferenceAlias.psc` l. 262 `OnMagicEffectApply` (que era o gatilho da
+; refeicao aqui) saiu DESTE script. Com a alias vazia o evento nao chega, e se ela
+; um dia encher o gatilho do MGEF 0x802 ja existe - manter os dois aplicaria a
+; refeicao DUAS vezes.
 ;
 ; REGISTRO EM TRES PONTOS, E NENHUM DELES E DEPENDENCIA DE LOAD (D034)
 ; 1. OnInit - start da quest (jogo novo, ou o primeiro load de um save que ainda nao
@@ -112,11 +119,6 @@ EndEvent
 
 Event OnGetUp(ObjectReference akFurniture)
     RotM_Needs.HandleGetUp()
-EndEvent
-
-; Comer/beber: o efeito que chega ao jogador diz o que ele ingeriu (RotM_Needs).
-Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
-    RotM_Needs.HandleMagicEffect(akEffect)
 EndEvent
 
 ; Viagem rapida e troca de local: o tempo de jogo andou sem evento de necessidade.
