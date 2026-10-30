@@ -41,22 +41,47 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ; fallback medido no MESMO alias e o par OnSit/OnGetUp com tempo de jogo - os dois
 ; caminhos estao no RotM_Needs e o criterio da fase separa os dois.
 ;
-; REGISTRO EM DOIS PONTOS, E NENHUM DELES E DEPENDENCIA DE LOAD
-; OnInit (start da quest: jogo novo ou o primeiro load de um save que ainda nao tinha a
-; quest) e OnPlayerLoadGame (re-arme; e barato e um registro perdido silenciaria a mesa -
-; mesmo padrao do TOTD). Nenhum dos dois PREENCHE alias, e a morte funciona sem load
-; nenhum: o que cada um deixa no log e a linha `killhook armed`.
+; REGISTRO EM TRES PONTOS, E NENHUM DELES E DEPENDENCIA DE LOAD (D034)
+; 1. OnInit - start da quest (jogo novo, ou o primeiro load de um save que ainda nao
+;    tinha a quest); e o que arma no boot de jogo novo.
+; 2. OnPlayerLoadGame - o evento documentado do `ReferenceAlias.psc` l. 405 ("Recebido
+;    imediatamente depois de o jogador carregar um save"). NAO CHEGOU a esta alias nas
+;    rodadas `fase7-saida-c2` e `-c3`: no MESMO load o log tem `OnPlayerLoadGame` de
+;    outras quests com alias do jogador (SkyUI `SKI_ConfigMenuInstance`, `OBodyNGQuest`,
+;    SunHelm `_SHMainQuest`, ccBGSSSE001 Fishing) e nada desta alias, sem erro de bind e
+;    com este `.pex` contendo o evento. O mecanismo NAO esta provado; o evento fica
+;    declarado porque e barato e e o caminho documentado.
+; 3. OnCellAttach - `ReferenceAlias.psc` l. 204 ("recebido quando a celula-mae deste
+;    objeto e anexada"): evento da REFERENCIA, nao do load, e por isso NAO depende do
+;    despacho do load. Chega em todo load (a celula do jogador e anexada de novo) e
+;    tambem em troca de celula, entao o `killhook armed` pode sair mais de uma vez por
+;    sessao. O registro e IDEMPOTENTE: `RotM_Exit.ArmKillHook` desregistra antes de
+;    registrar (`PO3_Events_Alias.psc` l. 18), entao re-armar nao duplica o gancho.
+; Cada caminho comeca com `RotM_Exit: rearm event=<oninit|onplayerloadgame|oncellattach>`
+; no log: e o que separa "o evento nao chegou a alias" de "chegou e nao gravou".
+; Nenhum dos tres PREENCHE alias, e a morte funciona sem load nenhum: o que cada um
+; deixa no log e a linha `killhook armed`.
 ;
 ; Sem polling: nada de RegisterForUpdate/RegisterForSingleUpdate/RegisterForUpdateGameTime
 ; (condicao 6 do criterio). O tempo de jogo e lido no instante do EVENTO
 ; (Utility.GetCurrentGameTime) por RotM_Needs, nunca por tique.
 
 Event OnInit()
+    Debug.Trace("RotM_Exit: rearm event=oninit")
     RotM_Exit.ArmKillHook(Self)
     RotM_Needs.ArmNeedsHooks(Self)
 EndEvent
 
 Event OnPlayerLoadGame()
+    Debug.Trace("RotM_Exit: rearm event=onplayerloadgame")
+    RotM_Exit.ArmKillHook(Self)
+    RotM_Needs.ArmNeedsHooks(Self)
+EndEvent
+
+; D034 - o re-arme que o c3 nao tinha. E evento da REFERENCIA do jogador (ReferenceAlias.psc
+; l. 204): chega quando a celula-mae do jogador e anexada, o que todo load refaz.
+Event OnCellAttach()
+    Debug.Trace("RotM_Exit: rearm event=oncellattach")
     RotM_Exit.ArmKillHook(Self)
     RotM_Needs.ArmNeedsHooks(Self)
 EndEvent

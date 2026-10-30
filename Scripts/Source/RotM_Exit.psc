@@ -37,7 +37,10 @@ Scriptname RotM_Exit extends ReferenceAlias Hidden
 ;
 ; Linhas de apoio do criterio:
 ;   RotM_Exit: return sid=<sid> greedy=<b> stacks=<m> scanned=<n> questitem=<p> questitemkept=<k>
-;   RotM_Exit: killhook armed alias=0 po3=<v>        (OnInit e OnPlayerLoadGame do alias)
+;   RotM_Exit: killhook armed alias=0 po3=<v>        (OnInit, OnPlayerLoadGame e OnCellAttach)
+;   RotM_Exit: rearm event=<oninit|onplayerloadgame|oncellattach>   (D034: qual gatilho)
+;   RotM_Exit: aliasfill filled=<b> isplayer=<b> ref=<r>             (D034: diagnostico)
+;   RotM_Exit: aliasfill phase=<no_quest|no_alias>                   (D034: sem quest/alias)
 ;   RotM_Exit: killhook refused reason=<no_alias|no_po3>
 ; `questitem` = entradas de quest item no inventario; `questitemkept` = quantas FICARAM com o
 ; follower (equipadas + as que o traco manteve).
@@ -204,10 +207,11 @@ EndFunction
 ; registrar com `Self` e declarar o evento no proprio script, sem herdar de PO3_Events_Alias -
 ; e o medido no projeto irmao desta arvore (`TOTD_PlayerAlias.psc` l. 8-10 e 33).
 ;
-; O registro e refeito a cada load: e barato e um registro perdido silenciaria a mesa. NAO e
-; dependencia de load - a alias ja esta cheia e nenhum follower e rastreado. PO3 e dependencia
-; declarada (fronteira 9, D023): sem a DLL o gancho nao arma e a linha
-; `killhook refused reason=no_po3` denuncia; nada quebra, a morte so nao materializa.
+; O registro e refeito a cada gatilho de re-arme (OnInit, OnPlayerLoadGame e OnCellAttach,
+; D034): e barato e um registro perdido silenciaria a mesa. NAO e dependencia de load - a
+; alias ja esta cheia e nenhum follower e rastreado. PO3 e dependencia declarada (fronteira
+; 9, D023): sem a DLL o gancho nao arma e a linha `killhook refused reason=no_po3` denuncia;
+; nada quebra, a morte so nao materializa.
 Function ArmKillHook(Alias akAlias) global
     if akAlias == None
         Debug.Trace("RotM_Exit: killhook refused reason=no_alias")
@@ -217,8 +221,41 @@ Function ArmKillHook(Alias akAlias) global
         Debug.Trace("RotM_Exit: killhook refused reason=no_po3 declared=" + GetPo3Plugin() + " dll=" + GetPo3Dll())
         return
     endif
+    ; D034: DESREGISTRA antes de registrar. O re-arme passou a ter tres gatilhos, e o
+    ; OnCellAttach roda tambem em troca de celula; sem o desregistro cada re-arme poderia
+    ; somar uma entrada no co-save do PO3 e o mesmo `death` sairia duas vezes - exatamente a
+    ; duplicata que o criterio manda registrar. Desregistrar o que nao esta registrado e
+    ; inofensivo. Assinatura em PO3_Events_Alias.psc l. 18.
+    PO3_Events_Alias.UnregisterForActorKilled(akAlias)
     PO3_Events_Alias.RegisterForActorKilled(akAlias)
     Debug.Trace("RotM_Exit: killhook armed alias=" + GetPlayerAliasId() + " po3=" + GetPo3Version())
+EndFunction
+
+; ============================================================
+; diagnostico da alias do jogador (D034) - chamavel pelo roteiro
+; ============================================================
+; Responde a pergunta que o `OnPlayerLoadGame` mudo deixou em aberto: a alias 0 esta
+; PREENCHIDA, e com o PlayerRef? O evento de load e despachado PELA referencia do jogador;
+; alias vazia nao recebe evento de referencia nenhum. Sem quest ou sem alias no plugin, a
+; linha diz qual dos dois faltou, em vez de silencio.
+Function TraceAliasFill() global
+    Quest q = Game.GetFormFromFile(GetExitQuestFormId(), GetPluginFile()) as Quest
+    if q == None
+        Debug.Trace("RotM_Exit: aliasfill phase=no_quest")
+        return
+    endif
+    ReferenceAlias a = q.GetAlias(GetPlayerAliasId()) as ReferenceAlias
+    if a == None
+        Debug.Trace("RotM_Exit: aliasfill phase=no_alias")
+        return
+    endif
+    ObjectReference r = a.GetReference()
+    Actor p = Game.GetPlayer()
+    bool isPlayer = false
+    if r != None && p != None
+        isPlayer = (r == p as ObjectReference)
+    endif
+    Debug.Trace("RotM_Exit: aliasfill filled=" + RotM_Panel.LogBool(r != None) + " isplayer=" + RotM_Panel.LogBool(isPlayer) + " ref=" + r)
 EndFunction
 
 ; ============================================================
