@@ -38,9 +38,11 @@ Scriptname RotM_Needs Hidden
 ;                 Fallback medido no MESMO alias: OnSit/OnGetUp (ReferenceAlias.psc
 ;                 l. 340/344) + tempo de jogo sentado >= sleepMinHours.
 ;      comer   -> Event OnMagicEffectApply (ReferenceAlias.psc l. 262) do jogador: o
-;                 efeito diz o que ele ingeriu. INFERIDO: o follower come quando o
-;                 jogador come (refeicao do grupo) - nao ha evento por follower sem
-;                 script no alias do follower, e o VMAD do .esl esta congelado.
+;                 efeito diz o que ele ingeriu. O GATILHO e do jogador (refeicao do
+;                 grupo, D027) - nao ha evento por follower sem script no alias do
+;                 follower, e o VMAD do .esl esta congelado. QUEM come e decidido pelo
+;                 portao da fome de cada follower (D039): junto do jogador, mas so se
+;                 estiver com fome; sem fome nao come.
 ;      beber   -> o mesmo evento; o Marcador de bebida e medido no Skyrim.esm:
 ;                 FoodDamageStaminaRate 0x0010C645 aparece em 17 ALCH e em TODOS eles a
 ;                 bebida alcoolica (Ale, FoodMead, FoodWine*, MQ101JuniperMead, ...).
@@ -169,6 +171,17 @@ EndFunction
 
 float Function GetSleepMinHours() global
     return 1.0
+EndFunction
+
+; Portao por necessidade (D039): o follower so recebe a refeicao se a fome dele estiver
+; ACIMA deste limiar, e a bebida se a sede estiver acima. O limiar e o `gates` do
+; Config/RotM_Needs.json, e a comparacao e ESTRITA (`>`): em 40.0 exato ainda nao come.
+float Function GetMealHungerGate() global
+    return 40.0
+EndFunction
+
+float Function GetDrinkThirstGate() global
+    return 40.0
 EndFunction
 
 int Function GetShiftLevel1() global
@@ -472,7 +485,9 @@ string Function GetWorstStateByStableId(string asStableId) global
     return GetSleepState(s)
 EndFunction
 
-; ---- o que atende: refeicao, bebida, sono (aplicado a TODOS os followers atuais) ----
+; ---- o que atende: refeicao, bebida, sono ----
+; Refeicao e bebida passam pelo portao por necessidade (D039): so quem esta com fome/sede
+; acima do limiar. O sono nao tem portao - dormir recupera o sono de quem quer que seja.
 
 Function EatByStableId(string asStableId) global
     if asStableId == ""
@@ -488,6 +503,15 @@ Function DrinkByStableId(string asStableId) global
     endif
     float cur = GetThirstByStableId(asStableId)
     SetThirstByStableId(asStableId, cur - GetDrinkThirst())
+EndFunction
+
+; Portao do D039, na leitura (uma consulta por follower por refeicao; nenhum polling).
+bool Function ShouldEatByStableId(string asStableId) global
+    return GetHungerByStableId(asStableId) > GetMealHungerGate()
+EndFunction
+
+bool Function ShouldDrinkByStableId(string asStableId) global
+    return GetThirstByStableId(asStableId) > GetDrinkThirstGate()
 EndFunction
 
 Function SleepByStableId(string asStableId, float afHours) global
@@ -506,7 +530,9 @@ Function ApplyMealToFollowers() global
         if a != None
             string sid = RotM_Derive.GetStableIdentity(a)
             AdvanceByStableId(sid, Utility.GetCurrentGameTime())
-            EatByStableId(sid)
+            if ShouldEatByStableId(sid)
+                EatByStableId(sid)
+            endif
         endif
         i += 1
     endWhile
@@ -520,7 +546,9 @@ Function ApplyDrinkToFollowers() global
         if a != None
             string sid = RotM_Derive.GetStableIdentity(a)
             AdvanceByStableId(sid, Utility.GetCurrentGameTime())
-            DrinkByStableId(sid)
+            if ShouldDrinkByStableId(sid)
+                DrinkByStableId(sid)
+            endif
         endif
         i += 1
     endWhile
