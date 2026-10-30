@@ -34,7 +34,7 @@
     "reasonLevel3": "nervoso"
   },
   "consumption": {
-    "skyrimFile": "Skyrim.esm",
+    "skyrimFileNote": "os efeitos abaixo sao do Skyrim.esm (indice de load order 0); o .psc compara Form.GetFormID() com estes inteiros, sem GetFormFromFile por evento",
     "foodEffects": [
       { "tag": "FoodRestoreHealth", "formId": 996299 },
       { "tag": "FoodRestoreHealthDuration", "formId": 1071266 },

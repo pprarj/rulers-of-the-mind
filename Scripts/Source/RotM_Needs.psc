@@ -195,10 +195,6 @@ string Function GetReasonLevel3() global
     return "nervoso"
 EndFunction
 
-string Function GetSkyrimFile() global
-    return "Skyrim.esm"
-EndFunction
-
 int Function GetFoodEffectCount() global
     return 4
 EndFunction
@@ -591,18 +587,20 @@ Function HandleMagicEffect(MagicEffect akEffect) global
     endif
 EndFunction
 
+; Comida e bebida se identificam pelo FormID do efeito, NAO por GetFormFromFile: o filtro
+; roda a cada MagicEffect aplicado no jogador (caminho quente, inclui todo feitico), e cinco
+; buscas de plugin por evento nao se pagam. `Form.GetFormID()` (Form.psc l. 4) devolve o FormID
+; de execucao; os efeitos medidos sao do Skyrim.esm, cujo indice de load order e 0, entao o
+; valor e igual ao FormID de 24 bits do dado (0x0010C645 e companhia).
 bool Function IsFoodEffect(Form akEffect) global
     if akEffect == None
         return false
     endif
+    int fid = akEffect.GetFormID()
     int i = 0
     while i < GetFoodEffectCount()
-        int fid = GetFoodEffectIdAt(i)
-        if fid != 0
-            Form f = Game.GetFormFromFile(fid, GetSkyrimFile())
-            if f != None && f == akEffect
-                return true
-            endif
+        if fid == GetFoodEffectIdAt(i)
+            return true
         endif
         i += 1
     endWhile
@@ -613,14 +611,11 @@ bool Function IsDrinkEffect(Form akEffect) global
     if akEffect == None
         return false
     endif
+    int fid = akEffect.GetFormID()
     int i = 0
     while i < GetDrinkEffectCount()
-        int fid = GetDrinkEffectIdAt(i)
-        if fid != 0
-            Form f = Game.GetFormFromFile(fid, GetSkyrimFile())
-            if f != None && f == akEffect
-                return true
-            endif
+        if fid == GetDrinkEffectIdAt(i)
+            return true
         endif
         i += 1
     endWhile
