@@ -54,16 +54,12 @@ EndFunction
 
 ; ---- E2: trait config ----
 
-string Function GetTraitsFile() global
-    return "RulersOfTheMind"
-EndFunction
-
 string Function GetTraitsVersionKey() global
-    return "traitsVersion"
+    return "RotM_traitsVersion"
 EndFunction
 
 string Function GetSeedKey() global
-    return "seed"
+    return "RotM_seed"
 EndFunction
 
 int Function GetDefaultTraitsVersion() global
@@ -71,41 +67,38 @@ int Function GetDefaultTraitsVersion() global
 EndFunction
 
 int Function GetTraitsVersion() global
-    string f = GetTraitsFile()
-    if JsonUtil.HasIntValue(f, GetTraitsVersionKey())
-        return JsonUtil.GetIntValue(f, GetTraitsVersionKey(), GetDefaultTraitsVersion())
+    if StorageUtil.HasIntValue(None, GetTraitsVersionKey())
+        return StorageUtil.GetIntValue(None, GetTraitsVersionKey(), GetDefaultTraitsVersion())
     endif
     return GetDefaultTraitsVersion()
 EndFunction
 
 int Function GetSeed() global
-    string f = GetTraitsFile()
-    if JsonUtil.HasIntValue(f, GetSeedKey())
-        return JsonUtil.GetIntValue(f, GetSeedKey())
+    if StorageUtil.HasIntValue(None, GetSeedKey())
+        return StorageUtil.GetIntValue(None, GetSeedKey())
     endif
-    ; first access: generate and persist per-save seed via JsonUtil
+    ; first access: generate and persist the per-save seed in StorageUtil (ObjKey None)
     int s = Utility.RandomInt(1, 2147483647)
     if s == 0
         s = 91011
     endif
-    JsonUtil.SetIntValue(f, GetSeedKey(), s)
-    if !JsonUtil.HasIntValue(f, GetTraitsVersionKey())
-        JsonUtil.SetIntValue(f, GetTraitsVersionKey(), GetDefaultTraitsVersion())
+    StorageUtil.SetIntValue(None, GetSeedKey(), s)
+    if !StorageUtil.HasIntValue(None, GetTraitsVersionKey())
+        StorageUtil.SetIntValue(None, GetTraitsVersionKey(), GetDefaultTraitsVersion())
     endif
     return s
 EndFunction
 
 Function EnsureSeedAndVersion() global
-    string f = GetTraitsFile()
-    if !JsonUtil.HasIntValue(f, GetSeedKey())
+    if !StorageUtil.HasIntValue(None, GetSeedKey())
         int s = Utility.RandomInt(1, 2147483647)
         if s == 0
             s = 91011
         endif
-        JsonUtil.SetIntValue(f, GetSeedKey(), s)
+        StorageUtil.SetIntValue(None, GetSeedKey(), s)
     endif
-    if !JsonUtil.HasIntValue(f, GetTraitsVersionKey())
-        JsonUtil.SetIntValue(f, GetTraitsVersionKey(), GetDefaultTraitsVersion())
+    if !StorageUtil.HasIntValue(None, GetTraitsVersionKey())
+        StorageUtil.SetIntValue(None, GetTraitsVersionKey(), GetDefaultTraitsVersion())
     endif
 EndFunction
 

@@ -1,31 +1,27 @@
 Scriptname RotM_Approval extends Quest Hidden
 ; Rulers of the Mind - Fase 4 E1+E2+E3 - contador + BG3 + leal com aprovacao baixa (D-24/P-13)
-; E1: Persistencia via JsonUtil sob RulersOfTheMind key approval_<pluginName:localID>
+; Persistence: StorageUtil, ObjKey None (value of the save, SKSE co-save), key RotM_approval_<stable id>
 ;     Range -100..100, default 0, clamp. Identidade estavel pluginName:localID via RotM_Derive.
-;     Nao le Regard do NFF (D-11). Save/reload preserva (JsonUtil auto-save on savegame).
+;     Nao le Regard do NFF (D-11). Save/reload preserva (co-save do SKSE).
 ;     D-11/D-24, Revisao 25/26
 ; E2: BG3-style up/down por eventos vanilla sem polling - dois eventos Story Manager:
 ;     +10 OnStoryPlayerGetsFavor (favor_earned, ex.: doar ouro a mendigo/ajuda)
 ;     -15 OnStoryCrimeGold (crime_gold, ex.: crime com multa)
 ;     Aplica a todos os followers atuais via RotM_Follower.GetFollowers(), clampa -100..100,
 ;     loga RotM_Approval: delta=<n> new=<m> reason=<tag> em Papyrus.0.log via ModApprovalWithReason.
-;     Sem polling, so evento. Mesmo arquivo E1, sem refazer E1.
+;     Sem polling, so evento.
 
 ; ---- file / key ----
 
-string Function GetApprovalFile() global
-    return "RulersOfTheMind"
-EndFunction
-
 string Function GetApprovalKeyPrefix() global
-    return "approval_"
+    return "RotM_approval_"
 EndFunction
 
 string Function GetApprovalKeyForStableId(string stableId) global
     if stableId == ""
         return ""
     endif
-    return "approval_" + stableId
+    return GetApprovalKeyPrefix() + stableId
 EndFunction
 
 string Function GetApprovalKey(Actor akActor) global
@@ -57,11 +53,10 @@ int Function GetApprovalByStableId(string stableId) global
         Debug.Trace("RotM_Approval: " + stableId + " approval=0 (empty sid)")
         return 0
     endif
-    string jFile = GetApprovalFile()
     string jKey = GetApprovalKeyForStableId(stableId)
     int v = 0
-    if JsonUtil.HasIntValue(jFile, jKey)
-        v = JsonUtil.GetIntValue(jFile, jKey, 0)
+    if StorageUtil.HasIntValue(None, jKey)
+        v = StorageUtil.GetIntValue(None, jKey, 0)
     else
         v = 0
     endif
@@ -89,9 +84,21 @@ int Function SetApprovalByStableId(string stableId, int value) global
         return 0
     endif
     int clamped = ClampApproval(value)
-    string jFile = GetApprovalFile()
     string jKey = GetApprovalKeyForStableId(stableId)
-    JsonUtil.SetIntValue(jFile, jKey, clamped)
+    StorageUtil.SetIntValue(None, jKey, clamped)
+    Debug.Trace("RotM_Approval: " + stableId + " approval=" + clamped)
+    return clamped
+EndFunction
+
+; Sum by AdjustIntValue (no read-add-write), then clamp; the stored value is rewritten only when
+; the sum left the range. Same log line as SetApprovalByStableId.
+int Function AdjustApprovalByStableId(string stableId, int delta) global
+    string jKey = GetApprovalKeyForStableId(stableId)
+    int raw = StorageUtil.AdjustIntValue(None, jKey, delta)
+    int clamped = ClampApproval(raw)
+    if clamped != raw
+        StorageUtil.SetIntValue(None, jKey, clamped)
+    endif
     Debug.Trace("RotM_Approval: " + stableId + " approval=" + clamped)
     return clamped
 EndFunction
@@ -114,9 +121,8 @@ int Function ModApprovalByStableId(string stableId, int delta) global
         Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=0 (empty sid)")
         return 0
     endif
-    int cur = GetApprovalByStableId(stableId)
-    int next = ClampApproval(cur + delta)
-    SetApprovalByStableId(stableId, next)
+    GetApprovalByStableId(stableId)
+    int next = AdjustApprovalByStableId(stableId, delta)
     Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=" + next)
     return next
 EndFunction
@@ -140,9 +146,8 @@ int Function ModApprovalWithReasonByStableId(string stableId, int delta, string 
         Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=0 reason=" + reason + " (empty sid)")
         return 0
     endif
-    int cur = GetApprovalByStableId(stableId)
-    int next = ClampApproval(cur + delta)
-    SetApprovalByStableId(stableId, next)
+    GetApprovalByStableId(stableId)
+    int next = AdjustApprovalByStableId(stableId, delta)
     Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=" + next + " reason=" + reason)
     return next
 EndFunction
@@ -166,9 +171,8 @@ bool Function HasApprovalByStableId(string stableId) global
     if stableId == ""
         return false
     endif
-    string jFile = GetApprovalFile()
     string jKey = GetApprovalKeyForStableId(stableId)
-    return JsonUtil.HasIntValue(jFile, jKey)
+    return StorageUtil.HasIntValue(None, jKey)
 EndFunction
 
 bool Function HasApproval(Actor akActor) global
@@ -183,9 +187,8 @@ bool Function ClearApprovalByStableId(string stableId) global
     if stableId == ""
         return false
     endif
-    string jFile = GetApprovalFile()
     string jKey = GetApprovalKeyForStableId(stableId)
-    bool ok = JsonUtil.UnsetIntValue(jFile, jKey)
+    bool ok = StorageUtil.UnsetIntValue(None, jKey)
     Debug.Trace("RotM_Approval: " + stableId + " clear ok=" + ok)
     return ok
 EndFunction

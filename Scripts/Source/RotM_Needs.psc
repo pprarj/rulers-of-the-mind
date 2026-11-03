@@ -60,7 +60,7 @@ Scriptname RotM_Needs Hidden
 ;                 FoodRestoreHealthDuration 0x001058A2, FoodRestoreStaminaDuration
 ;                 0x001058A3, FoodFortifyStamina 0x001058A4) - potions usam AlchRestore*,
 ;                 entao pocao NAO conta como refeicao.
-; 3. Persistencia: quatro floats por follower em JsonUtil, no MESMO arquivo da aprovacao
+; 3. Persistencia: quatro floats por follower em StorageUtil (ObjKey None, valor do save), chaves RotM_needs_*, ao lado da aprovacao
 ;    (`RulersOfTheMind`): needs_hunger_<sid>, needs_thirst_<sid>, needs_sleep_<sid>,
 ;    needs_last_<sid>. Nao e registro por item (G4 de D-19): e o medidor do follower.
 ;
@@ -77,32 +77,28 @@ Scriptname RotM_Needs Hidden
 ; DADO (espelho de Config/RotM_Needs.json v1 - D010)
 ; ============================================================
 
-string Function GetNeedsFile() global
-    return "RulersOfTheMind"
-EndFunction
-
 int Function GetNeedsVersion() global
     return 2
 EndFunction
 
 string Function GetKeyHunger() global
-    return "needs_hunger_"
+    return "RotM_needs_hunger_"
 EndFunction
 
 string Function GetKeyThirst() global
-    return "needs_thirst_"
+    return "RotM_needs_thirst_"
 EndFunction
 
 string Function GetKeySleep() global
-    return "needs_sleep_"
+    return "RotM_needs_sleep_"
 EndFunction
 
 string Function GetKeyLast() global
-    return "needs_last_"
+    return "RotM_needs_last_"
 EndFunction
 
 string Function GetKeySleepStart() global
-    return "needs_sleepstart"
+    return "RotM_needs_sleepstart"
 EndFunction
 
 int Function GetSurvivalCount() global
@@ -301,56 +297,65 @@ float Function GetHungerByStableId(string asStableId) global
     if asStableId == ""
         return 0.0
     endif
-    return ClampNeed(JsonUtil.GetFloatValue(GetNeedsFile(), GetKeyHunger() + asStableId, 0.0))
+    return ClampNeed(StorageUtil.GetFloatValue(None, GetKeyHunger() + asStableId, 0.0))
 EndFunction
 
 float Function GetThirstByStableId(string asStableId) global
     if asStableId == ""
         return 0.0
     endif
-    return ClampNeed(JsonUtil.GetFloatValue(GetNeedsFile(), GetKeyThirst() + asStableId, 0.0))
+    return ClampNeed(StorageUtil.GetFloatValue(None, GetKeyThirst() + asStableId, 0.0))
 EndFunction
 
 float Function GetSleepByStableId(string asStableId) global
     if asStableId == ""
         return 0.0
     endif
-    return ClampNeed(JsonUtil.GetFloatValue(GetNeedsFile(), GetKeySleep() + asStableId, 0.0))
+    return ClampNeed(StorageUtil.GetFloatValue(None, GetKeySleep() + asStableId, 0.0))
 EndFunction
 
 float Function GetLastByStableId(string asStableId) global
     if asStableId == ""
         return -1.0
     endif
-    return JsonUtil.GetFloatValue(GetNeedsFile(), GetKeyLast() + asStableId, -1.0)
+    return StorageUtil.GetFloatValue(None, GetKeyLast() + asStableId, -1.0)
 EndFunction
 
 Function SetHungerByStableId(string asStableId, float afValue) global
     if asStableId == ""
         return
     endif
-    JsonUtil.SetFloatValue(GetNeedsFile(), GetKeyHunger() + asStableId, ClampNeed(afValue))
+    StorageUtil.SetFloatValue(None, GetKeyHunger() + asStableId, ClampNeed(afValue))
 EndFunction
 
 Function SetThirstByStableId(string asStableId, float afValue) global
     if asStableId == ""
         return
     endif
-    JsonUtil.SetFloatValue(GetNeedsFile(), GetKeyThirst() + asStableId, ClampNeed(afValue))
+    StorageUtil.SetFloatValue(None, GetKeyThirst() + asStableId, ClampNeed(afValue))
 EndFunction
 
 Function SetSleepByStableId(string asStableId, float afValue) global
     if asStableId == ""
         return
     endif
-    JsonUtil.SetFloatValue(GetNeedsFile(), GetKeySleep() + asStableId, ClampNeed(afValue))
+    StorageUtil.SetFloatValue(None, GetKeySleep() + asStableId, ClampNeed(afValue))
 EndFunction
 
 Function SetLastByStableId(string asStableId, float afDays) global
     if asStableId == ""
         return
     endif
-    JsonUtil.SetFloatValue(GetNeedsFile(), GetKeyLast() + asStableId, afDays)
+    StorageUtil.SetFloatValue(None, GetKeyLast() + asStableId, afDays)
+EndFunction
+
+; Sum by AdjustFloatValue, then clamp to the need range (rewritten only when it left it).
+Function AdjustNeed(string asKey, float afDelta) global
+    float raw = StorageUtil.AdjustFloatValue(None, asKey, afDelta)
+    float clamped = ClampNeed(raw)
+    if clamped != raw
+        StorageUtil.SetFloatValue(None, asKey, clamped)
+    endif
 EndFunction
 
 ; Avanco preguicoso: horas de JOGO desde a ultima leitura viram carencia. Primeira
@@ -359,26 +364,25 @@ Function AdvanceByStableId(string asStableId, float afNowDays) global
     if asStableId == ""
         return
     endif
-    string f = GetNeedsFile()
     string kLast = GetKeyLast() + asStableId
-    if !JsonUtil.HasFloatValue(f, kLast)
-        JsonUtil.SetFloatValue(f, kLast, afNowDays)
-        if !JsonUtil.HasFloatValue(f, GetKeyHunger() + asStableId)
-            JsonUtil.SetFloatValue(f, GetKeyHunger() + asStableId, 0.0)
-            JsonUtil.SetFloatValue(f, GetKeyThirst() + asStableId, 0.0)
-            JsonUtil.SetFloatValue(f, GetKeySleep() + asStableId, 0.0)
+    if !StorageUtil.HasFloatValue(None, kLast)
+        StorageUtil.SetFloatValue(None, kLast, afNowDays)
+        if !StorageUtil.HasFloatValue(None, GetKeyHunger() + asStableId)
+            StorageUtil.SetFloatValue(None, GetKeyHunger() + asStableId, 0.0)
+            StorageUtil.SetFloatValue(None, GetKeyThirst() + asStableId, 0.0)
+            StorageUtil.SetFloatValue(None, GetKeySleep() + asStableId, 0.0)
         endif
         return
     endif
-    float last = JsonUtil.GetFloatValue(f, kLast, afNowDays)
-    JsonUtil.SetFloatValue(f, kLast, afNowDays)
+    float last = StorageUtil.GetFloatValue(None, kLast, afNowDays)
+    StorageUtil.SetFloatValue(None, kLast, afNowDays)
     float hours = (afNowDays - last) * 24.0
     if hours <= 0.0
         return
     endif
-    SetHungerByStableId(asStableId, JsonUtil.GetFloatValue(f, GetKeyHunger() + asStableId, 0.0) + hours * GetHungerPerHour())
-    SetThirstByStableId(asStableId, JsonUtil.GetFloatValue(f, GetKeyThirst() + asStableId, 0.0) + hours * GetThirstPerHour())
-    SetSleepByStableId(asStableId, JsonUtil.GetFloatValue(f, GetKeySleep() + asStableId, 0.0) + hours * GetSleepPerHour())
+    AdjustNeed(GetKeyHunger() + asStableId, hours * GetHungerPerHour())
+    AdjustNeed(GetKeyThirst() + asStableId, hours * GetThirstPerHour())
+    AdjustNeed(GetKeySleep() + asStableId, hours * GetSleepPerHour())
 EndFunction
 
 Function AdvanceActor(Actor akActor) global
@@ -813,7 +817,7 @@ Function HandleSleepStart(float afSleepStartTime) global
         return
     endif
     Debug.Trace("RotM_Needs: sleephook event=start")
-    JsonUtil.SetFloatValue(GetNeedsFile(), GetKeySleepStart(), afSleepStartTime)
+    StorageUtil.SetFloatValue(None, GetKeySleepStart(), afSleepStartTime)
 EndFunction
 
 ; Fim do sono: horas dormidas = tempo de JOGO decorrido; sem o inicio, nao aplica nada.
@@ -822,9 +826,8 @@ Function HandleSleepStop() global
         return
     endif
     Debug.Trace("RotM_Needs: sleephook event=stop")
-    string f = GetNeedsFile()
-    float start = JsonUtil.GetFloatValue(f, GetKeySleepStart(), -1.0)
-    JsonUtil.SetFloatValue(f, GetKeySleepStart(), -1.0)
+    float start = StorageUtil.GetFloatValue(None, GetKeySleepStart(), -1.0)
+    StorageUtil.SetFloatValue(None, GetKeySleepStart(), -1.0)
     if start < 0.0
         return
     endif

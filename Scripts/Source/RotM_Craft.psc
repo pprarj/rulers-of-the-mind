@@ -25,10 +25,6 @@ Scriptname RotM_Craft Hidden
 ; dado versionado - espelho de Config/RotM_Craft.json v1
 ; ============================================================
 
-string Function GetCraftFile() global
-    return "RulersOfTheMind"
-EndFunction
-
 string Function GetSkyrimFile() global
     return "Skyrim.esm"
 EndFunction
@@ -349,7 +345,7 @@ EndFunction
 ; ============================================================
 
 string Function GetCraftCountKeyPrefix() global
-    return "craft_n_"
+    return "RotM_craft_n_"
 EndFunction
 
 string Function GetCraftCountKey(string stableId, string recipeId) global
@@ -359,7 +355,7 @@ string Function GetCraftCountKey(string stableId, string recipeId) global
     if recipeId == ""
         return ""
     endif
-    return "craft_n_" + stableId + "_" + recipeId
+    return GetCraftCountKeyPrefix() + stableId + "_" + recipeId
 EndFunction
 
 int Function GetCraftCountByStableId(string stableId, string recipeId) global
@@ -367,11 +363,10 @@ int Function GetCraftCountByStableId(string stableId, string recipeId) global
     if jKey == ""
         return 0
     endif
-    string jFile = GetCraftFile()
-    if !JsonUtil.HasIntValue(jFile, jKey)
+    if !StorageUtil.HasIntValue(None, jKey)
         return 0
     endif
-    int v = JsonUtil.GetIntValue(jFile, jKey, 0)
+    int v = StorageUtil.GetIntValue(None, jKey, 0)
     if v < 0
         return 0
     endif
@@ -383,9 +378,7 @@ int Function AddCraftCountByStableId(string stableId, string recipeId) global
     if jKey == ""
         return 0
     endif
-    int v = GetCraftCountByStableId(stableId, recipeId) + 1
-    JsonUtil.SetIntValue(GetCraftFile(), jKey, v)
-    return v
+    return StorageUtil.AdjustIntValue(None, jKey, 1)
 EndFunction
 
 int Function GetCraftedRecipeCountByStableId(string stableId) global

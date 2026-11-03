@@ -1,6 +1,6 @@
 Scriptname RotM_Wallet Hidden
 ; Rulers of the Mind - Fase 5 - carteira e autonomia economica (D-7/D-8/D-9/D-25)
-; E1: dois contadores por follower, co-save via JsonUtil file RulersOfTheMind
+; E1: dois contadores por follower, co-save do SKSE via StorageUtil (ObjKey None), chaves RotM_wallet_*
 ;     chaves wallet_received_<stableId> / wallet_earned_<stableId> via RotM_Derive.GetStableIdentity
 ;     default 0, nao-negativo, clamp. API: GetGoldReceived/Earned/Total, SpendGold earned-first,
 ;     GiveGoldFromPlayer (received). Log RotM_Wallet: <stableId> received=<r> earned=<e> total=<t>
@@ -16,30 +16,26 @@ Scriptname RotM_Wallet Hidden
 
 ; ---- file / keys ----
 
-string Function GetWalletFile() global
-    return "RulersOfTheMind"
-EndFunction
-
 string Function GetReceivedKeyPrefix() global
-    return "wallet_received_"
+    return "RotM_wallet_received_"
 EndFunction
 
 string Function GetEarnedKeyPrefix() global
-    return "wallet_earned_"
+    return "RotM_wallet_earned_"
 EndFunction
 
 string Function GetReceivedKeyForStableId(string stableId) global
     if stableId == ""
         return ""
     endif
-    return "wallet_received_" + stableId
+    return GetReceivedKeyPrefix() + stableId
 EndFunction
 
 string Function GetEarnedKeyForStableId(string stableId) global
     if stableId == ""
         return ""
     endif
-    return "wallet_earned_" + stableId
+    return GetEarnedKeyPrefix() + stableId
 EndFunction
 
 string Function GetReceivedKey(Actor akActor) global
@@ -79,11 +75,10 @@ int Function GetGoldReceivedByStableId(string stableId) global
     if stableId == ""
         return 0
     endif
-    string jFile = GetWalletFile()
     string jKey = GetReceivedKeyForStableId(stableId)
     int v = 0
-    if JsonUtil.HasIntValue(jFile, jKey)
-        v = JsonUtil.GetIntValue(jFile, jKey, 0)
+    if StorageUtil.HasIntValue(None, jKey)
+        v = StorageUtil.GetIntValue(None, jKey, 0)
     else
         v = 0
     endif
@@ -106,11 +101,10 @@ int Function GetGoldEarnedByStableId(string stableId) global
     if stableId == ""
         return 0
     endif
-    string jFile = GetWalletFile()
     string jKey = GetEarnedKeyForStableId(stableId)
     int v = 0
-    if JsonUtil.HasIntValue(jFile, jKey)
-        v = JsonUtil.GetIntValue(jFile, jKey, 0)
+    if StorageUtil.HasIntValue(None, jKey)
+        v = StorageUtil.GetIntValue(None, jKey, 0)
     else
         v = 0
     endif
@@ -149,14 +143,28 @@ int Function GetGoldTotal(Actor akActor) global
     return GetGoldTotalByStableId(sid)
 EndFunction
 
+; Sum by AdjustIntValue; a counter never stays below zero.
+Function AdjustGoldReceivedByStableId(string stableId, int delta) global
+    string jKey = GetReceivedKeyForStableId(stableId)
+    if StorageUtil.AdjustIntValue(None, jKey, delta) < 0
+        StorageUtil.SetIntValue(None, jKey, 0)
+    endif
+EndFunction
+
+Function AdjustGoldEarnedByStableId(string stableId, int delta) global
+    string jKey = GetEarnedKeyForStableId(stableId)
+    if StorageUtil.AdjustIntValue(None, jKey, delta) < 0
+        StorageUtil.SetIntValue(None, jKey, 0)
+    endif
+EndFunction
+
 Function SetGoldReceivedByStableId(string stableId, int value) global
     if stableId == ""
         return
     endif
     int clamped = ClampWallet(value)
-    string jFile = GetWalletFile()
     string jKey = GetReceivedKeyForStableId(stableId)
-    JsonUtil.SetIntValue(jFile, jKey, clamped)
+    StorageUtil.SetIntValue(None, jKey, clamped)
 EndFunction
 
 Function SetGoldEarnedByStableId(string stableId, int value) global
@@ -164,9 +172,8 @@ Function SetGoldEarnedByStableId(string stableId, int value) global
         return
     endif
     int clamped = ClampWallet(value)
-    string jFile = GetWalletFile()
     string jKey = GetEarnedKeyForStableId(stableId)
-    JsonUtil.SetIntValue(jFile, jKey, clamped)
+    StorageUtil.SetIntValue(None, jKey, clamped)
 EndFunction
 
 ; ---- trace ----
@@ -207,9 +214,7 @@ Function GiveGoldFromPlayerByStableId(string stableId, int amount) global
         TraceWalletByStableId(stableId, "give_ignored")
         return
     endif
-    int cur = GetGoldReceivedByStableId(stableId)
-    int next = ClampWallet(cur + amount)
-    SetGoldReceivedByStableId(stableId, next)
+    AdjustGoldReceivedByStableId(stableId, amount)
     int r = GetGoldReceivedByStableId(stableId)
     int e = GetGoldEarnedByStableId(stableId)
     int t = r + e
@@ -236,9 +241,7 @@ Function AddEarnedGoldByStableId(string stableId, int amount) global
         TraceWalletByStableId(stableId, "addEarned_ignored")
         return
     endif
-    int cur = GetGoldEarnedByStableId(stableId)
-    int next = ClampWallet(cur + amount)
-    SetGoldEarnedByStableId(stableId, next)
+    AdjustGoldEarnedByStableId(stableId, amount)
     int r = GetGoldReceivedByStableId(stableId)
     int e = GetGoldEarnedByStableId(stableId)
     int t = r + e
@@ -276,10 +279,8 @@ bool Function SpendGoldByStableId(string stableId, int amount) global
         fromEarned = e
     endif
     int fromReceived = amount - fromEarned
-    int newE = e - fromEarned
-    int newR = r - fromReceived
-    SetGoldEarnedByStableId(stableId, newE)
-    SetGoldReceivedByStableId(stableId, newR)
+    AdjustGoldEarnedByStableId(stableId, -fromEarned)
+    AdjustGoldReceivedByStableId(stableId, -fromReceived)
     int r2 = GetGoldReceivedByStableId(stableId)
     int e2 = GetGoldEarnedByStableId(stableId)
     int t2 = r2 + e2
@@ -314,8 +315,7 @@ bool Function SpendEarnedGoldByStableId(string stableId, int amount) global
         Debug.Trace("RotM_Wallet: " + stableId + " earned=" + paid + " received=" + r0 + " spend_earned_fail amount=" + amount)
         return false
     endif
-    int newE = paid - amount
-    SetGoldEarnedByStableId(stableId, newE)
+    AdjustGoldEarnedByStableId(stableId, -amount)
     int r = GetGoldReceivedByStableId(stableId)
     int e = GetGoldEarnedByStableId(stableId)
     Debug.Trace("RotM_Wallet: " + stableId + " received=" + r + " earned=" + e + " total=" + (r + e) + " spend_earned-" + amount)
@@ -338,11 +338,10 @@ bool Function ClearWalletByStableId(string stableId) global
     if stableId == ""
         return false
     endif
-    string jFile = GetWalletFile()
     string kR = GetReceivedKeyForStableId(stableId)
     string kE = GetEarnedKeyForStableId(stableId)
-    bool okR = JsonUtil.UnsetIntValue(jFile, kR)
-    bool okE = JsonUtil.UnsetIntValue(jFile, kE)
+    bool okR = StorageUtil.UnsetIntValue(None, kR)
+    bool okE = StorageUtil.UnsetIntValue(None, kE)
     Debug.Trace("RotM_Wallet: " + stableId + " clear received=" + okR + " earned=" + okE)
     return okR || okE
 EndFunction
