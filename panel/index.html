@@ -398,9 +398,10 @@
     }
 
     panel.className = "ready";
-    if (traitsDiv.className === "visible") {
-      panel.className = "ready";
-    }
+    // The ready signal goes out HERE, after the first draw, and again on every later update.
+    // A signal sent at window load is lost: Papyrus registers the listener only after the view
+    // is ready, so the first call would find no function to call (C2 fix, D050).
+    send("RotMPanelReady", "");
   };
 
   function doClose() {
@@ -414,15 +415,6 @@
     return false;
   };
 
-  function ready() {
-    send("RotMPanelReady", "");
-  }
-
-  if (document.readyState === "complete") {
-    ready();
-  } else {
-    window.addEventListener("load", ready);
-  }
 }());
 </script>
 </body>

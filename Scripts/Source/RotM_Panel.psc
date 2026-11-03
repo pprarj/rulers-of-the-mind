@@ -74,6 +74,13 @@ string Function GetKeyPendingJson() global
     return "RotM_panel_pending"
 EndFunction
 
+; 1 when the last ContinueOpen that had a payload showed the panel, 0 when it failed, -1 before
+; any (reset by ShowPanel). Lets ShowPanel report the result of an open that the
+; LodestoneWebUIViewReady handler continued first.
+string Function GetKeyOpenResult() global
+    return "RotM_panel_openresult"
+EndFunction
+
 string Function GetKeyOpenSid() global
     return "RotM_panel_sid"
 EndFunction
@@ -763,6 +770,7 @@ bool Function ShowPanel(string json) global
         return false
     endif
     string viewId = GetViewId()
+    StorageUtil.SetIntValue(None, GetKeyOpenResult(), -1)
     StorageUtil.SetStringValue(None, GetKeyPendingJson(), json)
     bool created = Lodestone.WebUICreateView(viewId, GetViewPath())
     LogMsg("WebUICreateView id=" + viewId + " path=" + GetViewPath() + " accepted" + LogBool(created))
@@ -772,7 +780,15 @@ bool Function ShowPanel(string json) global
     bool ready = Lodestone.WebUIIsViewReady(viewId)
     LogMsg("open id=" + StorageUtil.GetStringValue(None, GetKeyOpenSid(), "none") + " ready" + LogBool(ready))
     if ready
-        return ContinueOpen()
+        bool continued = ContinueOpen()
+        if !continued
+            ; The view-ready handler may have taken the pending payload first: one open, one
+            ; ContinueOpen with a payload. The result it stored is the answer.
+            int stored = StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1)
+            LogMsg("ShowPanel continued elsewhere result=" + stored)
+            return stored == 1
+        endif
+        return true
     endif
     return true
 EndFunction
@@ -795,15 +811,26 @@ bool Function ContinueOpen() global
     LogMsg("WebUICall RotMPanelUpdate ok" + LogBool(called) + " jsonLen=" + StringUtil.GetLength(json))
     bool shown = Lodestone.WebUIShow(viewId)
     LogMsg("WebUIShow ok" + LogBool(shown) + " json=" + json)
-    return called && shown
+    bool opened = called && shown
+    if opened
+        StorageUtil.SetIntValue(None, GetKeyOpenResult(), 1)
+    else
+        StorageUtil.SetIntValue(None, GetKeyOpenResult(), 0)
+    endif
+    return opened
 EndFunction
 
 ; The page drew (RotMPanelReady): only now ask for the mouse and keyboard.
 Function OnPageReady() global
     string viewId = GetViewId()
     if !Lodestone.WebUIIsViewVisible(viewId)
-        LogMsg("page ready but view hidden - no focus")
-        return
+        ; The page signals after its first draw, which can be before ContinueOpen's WebUIShow
+        ; takes effect. The open was asked for, so show it here rather than skip the focus.
+        bool shownNow = Lodestone.WebUIShow(viewId)
+        LogMsg("page ready but view hidden - WebUIShow" + LogBool(shownNow))
+        if !shownNow
+            return
+        endif
     endif
     bool asked = Lodestone.WebUIFocusView(viewId)
     LogMsg("WebUIFocusView accepted" + LogBool(asked) + " focused" + LogBool(Lodestone.WebUIIsViewFocused(viewId)))
