@@ -782,11 +782,13 @@ bool Function ShowPanel(string json) global
     if ready
         bool continued = ContinueOpen()
         if !continued
-            ; The view-ready handler may have taken the pending payload first: one open, one
-            ; ContinueOpen with a payload. The result it stored is the answer.
+            ; The view-ready handler took the pending payload first and may still be in the middle
+            ; of it (Papyrus interleaves the two threads at native calls). Stored result: 1 done,
+            ; 2 taken and in progress, -1 taken before it could mark itself, 0 failed. Only a
+            ; recorded failure (0) is false.
             int stored = StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1)
             LogMsg("ShowPanel continued elsewhere result=" + stored)
-            return stored == 1
+            return stored != 0
         endif
         return true
     endif
@@ -802,6 +804,9 @@ bool Function ContinueOpen() global
         LogMsg("ContinueOpen nothing pending")
         return false
     endif
+    ; Mark the open as taken BEFORE clearing the payload, so a second ContinueOpen that finds
+    ; nothing pending always finds the mark too (never the stale -1 as a false negative).
+    StorageUtil.SetIntValue(None, GetKeyOpenResult(), 2)
     StorageUtil.SetStringValue(None, GetKeyPendingJson(), "")
     bool regClose = Lodestone.WebUIRegisterListener(viewId, GetCloseJs(), GetCloseEvent())
     bool regReady = Lodestone.WebUIRegisterListener(viewId, GetReadyJs(), GetReadyEvent())
