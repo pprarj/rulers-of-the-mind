@@ -500,7 +500,7 @@ ObjectReference Function FindNearestStation(Actor akActor, string station, float
     while i < n
         ObjectReference r = c.GetNthRef(i)
         ObjectReference selfRef = akActor as ObjectReference
-        if r != None && r != selfRef
+        if r != None && r != selfRef && !r.IsDisabled()
             Form b = r.GetBaseObject()
             if BaseHasAnyKeyword(b, kws)
                 float d = r.GetDistance(selfRef)
@@ -571,6 +571,38 @@ EndFunction
 ; craft
 ; ============================================================
 
+; "" when every input of the recipe is there in quantity and none of its forms is equipped or a
+; quest item (PO3 GetQuestItems through RotM_Exit); otherwise the refusal reason (D055).
+string Function GetInputRefusalReason(Actor akActor, int idx) global
+    int[] inIds = GetInputFormIdFlat()
+    int[] inQty = GetInputQtyFlat()
+    int start = GetInputStartByIndex(idx)
+    int ins = GetInputCountByIndex(idx)
+    Form[] questItems = RotM_Exit.GetQuestItemForms(akActor)
+    int k = 0
+    while k < ins
+        Form f = Game.GetFormFromFile(inIds[start + k], GetSkyrimFile())
+        if f == None
+            return "bad_data"
+        endif
+        if akActor.GetItemCount(f) < inQty[start + k]
+            return "no_material"
+        endif
+        if RotM_Exit.IsFormEquipped(akActor, f)
+            return "input_equipped"
+        endif
+        if RotM_Exit.IsQuestItemForm(questItems, f)
+            return "input_questitem"
+        endif
+        k += 1
+    endWhile
+    return ""
+EndFunction
+
+bool Function IsRecipeCraftable(Actor akActor, int idx) global
+    return GetInputRefusalReason(akActor, idx) == ""
+EndFunction
+
 bool Function TryCraft(Actor akActor, string recipeId) global
     string sid = ""
     if akActor != None
@@ -601,24 +633,17 @@ bool Function TryCraft(Actor akActor, string recipeId) global
         return false
     endif
 
-    ; materiais: checa TUDO antes de tocar no inventario
+    ; materiais: checa TUDO antes de tocar no inventario (D055: nunca item equipado nem quest item)
     int[] inIds = GetInputFormIdFlat()
     int[] inQty = GetInputQtyFlat()
     int start = GetInputStartByIndex(idx)
     int ins = GetInputCountByIndex(idx)
+    string why = GetInputRefusalReason(akActor, idx)
+    if why != ""
+        TraceCraft(sid, recipeId, 0, why)
+        return false
+    endif
     int k = 0
-    while k < ins
-        Form f = Game.GetFormFromFile(inIds[start + k], GetSkyrimFile())
-        if f == None
-            TraceCraft(sid, recipeId, 0, "bad_data")
-            return false
-        endif
-        if akActor.GetItemCount(f) < inQty[start + k]
-            TraceCraft(sid, recipeId, 0, "no_material")
-            return false
-        endif
-        k += 1
-    endWhile
 
     int fee = GetRecipeFeeByIndex(idx)
     if RotM_Wallet.GetGoldEarnedByStableId(sid) < fee
@@ -626,8 +651,11 @@ bool Function TryCraft(Actor akActor, string recipeId) global
         return false
     endif
 
-    ; a partir daqui, mutacao. Tudo ja foi checado, entao nao ha meio-termo.
-    RotM_Wallet.SpendEarnedGoldByStableId(sid, fee)
+    ; a partir daqui, mutacao. O retorno do gasto e checado ANTES de tirar material e entregar.
+    if !RotM_Wallet.SpendEarnedGoldByStableId(sid, fee)
+        TraceCraft(sid, recipeId, 0, "spend_failed")
+        return false
+    endif
     k = 0
     while k < ins
         Form fin = Game.GetFormFromFile(inIds[start + k], GetSkyrimFile())
@@ -656,61 +684,43 @@ string Function SelectRecipeForPole(Actor akActor, string pole) global
     if akActor != None
         sid = RotM_Derive.GetStableIdentity(akActor)
     endif
+    ; D055: only recipes whose inputs the inventory has are candidates.
     int total = GetRecipeCount()
+    int best = -1
+    int bestScore = -1
+    int firstOk = -1
     int i = 0
-    if mode == "value"
-        string bestId = ""
-        int bestVal = -1
-        while i < total
-            int v = GetRecipeValueByIndex(i)
-            if v > bestVal
-                bestVal = v
-                bestId = GetRecipeIdByIndex(i)
+    while i < total
+        if IsRecipeCraftable(akActor, i)
+            if firstOk < 0
+                firstOk = i
             endif
-            i += 1
-        endWhile
-        return bestId
-    elseif mode == "damage" || mode == "defense"
-        while i < total
-            if GetRecipeTagByIndex(i) == mode
-                return GetRecipeIdByIndex(i)
+            int score = 0
+            if mode == "value"
+                score = GetRecipeValueByIndex(i)
+            elseif mode == "damage" || mode == "defense"
+                if GetRecipeTagByIndex(i) == mode
+                    score = 1
+                endif
+            elseif mode == "variety"
+                score = 1000 - GetCraftCountByStableId(sid, GetRecipeIdByIndex(i))
+            elseif mode == "focus"
+                score = GetCraftCountByStableId(sid, GetRecipeIdByIndex(i))
             endif
-            i += 1
-        endWhile
-        ; sem receita daquele tag, cai na primeira (defesa do dado)
-        if total > 0
-            return GetRecipeIdByIndex(0)
+            if score > bestScore
+                bestScore = score
+                best = i
+            endif
         endif
+        i += 1
+    endWhile
+    if best < 0
+        best = firstOk
+    endif
+    if best < 0
         return ""
-    elseif mode == "variety"
-        string lowId = ""
-        int lowN = -1
-        while i < total
-            int n = GetCraftCountByStableId(sid, GetRecipeIdByIndex(i))
-            if lowN < 0 || n < lowN
-                lowN = n
-                lowId = GetRecipeIdByIndex(i)
-            endif
-            i += 1
-        endWhile
-        return lowId
-    elseif mode == "focus"
-        string highId = ""
-        int highN = -1
-        while i < total
-            int n2 = GetCraftCountByStableId(sid, GetRecipeIdByIndex(i))
-            if n2 > highN
-                highN = n2
-                highId = GetRecipeIdByIndex(i)
-            endif
-            i += 1
-        endWhile
-        return highId
     endif
-    if total > 0
-        return GetRecipeIdByIndex(0)
-    endif
-    return ""
+    return GetRecipeIdByIndex(best)
 EndFunction
 
 ; Entrada autonoma: criterio do polo escolhe a receita, TryCraft aplica as regras.
@@ -732,25 +742,71 @@ bool Function TryCraftAutonomous(Actor akActor, string pole) global
 EndFunction
 
 ; ============================================================
-; sonda descartavel de material - nao e producao
+; gatilho do jogo (C3 E4, D055): o jogador usa uma estacao de oficio
 ; ============================================================
-; D?? o material da receita ao ator para isolar a medicao de material do resto.
-Function GrantRecipeInputsForTest(Actor akActor, string recipeId) global
-    int idx = GetRecipeIndex(recipeId)
-    if idx < 0 || akActor == None
+; PO3 RegisterForFurnitureEvent(ReferenceAlias) (PO3_Events_Alias.psc l. 111) entrega
+; `OnEnterFurniture(akRef)` a alias do jogador quando ele entra em mobilia. Se a mobilia e uma
+; estacao (forja, fundicao, bancada, curtume, esmeril), cada follower do grupo tenta fabricar
+; pelo criterio do primeiro polo; TryCraft aplica estacao proxima e habilitada, aprovacao,
+; material (nunca equipado nem quest item), taxa e retorno do gasto. Sem polling.
+bool Function ArmCraftHook(Alias akAlias) global
+    ReferenceAlias ra = akAlias as ReferenceAlias
+    if ra == None
+        Debug.Trace("RotM_Craft: stationhook refused reason=no_alias")
+        return false
+    endif
+    if !RotM_Exit.IsPo3Present()
+        Debug.Trace("RotM_Craft: stationhook refused reason=no_po3")
+        return false
+    endif
+    PO3_Events_Alias.UnregisterForFurnitureEvent(ra)
+    PO3_Events_Alias.RegisterForFurnitureEvent(ra)
+    Debug.Trace("RotM_Craft: stationhook armed")
+    return true
+EndFunction
+
+bool Function IsStationFurniture(ObjectReference akRef) global
+    if akRef == None
+        return false
+    endif
+    Form b = akRef.GetBaseObject()
+    if b == None
+        return false
+    endif
+    string[] names = new string[5]
+    names[0] = "forge"
+    names[1] = "smelter"
+    names[2] = "workbench"
+    names[3] = "tanning"
+    names[4] = "grindstone"
+    int i = 0
+    while i < names.Length
+        if BaseHasAnyKeyword(b, GetStationKeywords(names[i]))
+            return true
+        endif
+        i += 1
+    endWhile
+    return false
+EndFunction
+
+Function HandleStationUse(ObjectReference akFurniture) global
+    bool isStation = IsStationFurniture(akFurniture)
+    Debug.Trace("RotM_Craft: stationuse station" + RotM_Panel.LogBool(isStation))
+    if !isStation
         return
     endif
-    int[] inIds = GetInputFormIdFlat()
-    int[] inQty = GetInputQtyFlat()
-    int start = GetInputStartByIndex(idx)
-    int ins = GetInputCountByIndex(idx)
-    int k = 0
-    while k < ins
-        Form f = Game.GetFormFromFile(inIds[start + k], GetSkyrimFile())
-        if f != None
-            akActor.AddItem(f, inQty[start + k], true)
+    Actor[] fs = RotM_Follower.GetFollowers()
+    int i = 0
+    while i < fs.Length
+        Actor a = fs[i]
+        if a != None
+            string[] poles = RotM_Panel.GetPolesForActor(a)
+            string pole = ""
+            if poles.Length > 0
+                pole = poles[0]
+            endif
+            TryCraftAutonomous(a, pole)
         endif
-        k += 1
+        i += 1
     endWhile
-    Debug.Trace("RotM_Craft: " + RotM_Derive.GetStableIdentity(akActor) + " granted_inputs recipe=" + recipeId)
 EndFunction

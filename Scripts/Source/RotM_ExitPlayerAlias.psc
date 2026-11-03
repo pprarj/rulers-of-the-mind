@@ -91,6 +91,11 @@ Event OnOpenForDialogue(string eventName, string strArg, float numArg, Form send
     openingForDialogue = false
 EndEvent
 
+; C3 E4 (D055): PO3_Events_Alias.psc l. 111-118, the player entering furniture.
+Event OnEnterFurniture(ObjectReference akRef)
+    RotM_Craft.HandleStationUse(akRef)
+EndEvent
+
 Event OnActorKilled(Actor akVictim, Actor akKiller)
     ; ENTRADA do evento (D031): esta linha e o que separa "o gancho nao disparou" de
     ; "o filtro rejeitou". Sem ela a rodada fase7-saida-c1 viu o Kill voltar 200 com o

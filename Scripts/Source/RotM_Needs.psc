@@ -824,6 +824,7 @@ Function Rearm(Alias akAlias, string asEvent) global
         endif
     endif
     bool kill = RotM_Exit.ArmKillHook(akAlias)
+    RotM_Craft.ArmCraftHook(akAlias)
     Debug.Trace("RotM_Needs: rearm survival" + RotM_Panel.LogBool(survival) + " meal" + RotM_Panel.LogBool(meal) + " sleep" + RotM_Panel.LogBool(sleepArmed) + " kill" + RotM_Panel.LogBool(kill) + " event=" + asEvent)
     RotM_Exit.TraceAliasFill()
 EndFunction
