@@ -37,16 +37,16 @@ Scriptname RotM_Exit extends ReferenceAlias Hidden
 ;
 ; Linhas de apoio do criterio:
 ;   RotM_Exit: return sid=<sid> greedy=<b> stacks=<m> scanned=<n> questitem=<p> questitemkept=<k>
-;   RotM_Exit: killhook armed alias=0 po3=<v>        (OnInit, OnPlayerLoadGame e OnCellAttach)
-;   RotM_Exit: rearm event=<oninit|onplayerloadgame|oncellattach>   (D034: qual gatilho)
-;   RotM_Exit: aliasfill filled=<b> isplayer=<b> ref=<r>             (D034: diagnostico)
+;   RotM_Exit: killhook armed alias=0 po3=<v>        (re-arme unico: RotM_Needs.Rearm)
+;   RotM_Needs: rearm survival=<b> meal=<b> sleep=<b> kill=<b> event=<oninit|onplayerloadgame>
+;   RotM_Exit: aliasfill player=<b> follower=<b>                     (C1: as aliases 0 e 1 estao cheias?)
 ;   RotM_Exit: aliasfill phase=<no_quest|no_alias>                   (D034: sem quest/alias)
 ;   RotM_Exit: killhook refused reason=<no_alias|no_po3>
 ; `questitem` = entradas de quest item no inventario; `questitemkept` = quantas FICARAM com o
 ; follower (equipadas + as que o traco manteve).
 ;
 ; GATILHO DA MORTE (D024) - PO3 RegisterForActorKilled, SEM refill e SEM load.
-; A alias 0 "Player" da QUST 0x000801 RotM_ExitQuest esta sempre cheia (forced ref
+; A alias 0 "Player" da QUST 0x000801 RotM_ExitQuest e cheia pelo forced ref
 ; PlayerRef 0x14) e o script dela (RotM_ExitPlayerAlias) chama ArmKillHook(Self):
 ; a partir dai a alias recebe OnActorKilled(victim, killer) de TODA morte do jogo.
 ; HandleActorKilled pergunta RotM_Follower.IsFollower(victim) e so entao materializa
@@ -170,12 +170,12 @@ EndFunction
 ;     alias 0 "Player"    forced ref 0x14, script RotM_ExitPlayerAlias  <- arma o gancho
 ;     alias 1 "Follower"  sem fill data,    script RotM_Exit            <- inerte (D024)
 ;
-; A alias 0 esta SEMPRE cheia (forced ref PlayerRef): nao ha o que preencher no load, e o
-; registro vale para o follower que existir na hora da morte. Por isso sairam
-; RefillAlias/ForceRefTo/TraceTracking de D023 - o "recrutar depois do load" que exigia
-; recarregar o save deixou de existir. A alias 1 continua no record (nao se regera o .esl por
-; um alias morto) e o VMAD ainda aponta o RotM_Exit nela; o script nao declara mais
-; `Event OnDeath`, entao ela nao recebe nada.
+; A alias 0 e cheia pelo forced ref PlayerRef: nao ha o que preencher no load, e o registro
+; vale para o follower que existir na hora da morte. Por isso sairam
+; RefillAlias/ForceRefTo/TraceTracking de D023. A alias 1 continua no record com a flag
+; Optional (C1): sem fill data, uma alias obrigatoria faz o start da quest falhar. O VMAD
+; ainda aponta o RotM_Exit nela e o script nao declara `Event OnDeath`, entao ela nao recebe
+; nada. Se a aliasfill medir player=false, a alias 1 nao era a causa (ver o MEDIDO da C1).
 string Function GetPluginFile() global
     return "RulersOfTheMind.esl"
 EndFunction
@@ -189,7 +189,7 @@ int Function GetPlayerAliasId() global
     return 0
 EndFunction
 
-; Alias 1 do record: continua no .esl e no VMAD, e inerte de proposito (D024).
+; Alias 1 do record: continua no .esl e no VMAD, Optional e inerte de proposito (D024).
 int Function GetFollowerAliasId() global
     return 1
 EndFunction
@@ -207,37 +207,36 @@ EndFunction
 ; registrar com `Self` e declarar o evento no proprio script, sem herdar de PO3_Events_Alias -
 ; e o medido no projeto irmao desta arvore (`TOTD_PlayerAlias.psc` l. 8-10 e 33).
 ;
-; O registro e refeito a cada gatilho de re-arme (OnInit, OnPlayerLoadGame e OnCellAttach,
-; D034): e barato e um registro perdido silenciaria a mesa. NAO e dependencia de load - a
-; alias ja esta cheia e nenhum follower e rastreado. PO3 e dependencia declarada (fronteira
-; 9, D023): sem a DLL o gancho nao arma e a linha `killhook refused reason=no_po3` denuncia;
-; nada quebra, a morte so nao materializa.
-Function ArmKillHook(Alias akAlias) global
+; O registro e refeito pelo re-arme unico (RotM_Needs.Rearm, chamado pelo OnInit e pelo
+; OnPlayerLoadGame da alias do jogador). PO3 e dependencia declarada (fronteira 9, D023): sem
+; a DLL o gancho nao arma e a linha `killhook refused reason=no_po3` denuncia; nada quebra, a
+; morte so nao materializa. Devolve true se o gancho ficou armado.
+bool Function ArmKillHook(Alias akAlias) global
     if akAlias == None
         Debug.Trace("RotM_Exit: killhook refused reason=no_alias")
-        return
+        return false
     endif
     if !IsPo3Present()
         Debug.Trace("RotM_Exit: killhook refused reason=no_po3 declared=" + GetPo3Plugin() + " dll=" + GetPo3Dll())
-        return
+        return false
     endif
-    ; D034: DESREGISTRA antes de registrar. O re-arme passou a ter tres gatilhos, e o
-    ; OnCellAttach roda tambem em troca de celula; sem o desregistro cada re-arme poderia
-    ; somar uma entrada no co-save do PO3 e o mesmo `death` sairia duas vezes - exatamente a
-    ; duplicata que o criterio manda registrar. Desregistrar o que nao esta registrado e
-    ; inofensivo. Assinatura em PO3_Events_Alias.psc l. 18.
+    ; D034: DESREGISTRA antes de registrar. Sem o desregistro cada re-arme poderia somar uma
+    ; entrada no co-save do PO3 e o mesmo `death` sairia duas vezes. Desregistrar o que nao
+    ; esta registrado e inofensivo. Assinatura em PO3_Events_Alias.psc l. 18.
     PO3_Events_Alias.UnregisterForActorKilled(akAlias)
     PO3_Events_Alias.RegisterForActorKilled(akAlias)
     Debug.Trace("RotM_Exit: killhook armed alias=" + GetPlayerAliasId() + " po3=" + GetPo3Version())
+    return true
 EndFunction
 
 ; ============================================================
 ; diagnostico da alias do jogador (D034) - chamavel pelo roteiro
 ; ============================================================
 ; Responde a pergunta que o `OnPlayerLoadGame` mudo deixou em aberto: a alias 0 esta
-; PREENCHIDA, e com o PlayerRef? O evento de load e despachado PELA referencia do jogador;
-; alias vazia nao recebe evento de referencia nenhum. Sem quest ou sem alias no plugin, a
-; linha diz qual dos dois faltou, em vez de silencio.
+; PREENCHIDA com o PlayerRef (`player`)? E a alias 1, que nao tem fill data, ficou vazia
+; (`follower`)? O evento de load e despachado PELA referencia do jogador; alias vazia nao
+; recebe evento de referencia nenhum. Sem quest ou sem alias no plugin, a linha diz qual dos
+; dois faltou, em vez de silencio.
 Function TraceAliasFill() global
     Quest q = Game.GetFormFromFile(GetExitQuestFormId(), GetPluginFile()) as Quest
     if q == None
@@ -255,7 +254,12 @@ Function TraceAliasFill() global
     if r != None && p != None
         isPlayer = (r == p as ObjectReference)
     endif
-    Debug.Trace("RotM_Exit: aliasfill filled=" + RotM_Panel.LogBool(r != None) + " isplayer=" + RotM_Panel.LogBool(isPlayer) + " ref=" + r)
+    bool followerFilled = false
+    ReferenceAlias f = q.GetAlias(GetFollowerAliasId()) as ReferenceAlias
+    if f != None
+        followerFilled = f.GetReference() != None
+    endif
+    Debug.Trace("RotM_Exit: aliasfill player" + RotM_Panel.LogBool(isPlayer) + " follower" + RotM_Panel.LogBool(followerFilled))
 EndFunction
 
 ; ============================================================

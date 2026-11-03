@@ -581,8 +581,8 @@ EndFunction
 ; (RotM_MealEffect, extends ActiveMagicEffect) recebe os eventos do ATOR a que
 ; esta preso - o jogador, porque e nele que o AddSpell acontece. Isso dispensa
 ; alias, VMAD de REFR do jogador e polling.
-; Quem chama ArmMealAbility e o script DE QUEST RotM_MealBoot.OnInit (VMAD do
-; QUST 0x801): script de quest nao depende de alias, e a quest roda (medido).
+; Quem chama ArmMealAbility e o re-arme unico (Rearm, abaixo), disparado pelo OnInit e pelo
+; OnPlayerLoadGame da alias do jogador (RotM_ExitPlayerAlias).
 
 ; FormID LOCAL da ability no RulersOfTheMind.esl (D040). Nao e FormID de load
 ; order: o GetFormFromFile recebe o id local para plugin leve, como a keyword
@@ -621,22 +621,22 @@ EndFunction
 ; Da a ability ao jogador. Idempotente: HasSpell antes do AddSpell (`Actor.psc`
 ; l. 328 e l. 53). A linha observavel separa os tres desfechos de falha do
 ; sucesso: sem survival (`skipped`), sem plugin (`no_ability`), sem jogador
-; (`no_player`) e `armed` com has/added.
-Function ArmMealAbility() global
+; (`no_player`) e `armed` com has/added. Devolve true se a ability esta no jogador.
+bool Function ArmMealAbility() global
     TraceSurvival()
     if !IsEnabled()
         Debug.Trace("RotM_Needs: mealhook skipped enabled=false")
-        return
+        return false
     endif
     Actor player = WaitForPlayer(6)
     if player == None
         Debug.Trace("RotM_Needs: mealhook skipped reason=no_player")
-        return
+        return false
     endif
     Spell ability = GetMealAbility()
     if ability == None
         Debug.Trace("RotM_Needs: mealhook skipped reason=no_ability")
-        return
+        return false
     endif
     bool had = player.HasSpell(ability)
     bool added = false
@@ -644,6 +644,21 @@ Function ArmMealAbility() global
         added = player.AddSpell(ability, false)
     endif
     Debug.Trace("RotM_Needs: mealhook armed ability=0x000803 has" + RotM_Panel.LogBool(had) + " added" + RotM_Panel.LogBool(added))
+    return had || added
+EndFunction
+
+; Tira a ability do jogador quando o survival deixou de existir (re-arme pos-load, C1).
+; Idempotente: so remove se tiver (`Actor.psc` l. 492).
+Function DisarmMealAbility() global
+    Actor player = Game.GetPlayer()
+    Spell ability = GetMealAbility()
+    if player == None || ability == None
+        return
+    endif
+    if player.HasSpell(ability)
+        bool removed = player.RemoveSpell(ability)
+        Debug.Trace("RotM_Needs: mealhook disarmed removed" + RotM_Panel.LogBool(removed))
+    endif
 EndFunction
 
 ; OnEffectStart do MGEF: prova que o efeito ativo esta preso ao JOGADOR (e nao a
@@ -664,14 +679,14 @@ EndFunction
 ; O contrato do .psc instalado diz que quem RECEBE e o form REGISTRADO (l. 43:
 ; "Registers this form to receive events when the player sleeps and wakes up"), e o
 ; evento vai para o script preso a esse form. Por isso o registro e no FORM da quest,
-; feito pelo RotM_MealBoot.OnInit (D041) - `Quest` herda `Form` (Quest.psc l. 1) e o
+; feito pelo Rearm (C1, a partir do alias do jogador) - `Quest` herda `Form` (Quest.psc l. 1) e o
 ; script da quest e o que recebe. Nao se registra o form do jogador (nenhum script
 ; nosso esta preso a ele) nem a alias (`Alias.psc` nao herda Form).
-Function ArmSleepHook(Form akForm) global
+bool Function ArmSleepHook(Form akForm) global
     TraceSurvival()
     if !IsEnabled()
         Debug.Trace("RotM_Needs: hooks skipped enabled=false")
-        return
+        return false
     endif
     bool armed = false
     if akForm != None
@@ -679,6 +694,40 @@ Function ArmSleepHook(Form akForm) global
         armed = true
     endif
     Debug.Trace("RotM_Needs: hooks armed survival=" + GetSurvivalTagOrNone() + " sleep" + RotM_Panel.LogBool(armed))
+    return armed
+EndFunction
+
+; ============================================================
+; re-arme unico (C1) - OnInit e OnPlayerLoadGame da alias do jogador
+; ============================================================
+; Um ponto so reavalia o survival e arma OU desarma o que depende dele, e re-arma o gancho
+; de morte do PO3. Idempotente: ArmMealAbility confere HasSpell, o RegisterForSleep nao soma
+; registro no mesmo form, ArmKillHook desregistra antes de registrar. Nada mais arma:
+; o RotM_MealBoot ficou so com os eventos de sono.
+; Hoje o survival e a deteccao de plugin de GetSurvivalTag (a E3 troca por estado do modo).
+; Linha: `RotM_Needs: rearm survival=<b> meal=<b> sleep=<b> kill=<b> event=<e>` (D031).
+Function Rearm(Alias akAlias, string asEvent) global
+    bool survival = IsEnabled()
+    bool meal = false
+    bool sleepArmed = false
+    Quest q = None
+    if akAlias != None
+        q = akAlias.GetOwningQuest()
+    endif
+    if survival
+        meal = ArmMealAbility()
+        if q != None
+            sleepArmed = ArmSleepHook(q as Form)
+        endif
+    else
+        DisarmMealAbility()
+        if q != None
+            q.UnregisterForSleep()
+        endif
+    endif
+    bool kill = RotM_Exit.ArmKillHook(akAlias)
+    Debug.Trace("RotM_Needs: rearm survival" + RotM_Panel.LogBool(survival) + " meal" + RotM_Panel.LogBool(meal) + " sleep" + RotM_Panel.LogBool(sleepArmed) + " kill" + RotM_Panel.LogBool(kill) + " event=" + asEvent)
+    RotM_Exit.TraceAliasFill()
 EndFunction
 
 ; Comer/beber: o efeito aplicado ao jogador diz o que ele ingeriu (ver cabecalho).

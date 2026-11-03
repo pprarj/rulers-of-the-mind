@@ -25,8 +25,8 @@ Scriptname RotM_MealEffect extends ActiveMagicEffect Hidden
 ; ONDE ELE VIVE
 ; MGEF 0x000802 `RotM_MealEffect` do RulersOfTheMind.esl (archetype Script,
 ; "Hide in UI"), unico efeito da SPEL 0x000803 `RotM_MealAbility` (tipo Ability,
-; efeito constante). Quem da a ability ao jogador e o script de QUEST
-; `RotM_MealBoot.OnInit` (VMAD do QUST 0x801), que NAO depende de alias.
+; efeito constante). Quem da a ability ao jogador e
+; `RotM_Needs.Rearm` (OnInit e OnPlayerLoadGame da alias do jogador).
 ; A regra (comida = familia Food*, bebida = FoodDamageStaminaRate 0x0010C645) e o
 ; portao do D039 continuam em RotM_Needs.HandleMagicEffect: este script so entrega
 ; o evento, sem segundo dono da regra.
