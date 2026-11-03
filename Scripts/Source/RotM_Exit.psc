@@ -1,71 +1,71 @@
 Scriptname RotM_Exit extends ReferenceAlias Hidden
-; Rulers of the Mind - Fase 7 E1+E2+E3 - saida e devolucao (D-12/D-18/D-19/A-11/D-25/D024)
+; Rulers of the Mind - Phase 7 E1+E2+E3 - exit and return (D-12/D-18/D-19/A-11/D-25/D024)
 ;
-; E1 - tres modos de saida, mais a dispensa:
-;   a        amigavel    devolve todo o `received` e o que NAO esta equipado; mantem o
-;                        `earned` e o que esta equipado (D-12 A + D-19).
-;   b        desacordo   depende do traco (D-12 B): o ganancioso mantem tudo; os demais
-;                        devolvem como o modo A.
-;   c        morte       nada e devolvido ao jogador no instante da morte - o jogador
-;                        loteia o cadaver e recupera 100%; a carteira materializa no
-;                        corpo (A-11, E2) e os dois contadores zeram.
-;   dispensa dispensa    D-18: nao devolve NADA. O vinculo nao acabou, entao e ausencia
-;                        de saida, nao um quarto modo.
+; E1 - three exit modes, plus dismissal:
+;   a        friendly    returns all of `received` and whatever is NOT equipped; keeps the
+;                        `earned` and whatever is equipped (D-12 A + D-19).
+;   b        disagreement depends on the trait (D-12 B): the greedy keeps everything; the others
+;                        return as in mode A.
+;   c        death       nothing is returned to the player at the moment of death - the player
+;                        loots the corpse and recovers 100%; the wallet materializes on the
+;                        body (A-11, E2) and both counters reset to zero.
+;   dispensa dismissal   D-18: returns NOTHING. The bond did not end, so it is the absence of
+;                        an exit, not a fourth mode.
 ;
-; E2 - A-11: o dinheiro da carteira nao esta no inventario, entao a morte tem de
-; materializa-lo no cadaver, senao o modo C nao entrega 100%.
+; E2 - A-11: the wallet money is not in the inventory, so death has to materialize it on the
+; corpse, otherwise mode C does not deliver 100%.
 ;
-; E3 - secao "exit" do painel (RotM_Panel.BuildPanelJsonE4): o que o follower devolveria
-; agora, por modo, sem repetir campo do Follower Stats (D-26).
+; E3 - the "exit" section of the panel (RotM_Panel.BuildPanelJsonE4): what the follower would
+; return right now, per mode, without repeating any Follower Stats field (D-26).
 ;
-; G4 - REGRA OBSERVAVEL, NUNCA REGISTRO (D-19): nada aqui guarda procedencia item a item.
-; A-10 pedia um registro que cresce com o jogo e erra em silencio quando o item volta pela
-; troca; o que existe e a leitura do estado do ator NO INSTANTE DA SAIDA - o que esta
-; equipado (GetWornForm/GetEquippedObject/IsEquipped) e o que nao esta. Nenhuma chave nova
-; no JsonUtil, nenhuma lista persistida: so os dois contadores da RotM_Wallet (D-25).
+; G4 - OBSERVABLE RULE, NEVER A RECORD (D-19): nothing here stores per-item provenance.
+; A-10 asked for a record that grows with the game and fails silently when the item comes back
+; through a trade; what exists is a read of the actor's state AT THE MOMENT OF EXIT - what is
+; equipped (GetWornForm/GetEquippedObject/IsEquipped) and what is not. No new key in
+; JsonUtil, no persisted list: only the two RotM_Wallet counters (D-25).
 ;
-; Dado versionado: rotm-src/Config/RotM_Exit.json v1. As tabelas abaixo sao o espelho em
-; codigo e Dev/Python/rotm_fase7_verify.py cobra a igualdade item a item (D010).
+; Versioned data file, v1. The tables below are its in-code mirror, and a Python mirror
+; checks the equality item by item (D010).
 ;
-; Observavel (Papyrus.0.log), uma linha por saida:
+; Observable (Papyrus.0.log), one line per exit:
 ;   RotM_Exit: <sid> mode=<a|b|c|dispensa> returned=<n> gold=<g> kept=<n>
-; e, no caminho de morte, mais uma:
+; and, on the death path, one more:
 ;   RotM_Exit: death <sid> materialized=<g> received=0 earned=0
-; `returned` = stacks devolvidas ao jogador; `gold` = ouro devolvido; `kept` = stacks que o
-; follower mantem (os equipados; no Ganancioso tambem os quest items nao equipados; na
-; dispensa, na morte e no B do ganancioso, tudo).
+; `returned` = stacks returned to the player; `gold` = gold returned; `kept` = stacks the
+; follower keeps (the equipped ones; for the Greedy also the unequipped quest items; on
+; dismissal, on death and in B of the greedy, everything).
 ;
-; Linhas de apoio do criterio:
+; Supporting criterion lines:
 ;   RotM_Exit: return sid=<sid> greedy=<b> stacks=<m> scanned=<n> questitem=<p> questitemkept=<k>
-;   RotM_Exit: killhook armed alias=0 po3=<v>        (re-arme unico: RotM_Needs.Rearm)
+;   RotM_Exit: killhook armed alias=0 po3=<v>        (single re-arm: RotM_Needs.Rearm)
 ;   RotM_Needs: rearm survival=<b> meal=<b> sleep=<b> kill=<b> event=<oninit|onplayerloadgame>
-;   RotM_Exit: aliasfill player=<b> follower=<b>                     (C1: as aliases 0 e 1 estao cheias?)
-;   RotM_Exit: aliasfill phase=<no_quest|no_alias>                   (D034: sem quest/alias)
+;   RotM_Exit: aliasfill player=<b> follower=<b>                     (C1: are aliases 0 and 1 filled?)
+;   RotM_Exit: aliasfill phase=<no_quest|no_alias>                   (D034: no quest/alias)
 ;   RotM_Exit: killhook refused reason=<no_alias|no_po3>
-; `questitem` = entradas de quest item no inventario; `questitemkept` = quantas FICARAM com o
-; follower (equipadas + as que o traco manteve).
+; `questitem` = quest item entries in the inventory; `questitemkept` = how many STAYED with the
+; follower (equipped + the ones the trait kept).
 ;
-; GATILHO DA MORTE (D024) - PO3 RegisterForActorKilled, SEM refill e SEM load.
-; A alias 0 "Player" da QUST 0x000801 RotM_ExitQuest e cheia pelo forced ref
-; PlayerRef 0x14) e o script dela (RotM_ExitPlayerAlias) chama ArmKillHook(Self):
-; a partir dai a alias recebe OnActorKilled(victim, killer) de TODA morte do jogo.
-; HandleActorKilled pergunta RotM_Follower.IsFollower(victim) e so entao materializa
-; a carteira no corpo. Nao ha alias rastreando follower, nao ha ForceRefTo, e
-; recrutar depois do load nao exige load nenhum. A assinatura foi lida do .psc
-; instalado (PO3_Events_Alias.psc l. 17-20), nunca de memoria.
+; DEATH TRIGGER (D024) - PO3 RegisterForActorKilled, NO refill and NO load.
+; Alias 0 "Player" of QUST 0x000801 RotM_ExitQuest is filled by the forced ref
+; PlayerRef (0x14) and its script (RotM_ExitPlayerAlias) calls ArmKillHook(Self):
+; from then on the alias receives OnActorKilled(victim, killer) for EVERY death in the game.
+; HandleActorKilled asks RotM_Follower.IsFollower(victim) and only then materializes the
+; wallet on the body. No alias tracks a follower, there is no ForceRefTo, and recruiting
+; after a load requires no load at all. The signature was read from the installed .psc
+; (PO3_Events_Alias.psc l. 17-20), never from memory.
 ;
-; Item de quest (D024): a devolucao depende do TRACO. O Ganancioso mantem o quest
-; item nao equipado (ele entrega e pega a recompensa); os demais devolvem o quest
-; item nao equipado junto com o resto. Quem detecta quest item e o PO3
-; (GetQuestItemForms, secao abaixo) - o Papyrus puro nao le esse flag. "Desapegado
-; nem pega quest item" e fase futura de loot/fala, fora desta.
+; Quest item (D024): the return depends on the TRAIT. The Greedy keeps the unequipped quest
+; item (it delivers and collects the reward); the others return the unequipped quest
+; item along with the rest. PO3 detects quest items (GetQuestItemForms, section below) -
+; plain Papyrus cannot read that flag. "The Detached does not even pick up quest items" is a
+; future loot/dialogue phase, outside this one.
 ;
-; Sem polling: nada de RegisterForUpdate/RegisterForSingleUpdate (a morte e evento; a saida e
-; chamada direta). O `.pex` deste script e o `RotM_ExitPlayerAlias.pex` estao na pasta do mod
-; desde o conserto do A-11 (D023), e o VMAD do alias exige os dois.
+; No polling: no RegisterForUpdate/RegisterForSingleUpdate (death is an event; exit is a
+; direct call). The `.pex` of this script and `RotM_ExitPlayerAlias.pex` have been in the mod
+; folder since the A-11 fix (D023), and the alias VMAD requires both.
 
 ; ============================================================
-; dado versionado - espelho de Config/RotM_Exit.json v1
+; versioned data - mirror of the versioned data file, v1
 ; ============================================================
 
 string Function GetSkyrimFile() global
@@ -94,7 +94,7 @@ string[] Function GetModeLabelTable() global
     return t
 EndFunction
 
-; o que cada modo devolve de ITEM: non_equipped | by_trait | none
+; what each mode returns in ITEMS: non_equipped | by_trait | none
 string[] Function GetModeItemsTable() global
     string[] t = new string[4]
     t[0] = "non_equipped"
@@ -104,7 +104,7 @@ string[] Function GetModeItemsTable() global
     return t
 EndFunction
 
-; o que cada modo devolve de OURO: received | by_trait | materialize | none
+; what each mode returns in GOLD: received | by_trait | materialize | none
 string[] Function GetModeGoldTable() global
     string[] t = new string[4]
     t[0] = "received"
@@ -130,12 +130,12 @@ string Function GetModeDismiss() global
     return "dispensa"
 EndFunction
 
-; D-12 B: o ganancioso mantem tudo; os demais devolvem.
+; D-12 B: the greedy keeps everything; the others return.
 string Function GetGreedyPole() global
     return "Ganancioso"
 EndFunction
 
-; Gold001 = MISC 0x0000000F do Skyrim.esm (medido; ver Config/RotM_Exit.json).
+; Gold001 = MISC 0x0000000F of Skyrim.esm (measured; see the versioned data file).
 int Function GetGoldFormId() global
     return 0x0000000F
 EndFunction
@@ -161,26 +161,26 @@ Form Function GetGoldForm() global
 EndFunction
 
 ; ============================================================
-; quest + alias do plugin - o alvo do gancho de morte (D023/D024)
+; quest + alias of the plugin - the target of the death hook (D023/D024)
 ; ============================================================
-; `OnActorKilled` NAO e evento do ator: quem entrega e o PO3 Papyrus Extender, e quem se
-; registra e uma ALIAS (D024). O record nao mudou desde D023:
+; `OnActorKilled` is NOT an actor event: PO3 Papyrus Extender delivers it, and an ALIAS is
+; what registers (D024). The record has not changed since D023:
 ;
 ;   RulersOfTheMind.esl, QUST 0x000801 RotM_ExitQuest (Start Game Enabled)
-;     alias 0 "Player"    forced ref 0x14, script RotM_ExitPlayerAlias  <- arma o gancho
-;     alias 1 "Follower"  sem fill data,    script RotM_Exit            <- inerte (D024)
+;     alias 0 "Player"    forced ref 0x14, script RotM_ExitPlayerAlias  <- arms the hook
+;     alias 1 "Follower"  no fill data,     script RotM_Exit              <- inert (D024)
 ;
-; A alias 0 e cheia pelo forced ref PlayerRef: nao ha o que preencher no load, e o registro
-; vale para o follower que existir na hora da morte. Por isso sairam
-; RefillAlias/ForceRefTo/TraceTracking de D023. A alias 1 continua no record com a flag
-; Optional (C1): sem fill data, uma alias obrigatoria faz o start da quest falhar. O VMAD
-; ainda aponta o RotM_Exit nela e o script nao declara `Event OnDeath`, entao ela nao recebe
-; nada. Se a aliasfill medir player=false, a alias 1 nao era a causa (ver o MEDIDO da C1).
+; Alias 0 is filled by the PlayerRef forced ref: there is nothing to fill on load, and the
+; registration holds for whichever follower exists at the time of death. That is why
+; RefillAlias/ForceRefTo/TraceTracking of D023 were removed. Alias 1 stays in the record with
+; the Optional flag (C1): with no fill data, a required alias makes the quest start fail. The
+; VMAD still points RotM_Exit at it and the script declares no `Event OnDeath`, so it receives
+; nothing. If aliasfill measures player=false, alias 1 was not the cause (see the C1 measurement).
 string Function GetPluginFile() global
     return "RulersOfTheMind.esl"
 EndFunction
 
-; Local ID do QUST no plugin (o mesmo esquema do 0x000800 da keyword, D019).
+; Local ID of the QUST in the plugin (same scheme as 0x000800 of the keyword, D019).
 int Function GetExitQuestFormId() global
     return 0x00000801
 EndFunction
@@ -189,28 +189,29 @@ int Function GetPlayerAliasId() global
     return 0
 EndFunction
 
-; Alias 1 do record: continua no .esl e no VMAD, Optional e inerte de proposito (D024).
+; Alias 1 of the record: stays in the .esl and in the VMAD, Optional and inert on purpose (D024).
 int Function GetFollowerAliasId() global
     return 1
 EndFunction
 
 ; ============================================================
-; gancho de morte - PO3 RegisterForActorKilled (D024)
+; death hook - PO3 RegisterForActorKilled (D024)
 ; ============================================================
-; Assinatura LIDA do .psc instalado, nunca de memoria:
-;   mods\powerofthree's Papyrus Extender\Source\scripts\PO3_Events_Alias.psc
+; Signature READ from the installed .psc, never from memory:
+;   PO3_Events_Alias.psc (PO3 Papyrus Extender, Source\scripts)
 ;     l. 17  Function RegisterForActorKilled(Alias akAlias) global native
 ;     l. 18  Function UnregisterForActorKilled(Alias akAlias) global native
 ;     l. 20  Event OnActorKilled(Actor akVictim, Actor akKiller)
-; O registro e GLOBAL e recebe a alias; o evento e despachado para o script anexado a ela
-; (RotM_ExitPlayerAlias, que declara o `Event OnActorKilled` e chama este modulo). O padrao -
-; registrar com `Self` e declarar o evento no proprio script, sem herdar de PO3_Events_Alias -
-; e o medido no projeto irmao desta arvore (`TOTD_PlayerAlias.psc` l. 8-10 e 33).
+; The registration is GLOBAL and takes the alias; the event is dispatched to the script attached
+; to it (RotM_ExitPlayerAlias, which declares the `Event OnActorKilled` and calls this module).
+; The pattern - registering with `Self` and declaring the event in the script itself, without
+; inheriting from PO3_Events_Alias - is the one measured in a sibling mod of this tree
+; (its player alias script, l. 8-10 and 33).
 ;
-; O registro e refeito pelo re-arme unico (RotM_Needs.Rearm, chamado pelo OnInit e pelo
-; OnPlayerLoadGame da alias do jogador). PO3 e dependencia declarada (fronteira 9, D023): sem
-; a DLL o gancho nao arma e a linha `killhook refused reason=no_po3` denuncia; nada quebra, a
-; morte so nao materializa. Devolve true se o gancho ficou armado.
+; The registration is redone by the single re-arm (RotM_Needs.Rearm, called by the OnInit and
+; the OnPlayerLoadGame of the player alias). PO3 is a declared dependency (D023): without the
+; DLL the hook does not arm and the line `killhook refused reason=no_po3` reports it; nothing
+; breaks, death just does not materialize. Returns true if the hook was armed.
 bool Function ArmKillHook(Alias akAlias) global
     if akAlias == None
         Debug.Trace("RotM_Exit: killhook refused reason=no_alias")
@@ -220,9 +221,9 @@ bool Function ArmKillHook(Alias akAlias) global
         Debug.Trace("RotM_Exit: killhook refused reason=no_po3 declared=" + GetPo3Plugin() + " dll=" + GetPo3Dll())
         return false
     endif
-    ; D034: DESREGISTRA antes de registrar. Sem o desregistro cada re-arme poderia somar uma
-    ; entrada no co-save do PO3 e o mesmo `death` sairia duas vezes. Desregistrar o que nao
-    ; esta registrado e inofensivo. Assinatura em PO3_Events_Alias.psc l. 18.
+    ; D034: UNREGISTER before registering. Without the unregister each re-arm could add one
+    ; entry to the PO3 co-save and the same `death` would come out twice. Unregistering what is
+    ; not registered is harmless. Signature in PO3_Events_Alias.psc l. 18.
     PO3_Events_Alias.UnregisterForActorKilled(akAlias)
     PO3_Events_Alias.RegisterForActorKilled(akAlias)
     Debug.Trace("RotM_Exit: killhook armed alias=" + GetPlayerAliasId() + " po3=" + GetPo3Version())
@@ -230,13 +231,13 @@ bool Function ArmKillHook(Alias akAlias) global
 EndFunction
 
 ; ============================================================
-; diagnostico da alias do jogador (D034) - chamavel pelo roteiro
+; diagnostics of the player alias (D034) - callable by the test script
 ; ============================================================
-; Responde a pergunta que o `OnPlayerLoadGame` mudo deixou em aberto: a alias 0 esta
-; PREENCHIDA com o PlayerRef (`player`)? E a alias 1, que nao tem fill data, ficou vazia
-; (`follower`)? O evento de load e despachado PELA referencia do jogador; alias vazia nao
-; recebe evento de referencia nenhum. Sem quest ou sem alias no plugin, a linha diz qual dos
-; dois faltou, em vez de silencio.
+; Answers the question the silent `OnPlayerLoadGame` left open: is alias 0 FILLED with the
+; PlayerRef (`player`)? And alias 1, which has no fill data, is it empty (`follower`)? The load
+; event is dispatched BY the player's reference; an empty alias receives no reference event at
+; all. Without a quest or an alias in the plugin, the line says which of the two was missing,
+; instead of silence.
 Function TraceAliasFill() global
     Quest q = Game.GetFormFromFile(GetExitQuestFormId(), GetPluginFile()) as Quest
     if q == None
@@ -263,15 +264,15 @@ Function TraceAliasFill() global
 EndFunction
 
 ; ============================================================
-; leitura do estado do ator na hora da saida (D-19)
+; reading the actor's state at exit time (D-19)
 ; ============================================================
-; "Equipado" = o que o ator veste/empunha NESTE instante. Tres leituras, todas do ator:
-;   1. IsEquipped(Form) - cobre arma, escudo, tocha e o que mais estiver empunhado;
-;   2. GetWornForm(mask) por slot biped (Armor.GetMaskForSlot) - a leitura por slot;
-;   3. GetEquippedObject(mao) - o Form da mao esquerda/direita.
-; GetEquippedItemId/GetWornItemId NAO entram: devolvem o itemId da INSTANCIA (Actor.psc
-; l. 869/880) e nao o Form, entao nao comparam com um Form do inventario - e a comparacao
-; de D-19 e por Form.
+; "Equipped" = what the actor wears/wields RIGHT NOW. Three reads, all from the actor:
+;   1. IsEquipped(Form) - covers weapon, shield, torch and whatever else is wielded;
+;   2. GetWornForm(mask) per biped slot (Armor.GetMaskForSlot) - the per-slot read;
+;   3. GetEquippedObject(hand) - the Form of the left/right hand.
+; GetEquippedItemId/GetWornItemId do NOT take part: they return the itemId of the INSTANCE
+; (Actor.psc l. 869/880) and not the Form, so they do not compare with an inventory Form -
+; and the D-19 comparison is by Form.
 
 bool Function IsFormEquipped(Actor akActor, Form akForm) global
     if akActor == None || akForm == None
@@ -300,7 +301,7 @@ bool Function IsFormEquipped(Actor akActor, Form akForm) global
     return false
 EndFunction
 
-; Stacks no inventario (equipadas + nao equipadas). GetNumItems conta entradas, nao unidades.
+; Stacks in the inventory (equipped + unequipped). GetNumItems counts entries, not units.
 int Function CountInventoryStacks(Actor akActor) global
     if akActor == None
         return 0
@@ -308,7 +309,7 @@ int Function CountInventoryStacks(Actor akActor) global
     return akActor.GetNumItems()
 EndFunction
 
-; Stacks que o follower mantem em A/B sem ganancia: as equipadas.
+; Stacks the follower keeps in A/B without greed: the equipped ones.
 int Function CountEquippedStacks(Actor akActor) global
     if akActor == None
         return 0
@@ -328,9 +329,9 @@ int Function CountEquippedStacks(Actor akActor) global
     return c
 EndFunction
 
-; A regra de devolucao, numa funcao so: devolve o stack quando ele NAO esta equipado e
-; (nao e quest item OU o traco devolve quest item). Contagem, devolucao e painel chamam
-; esta funcao - e o que impede as tres de divergirem (D024).
+; The return rule, in one function: returns the stack when it is NOT equipped and
+; (is not a quest item OR the trait returns quest items). Counting, return and panel all call
+; this function - which keeps the three from diverging (D024).
 bool Function IsReturnableForm(Actor akActor, Form akForm, Form[] akQuestItems, bool abGreedy) global
     if akActor == None || akForm == None
         return false
@@ -353,7 +354,7 @@ bool Function IsReturnableForm(Actor akActor, Form akForm, Form[] akQuestItems, 
     return true
 EndFunction
 
-; Stacks que a regra DEVOLVE. Nao move nada; so conta.
+; Stacks the rule RETURNS. Moves nothing; only counts.
 int Function CountReturnableStacks(Actor akActor) global
     if akActor == None
         return 0
@@ -372,18 +373,18 @@ int Function CountReturnableStacks(Actor akActor) global
     return c
 EndFunction
 
-; Stacks que o follower MANTEM: por construcao e o que a regra nao devolve, entao a soma
-; com CountReturnableStacks da o inventario inteiro - nao ha terceiro caso (D024).
+; Stacks the follower KEEPS: by construction it is whatever the rule does not return, so the
+; sum with CountReturnableStacks gives the whole inventory - there is no third case (D024).
 int Function CountKeptStacks(Actor akActor) global
     return CountInventoryStacks(akActor) - CountReturnableStacks(akActor)
 EndFunction
 
 ; ============================================================
-; dinheiro - so os dois contadores (D-25); ouro nao se "equipa"
+; money - only the two counters (D-25); gold is not "equipped"
 ; ============================================================
 
-; Devolve o contador `received` inteiro ao jogador e o zera. O `earned` NAO se toca:
-; o follower mantem o que conseguiu sozinho (D-12 A).
+; Returns the whole `received` counter to the player and zeroes it. `earned` is NOT touched:
+; the follower keeps what it got on its own (D-12 A).
 int Function ReturnReceivedGoldByStableId(string stableId) global
     if stableId == ""
         return 0
@@ -417,46 +418,46 @@ int Function ReturnReceivedGold(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; item de quest - PO3 Papyrus Extender (D023/D024, fronteira 9)
+; quest item - PO3 Papyrus Extender (D023/D024)
 ; ============================================================
-; A devolucao por regra observavel (D-19) so move quest item quando o TRACO devolve
-; (D024): o Ganancioso mantem o quest item nao equipado (ele entrega e pega a recompensa);
-; os demais devolvem o quest item nao equipado junto com o resto. Quest item EQUIPADO
-; nunca se move - a regra so devolve o que nao esta equipado.
+; The return by observable rule (D-19) only moves a quest item when the TRAIT returns it
+; (D024): the Greedy keeps the unequipped quest item (it delivers and collects the reward);
+; the others return the unequipped quest item along with the rest. An EQUIPPED quest item
+; is never moved - the rule only returns what is not equipped.
 ;
-; O teste NAO e `IsQuestItem`: o nativo existe e esta medido em PO3_SKSEFunctions.psc
-; l. 655, mas a assinatura e IsQuestItem(ObjectReference akRef) - pergunta pelo flag de
-; uma REFERENCIA, e um Form dentro de um inventario (Weapon/Armor/MiscObject) nao e
-; referencia. O nativo que responde a pergunta certa e
+; The test is NOT `IsQuestItem`: the native exists and is measured in PO3_SKSEFunctions.psc
+; l. 655, but its signature is IsQuestItem(ObjectReference akRef) - it asks for the flag of a
+; REFERENCE, and a Form inside an inventory (Weapon/Armor/MiscObject) is not a reference.
+; The native that answers the right question is
 ; GetQuestItems(ObjectReference akRef, bool abNoEquipped = false, bool
-; abNoFavorited = false) (l. 637): devolve os Forms dos quest items do container, uma
-; chamada por operacao, e a comparacao e por Form (D-19).
+; abNoFavorited = false) (l. 637): it returns the Forms of the container's quest items, one
+; call per operation, and the comparison is by Form (D-19).
 ;
-; PO3 e dependencia declarada (fronteira 9). O guarda e SKSE.GetPluginVersion
-; (SKSE.psc l. 20) com o nome DECLARADO pela DLL, e NAO o nome do arquivo.
-; MEDIDO na Fase 7 (rodada TS-20261029-220104-070b): com o nome do arquivo o
-; nativo responde -1 em todo boot, o gancho recusa e a devolucao nunca ve o
+; PO3 is a declared dependency. The guard is SKSE.GetPluginVersion
+; (SKSE.psc l. 20) with the name DECLARED by the DLL, and NOT the file name.
+; MEASURED in Phase 7: with the file name the
+; native answers -1 on every boot, the hook refuses and the return never sees the
 ; quest item:
 ;   SKSE GetPluginVersion ["po3_PapyrusExtender"] -> returned:-1
 ;   RotM_Exit: killhook refused reason=no_po3
-; O nome declarado esta no skse64.log de uma sessao que carregou o PO3 (lido do
-; log instalado, nunca de memoria):
+; The declared name is in the skse64.log of a session that loaded PO3 (read from the
+; installed log, never from memory):
 ;   plugin po3_PapyrusExtender.dll (00000001 powerofthree's Papyrus Extender 06050020) loaded correctly
-; O .psc instalado do PO3 nao carrega esse nome (ele vive na DLL), entao a prova
-; e o log do SKSE, nao o fonte do PO3.
+; PO3's installed .psc does not carry that name (it lives in the DLL), so the proof
+; is the SKSE log, not the PO3 source.
 string Function GetPo3Plugin() global
     return "powerofthree's Papyrus Extender"
 EndFunction
 
-; Nome do ARQUIVO da DLL. NAO resolve em GetPluginVersion (medido: -1), por isso
-; e a segunda tentativa e nunca a primeira: se uma versao futura do SKSE passar a
-; casar pelo arquivo, o guarda continua de pe; hoje ela nao muda o veredito.
+; Name of the DLL FILE. It does NOT resolve in GetPluginVersion (measured: -1), so it is the
+; second attempt and never the first: if a future SKSE version starts matching by file, the
+; guard still stands; today it does not change the verdict.
 string Function GetPo3Dll() global
     return "po3_PapyrusExtender"
 EndFunction
 
-; Versao do PO3: a maior das duas sondas (declarado, depois arquivo); -1 quando
-; nenhuma resolve. O numero tambem vai para a linha `killhook armed po3=<v>`.
+; PO3 version: the result of the two probes (declared name first, then file); -1 when
+; neither resolves. The number also goes to the line `killhook armed po3=<v>`.
 int Function GetPo3Version() global
     int v = SKSE.GetPluginVersion(GetPo3Plugin())
     if v < 0
@@ -469,7 +470,7 @@ bool Function IsPo3Present() global
     return GetPo3Version() >= 0
 EndFunction
 
-; Regra do traco (D024), espelhada de Config/RotM_Exit.json ("questItem.keepWhenGreedy").
+; Trait rule (D024), mirrored from the versioned data file ("questItem.keepWhenGreedy").
 bool Function IsQuestItemKeptByGreedy() global
     return true
 EndFunction
@@ -504,17 +505,17 @@ bool Function IsQuestItemForm(Form[] akQuestItems, Form akForm) global
 EndFunction
 
 ; ============================================================
-; itens - devolve o que a regra de D-19/D024 devolve
+; items - returns what the D-19/D024 rule returns
 ; ============================================================
-; Duas passadas de proposito: mover item durante a leitura invalida os indices de
-; GetNthForm (o inventario encolhe no meio do laco). A primeira passada so COLETA os
-; Forms; a segunda remove.
-; O que volta e o que IsReturnableForm responde true: nao equipado E (nao quest item OU o
-; traco devolve quest item). Ouro solto incluido: o dinheiro DO follower vive nos dois
-; contadores da carteira (D-25) e sai por ReturnReceivedGold, mas se houver Gold no
-; inventario (loot mod, save antigo) ele nao e equipamento e volta junto como qualquer peca.
-; `returned` conta stacks de ITEM; `gold` conta o ouro dos contadores - as duas grandezas
-; nao se misturam na linha.
+; Two passes on purpose: moving items while reading invalidates the GetNthForm indices (the
+; inventory shrinks in the middle of the loop). The first pass only COLLECTS the Forms; the
+; second removes.
+; What comes back is whatever IsReturnableForm answers true for: not equipped AND (not a
+; quest item OR the trait returns quest items), and playable. Loose Gold is excluded (D053):
+; the follower's money lives in the two wallet counters (D-25) and leaves through
+; ReturnReceivedGold, so a Gold stack in the inventory would be paid twice.
+; `returned` counts ITEM stacks; `gold` counts the gold of the counters - the two quantities
+; do not mix in the line.
 int Function DoReturnByRule(Actor akActor, ObjectReference akTo) global
     if akActor == None || akTo == None
         return 0
@@ -577,11 +578,11 @@ int Function DoReturnByRule(Actor akActor, ObjectReference akTo) global
 EndFunction
 
 ; ============================================================
-; traco - so o que o modo B pergunta (D-12 B)
+; trait - only what mode B asks (D-12 B)
 ; ============================================================
 
 bool Function IsGreedyByPoles(string[] poles) global
-    ; sem comparar array com None: em Papyrus isso lanca e aborta a funcao (D016)
+    ; do not compare an array with None: in Papyrus that throws and aborts the function (D016)
     int i = 0
     string greedyPole = GetGreedyPole()
     while i < poles.Length
@@ -601,7 +602,7 @@ bool Function IsGreedy(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; E1 - os modos
+; E1 - the modes
 ; ============================================================
 
 int Function ExitFriendly(Actor akActor) global
@@ -612,14 +613,14 @@ int Function ExitDisagreement(Actor akActor) global
     return DoExit(akActor, GetModeDisagreement())
 EndFunction
 
-; D-18: dispensa normal nao devolve nada; ela so registra a ausencia de saida.
+; D-18: a normal dismissal returns nothing; it only records the absence of an exit.
 int Function ExitDismiss(Actor akActor) global
     return DoExit(akActor, GetModeDismiss())
 EndFunction
 
-; Executa o modo e escreve a linha observavel. Devolve o numero de stacks devolvidas.
-; Modo c (morte) NAO se executa por aqui: o caminho e OnFollowerDeath, que alem da linha
-; de saida materializa a carteira no cadaver (E2).
+; Runs the mode and writes the observable line. Returns the number of stacks returned.
+; Mode c (death) is NOT run through here: the path is OnFollowerDeath, which besides the exit
+; line materializes the wallet on the corpse (E2).
 int Function DoExit(Actor akActor, string asMode) global
     if akActor == None
         Debug.Trace("RotM_Exit: refused mode=" + asMode + " reason=no_actor returned=0 gold=0 kept=0")
@@ -631,8 +632,8 @@ int Function DoExit(Actor akActor, string asMode) global
         return 0
     endif
     if asMode == GetModeDeath()
-        ; C so existe pela morte; executar o modo c num ator vivo devolveria 0 de qualquer
-        ; forma, mas esconderia a montagem errada por tras de uma linha normal.
+        ; C only exists through death; running mode c on a living actor would return 0 anyway,
+        ; but it would hide the wrong wiring behind a normal line.
         Debug.Trace("RotM_Exit: refused mode=" + asMode + " sid=" + sid + " reason=c_is_death_only returned=0 gold=0 kept=0")
         return 0
     endif
@@ -640,7 +641,7 @@ int Function DoExit(Actor akActor, string asMode) global
     int gold = 0
     int kept = 0
     if asMode == GetModeDismiss()
-        ; D-18: nada se move. kept = tudo (o vinculo continua).
+        ; D-18: nothing moves. kept = everything (the bond continues).
         kept = CountInventoryStacks(akActor)
     elseif asMode == GetModeFriendly()
         returned = DoReturnByRule(akActor, Game.GetPlayer())
@@ -648,7 +649,7 @@ int Function DoExit(Actor akActor, string asMode) global
         kept = CountKeptStacks(akActor)
     elseif asMode == GetModeDisagreement()
         if IsGreedy(akActor)
-            ; ganancioso mantem tudo: nenhum item, nenhum ouro
+            ; the greedy keeps everything: no item, no gold
             kept = CountInventoryStacks(akActor)
         else
             returned = DoReturnByRule(akActor, Game.GetPlayer())
@@ -664,11 +665,11 @@ int Function DoExit(Actor akActor, string asMode) global
 EndFunction
 
 ; ============================================================
-; C3 E2 (D053) - saida por aprovacao e bleedout do protegido
+; C3 E2 (D053) - exit by approval and bleedout of the protected
 ; ============================================================
-; Limiar e delta de bleedout sao valores PROVISORIOS do desenho (nenhum numero existia; o
-; planejamento confirma ou troca). A saida e A (amigavel) quando a causa da queda nao e hostil
-; e B (desacordo) quando e crime ou bleedout. Housecarl (Leal) nunca sai.
+; The threshold and the bleedout delta are PROVISIONAL values of the design (no number existed
+; before; they may be replaced). The exit is A (friendly) when the cause of the drop is not
+; hostile and B (disagreement) when it is crime or bleedout. Housecarl (Leal) never leaves.
 int Function GetExitThreshold() global
     return -80
 EndFunction
@@ -685,10 +686,10 @@ bool Function IsHostileCause(string asReason) global
     return asReason == "crime_gold" || asReason == GetBleedoutReason()
 EndFunction
 
-; Encerra o vinculo de verdade. Vanilla: DialogueFollowerScript.DismissFollower(0, 0) (sem fala,
-; so a mensagem), que tira o teammate, tira o CurrentHireling e limpa a alias. Fora da alias
-; vanilla (slot extra do NFF, animal): teammate off e rank -1 nas duas faccoes, a convencao do
-; NFF que RotM_Follower.IsFollower ja le.
+; Really ends the bond. Vanilla: DialogueFollowerScript.DismissFollower(0, 0) (no dialogue,
+; only the message), which clears the teammate, clears CurrentHireling and clears the alias.
+; Outside the vanilla alias (NFF extra slot, animal): teammate off and rank -1 in both
+; factions, the NFF convention that RotM_Follower.IsFollower already reads.
 Function EndBond(Actor akActor) global
     if akActor == None || akActor == Game.GetPlayer()
         return
@@ -722,8 +723,8 @@ Function EndBond(Actor akActor) global
     RotM_Needs.SyncRoster(RotM_Follower.GetFollowers())
 EndFunction
 
-; Devolve (modo a ou b) e depois encerra o vinculo. Linha: `RotM_Exit: approval-exit sid=<sid>
-; cause=<c> mode=<a|b>`, seguida da linha `mode=` do DoExit e da `bond ended`.
+; Returns (mode a or b) and then ends the bond. Line: `RotM_Exit: approval-exit sid=<sid>
+; cause=<c> mode=<a|b>`, followed by the `mode=` line of DoExit and the `bond ended` one.
 int Function ExitByApproval(Actor akActor, string asReason) global
     if akActor == None
         return 0
@@ -738,8 +739,8 @@ int Function ExitByApproval(Actor akActor, string asReason) global
     return returned
 EndFunction
 
-; Chamado depois de cada queda de aprovacao de follower (ApplyApprovalDeltaToFollowers e o
-; bleedout). `aiApproval` e o valor guardado ja somado.
+; Called after each approval drop of a follower (ApplyApprovalDeltaToFollowers and the
+; bleedout). `aiApproval` is the stored value, already summed.
 Function CheckExitByApproval(Actor akActor, int aiApproval, string asReason) global
     if akActor == None || aiApproval > GetExitThreshold()
         return
@@ -754,8 +755,8 @@ Function CheckExitByApproval(Actor akActor, int aiApproval, string asReason) glo
     ExitByApproval(akActor, asReason)
 EndFunction
 
-; D037: follower protegido/essencial em bleedout nao morre; a aprovacao cai e a saida vem
-; quando cruza o limiar. Nao protegido nao faz bleedout (morre, A-11). Evento da alias 1.
+; D037: a protected/essential follower in bleedout does not die; approval drops and the exit
+; comes when it crosses the threshold. An unprotected one does not bleed out (it dies, A-11). Alias 1 event.
 Function HandleBleedout(Actor akActor) global
     if akActor == None
         return
@@ -772,9 +773,9 @@ Function HandleBleedout(Actor akActor) global
     CheckExitByApproval(akActor, now, GetBleedoutReason())
 EndFunction
 
-; Alias 1 ("Follower") recebe o OnEnterBleedout do protegido: a alias e cheia por script com o
-; primeiro follower protegido/essencial do grupo (uma so; mais de um exige mais aliases). Chamado
-; pelo SyncRoster. Solta a alias quando o ocupante deixou o grupo.
+; Alias 1 ("Follower") receives the OnEnterBleedout of the protected one: the alias is filled
+; by script with the first protected/essential follower of the group (only one; more than one
+; needs more aliases). Called by SyncRoster. Releases the alias when the occupant left the group.
 Function TrackFollowers(Actor[] akFollowers) global
     Quest q = Game.GetFormFromFile(GetExitQuestFormId(), GetPluginFile()) as Quest
     if q == None
@@ -816,10 +817,10 @@ Event OnEnterBleedout()
 EndEvent
 
 ; ============================================================
-; E2 - A-11: a carteira materializa no cadaver
+; E2 - A-11: the wallet materializes on the corpse
 ; ============================================================
-; `received + earned` viram ouro NO CORPO (o jogador recupera 100% ao lotear, D-12 C) e os
-; dois contadores zeram. Sem carteira, nada de ouro e a linha sai com materialized=0.
+; `received + earned` become gold ON THE BODY (the player recovers 100% when looting, D-12 C)
+; and the two counters reset. Without a wallet, no gold and the line comes out with materialized=0.
 Function MaterializeOnDeath(Actor akActor) global
     if akActor == None
         Debug.Trace("RotM_Exit: refused death reason=no_actor materialized=0 received=0 earned=0")
@@ -848,8 +849,8 @@ Function MaterializeOnDeath(Actor akActor) global
     Debug.Trace("RotM_Exit: death " + sid + " materialized=" + total + " received=" + r2 + " earned=" + e2)
 EndFunction
 
-; Caminho unico da morte. Escreve a linha de saida do modo c (nada devolvido ao jogador
-; enquanto vivo: quem recupera e o saque do cadaver) e depois materializa a carteira.
+; Single death path. Writes the exit line of mode c (nothing returned to the player while
+; alive: the one who recovers is the corpse loot) and then materializes the wallet.
 Function OnFollowerDeath(Actor akActor, Actor akKiller) global
     if akActor == None
         Debug.Trace("RotM_Exit: refused death reason=no_actor materialized=0 received=0 earned=0")
@@ -862,32 +863,32 @@ Function OnFollowerDeath(Actor akActor, Actor akKiller) global
 EndFunction
 
 ; ============================================================
-; gatilho de morte - OnActorKilled do PO3 (D024)
+; death trigger - PO3 OnActorKilled (D024)
 ; ============================================================
-; `OnActorKilled` chega para TODA morte do jogo (bicho, bandido, NPC): o filtro e aqui, e
-; nao no registro. `RotM_Follower.IsFollower` e o mesmo sinal vanilla do resto do mod (D-4),
-; e nao depende de alias preenchido, de load nem de quem foi recrutado quando. O jogador
-; nunca e follower; o guarda dele fica explicito para a carteira do jogador nao ser tocada
-; no dia em que isso mudar.
+; `OnActorKilled` arrives for EVERY death in the game (critter, bandit, NPC): the filter is
+; here, not in the registration. `RotM_Follower.IsFollower` is the same vanilla signal as the
+; rest of the mod (D-4), and does not depend on a filled alias, on a load, or on who was
+; recruited when. The player is never a follower; its guard stays explicit so that the
+; player's wallet is not touched the day that changes.
 ;
-; D031 - o que a rodada fase7-saida-c1 mediu e o que mudou aqui.
-; O `Actor.Kill` do Farengar voltou HTTP 200 e NENHUMA linha `mode=c`/`death` saiu, e o
-; ramo de rejeicao nao escrevia nada: "o evento nao chegou" e "o filtro rejeitou" davam o
-; mesmo log (vazio). Duas mudancas, as duas observaveis na proxima rodada:
-;   1. DUAS linhas novas por morte: `RotM_Exit: killed victim=<sid> killer=<sid>` na
-;      entrada do evento (a alias do jogador) e `RotM_Exit: handle victim=<sid>
-;      isfollower... teammate... cfac... crank... hfac... hrank... taken...` na saida do
-;      filtro. Sem `killed` o gancho nao disparou; com `killed` e `taken=false` o gatilho
-;      chegou e o filtro rejeitou. Nenhuma das duas usa a palavra `death` nem `mode=`,
-;      porque o criterio procura a AUSENCIA das duas no controle negativo.
-;   2. Cada sinal do vinculo e lido em FUNCAO PROPRIA (uma chamada nativa por funcao).
-;      Se uma delas falhar no ator recem-morto, o Papyrus aborta SO aquela funcao e
-;      devolve o padrao dela; as outras continuam medindo. Sem essa separacao, uma falha
-;      em `IsPlayerTeammate` derrubava `IsFollower` inteira e o filtro rejeitava em
-;      silencio - que e uma das duas explicacoes que a rodada nao conseguiu separar.
-; O sinal DURAVEL e a membership de faccao (`CurrentFollowerFaction`/`CurrentHireling`):
-; ela vive no ator e sobrevive a morte. O piso de rank 0 continua valendo porque o NFF
-; marca a faccao e deixa rank -1 ao dispensar (falso-positivo de D-4 fechado de novo).
+; D031 - what the C1 exit round measured and what changed here.
+; The Farengar `Actor.Kill` returned HTTP 200 and NO `mode=c`/`death` line came out, and the
+; rejection branch wrote nothing: "the event did not arrive" and "the filter rejected" gave
+; the same (empty) log. Two changes, both observable in the next round:
+;   1. TWO new lines per death: `RotM_Exit: killed victim=<sid> killer=<sid>` at the event
+;      entry (the player alias) and `RotM_Exit: handle victim=<sid>
+;      isfollower... teammate... cfac... crank... hfac... hrank... taken...` at the filter
+;      exit. Without `killed` the hook did not fire; with `killed` and `taken=false` the
+;      trigger arrived and the filter rejected. Neither uses the word `death` or `mode=`,
+;      because the criterion looks for the ABSENCE of both in the negative control.
+;   2. Each bond signal is read in its OWN FUNCTION (one native call per function).
+;      If one of them fails on the freshly dead actor, Papyrus aborts ONLY that function and
+;      returns its default; the others keep measuring. Without this separation, a failure in
+;      `IsPlayerTeammate` took down the whole `IsFollower` and the filter rejected in
+;      silence - which is one of the two explanations the round could not separate.
+; The DURABLE signal is faction membership (`CurrentFollowerFaction`/`CurrentHireling`):
+; it lives on the actor and survives death. The rank floor of 0 still holds because NFF marks
+; the faction and leaves rank -1 on dismissal (D-4 false positive closed again).
 bool Function ProbeIsFollower(Actor akActor) global
     if akActor == None
         return false
@@ -926,7 +927,7 @@ bool Function IsKilledFollower(Actor akVictim) global
     if ProbeIsFollower(akVictim)
         return true
     endif
-    ; segunda passada com as sondas isoladas (D031): o sinal que sobrevive a morte
+    ; second pass with the probes isolated (D031): the signal that survives death
     if ProbeTeammate(akVictim)
         return true
     endif
@@ -941,7 +942,7 @@ bool Function IsKilledFollower(Actor akVictim) global
     return false
 EndFunction
 
-; Entrada do evento do PO3 - chamada pela alias do jogador, antes do filtro (D031).
+; Entry of the PO3 event - called by the player alias, before the filter (D031).
 Function TraceKilledIn(Actor akVictim, Actor akKiller) global
     string vsid = "None"
     if akVictim != None
@@ -954,9 +955,9 @@ Function TraceKilledIn(Actor akVictim, Actor akKiller) global
     Debug.Trace("RotM_Exit: killed victim=" + vsid + " killer=" + ksid)
 EndFunction
 
-; Saida do filtro - uma linha por morte com cada sonda e o veredito (D031).
-; Cada leitura esta numa funcao propria: a que falhar devolve o padrao dela e a linha sai
-; mesmo assim. `taken` e o que `HandleActorKilled` decidiu.
+; Filter exit - one line per death with each probe and the verdict (D031).
+; Each read is in its own function: the one that fails returns its default and the line comes
+; out anyway. `taken` is what `HandleActorKilled` decided.
 Function TraceHandle(Actor akVictim, bool abTaken) global
     string sid = "None"
     if akVictim != None
@@ -973,10 +974,10 @@ Function TraceHandle(Actor akVictim, bool abTaken) global
     Debug.Trace("RotM_Exit: handle victim=" + sid + " isfollower" + RotM_Panel.LogBool(isF) + " teammate" + RotM_Panel.LogBool(team) + " cfac" + RotM_Panel.LogBool(cfac) + " crank=" + crank + " hfac" + RotM_Panel.LogBool(hfac) + " hrank=" + hrank + " taken" + RotM_Panel.LogBool(abTaken))
 EndFunction
 
-; Corpo do evento do PO3 (RotM_ExitPlayerAlias.Event OnActorKilled chama esta funcao).
-; Sem aliases, sem polling: quem chama e o motor. O veredito sai no log ANTES do efeito
-; (D031): a linha `handle` separa rejeicao de evento ausente, e `mode=c`/`death` continuam
-; saindo so quando o filtro aceita.
+; Body of the PO3 event (RotM_ExitPlayerAlias.Event OnActorKilled calls this function).
+; No aliases, no polling: the caller is the engine. The verdict goes to the log BEFORE the
+; effect (D031): the `handle` line separates rejection from a missing event, and `mode=c`/`death`
+; keep coming out only when the filter accepts.
 Function HandleActorKilled(Actor akVictim, Actor akKiller) global
     bool taken = IsKilledFollower(akVictim)
     TraceHandle(akVictim, taken)
@@ -987,14 +988,14 @@ Function HandleActorKilled(Actor akVictim, Actor akKiller) global
 EndFunction
 
 ; ============================================================
-; E3 - secao "exit" do painel (D008/D-26)
+; E3 - "exit" section of the panel (D008/D-26)
 ; ============================================================
-; O que o follower devolveria AGORA, por modo. A projecao nao inventa gatilho nem limiar: os
-; modos vivos sao a e b (c exige morte; dispensa nao devolve nada por D-18), e "b" so difere
-; quando o traco derivado traz Ganancioso. A lista `nonEquipped` e o que o painel mostra e o
-; Follower Stats nao tem (D-26) - nenhum campo de vida/magicka/vigor/nivel/skills. Ela usa a
-; MESMA IsReturnableForm da devolucao: o quest item so entra na lista quando o traco o
-; devolve (D024).
+; What the follower would return NOW, per mode. The projection invents no trigger or
+; threshold: the live modes are a and b (c requires death; dismissal returns nothing by D-18),
+; and "b" only differs when the derived trait brings Ganancioso. The `nonEquipped` list is what
+; the panel shows and Follower Stats does not have (D-26) - no health/magicka/stamina/level/
+; skills field. It uses the SAME IsReturnableForm as the return: the quest item only enters
+; the list when the trait returns it (D024).
 
 string Function JsonSafeText(string s) global
     ; The name of an item comes from the game and the payload is JSON built by hand: it goes
@@ -1026,7 +1027,7 @@ string Function BuildExitSectionJson(Actor akActor) global
     int nonEq = CountReturnableStacks(akActor)
     int keptAll = total
     Form[] questItems = GetQuestItemForms(akActor)
-    ; lista dos nao equipados, com nome e unidades (o que o quadro mostra)
+    ; list of the unequipped, with name and units (what the board shows)
     Form gold = GetGoldForm()
     string list = "["
     int written = 0
@@ -1067,12 +1068,12 @@ string Function BuildExitSectionJson(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; traco observavel para o harness (uma linha com tudo que o item le)
+; observable trait (one line with everything the item reads)
 ; ============================================================
-; `equipped` conta o que esta vestido/empunhado AGORA; `nonEquipped` conta o que a regra
-; DEVOLVERIA (ja com o traco: quest item nao equipado so entra na conta quando o traco o
-; devolve). Um quest item mantido pelo Ganancioso nao aparece em nenhum dos dois, entao
-; `total` pode ser maior que `equipped + nonEquipped` - e isso que denuncia o caso (D024).
+; `equipped` counts what is worn/wielded NOW; `nonEquipped` counts what the rule WOULD return
+; (already with the trait: an unequipped quest item only enters the count when the trait
+; returns it). A quest item kept by the Greedy appears in neither, so `total` can be larger
+; than `equipped + nonEquipped` - and that is what reveals the case (D024).
 
 Function TraceExit(Actor akActor, string tag) global
     string sid = "None"

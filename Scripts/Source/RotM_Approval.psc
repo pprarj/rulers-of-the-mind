@@ -1,15 +1,15 @@
 Scriptname RotM_Approval extends Quest Hidden
-; Rulers of the Mind - Fase 4 E1+E2+E3 - contador + BG3 + leal com aprovacao baixa (D-24/P-13)
+; Rulers of the Mind - Phase 4 E1+E2+E3 - counter + BG3 + loyal with low approval (D-24/P-13)
 ; Persistence: StorageUtil, ObjKey None (value of the save, SKSE co-save), key RotM_approval_<stable id>
-;     Range -100..100, default 0, clamp. Identidade estavel pluginName:localID via RotM_Derive.
-;     Nao le Regard do NFF (D-11). Save/reload preserva (co-save do SKSE).
-;     D-11/D-24, Revisao 25/26
-; E2: BG3-style up/down por eventos vanilla sem polling - dois eventos Story Manager:
-;     +10 OnStoryPlayerGetsFavor (favor_earned, ex.: doar ouro a mendigo/ajuda)
-;     -15 OnStoryCrimeGold (crime_gold, ex.: crime com multa)
-;     Aplica a todos os followers atuais via RotM_Follower.GetFollowers(), clampa -100..100,
-;     loga RotM_Approval: delta=<n> new=<m> reason=<tag> em Papyrus.0.log via ModApprovalWithReason.
-;     Sem polling, so evento.
+;     Range -100..100, default 0, clamp. Stable identity pluginName:localID via RotM_Derive.
+;     Does not read the NFF Regard (D-11). Save/reload preserves it (SKSE co-save).
+;     D-11/D-24
+; E2: BG3-style up/down from vanilla events without polling - two Story Manager events:
+;     +10 OnStoryPlayerGetsFavor (favor_earned, e.g. giving gold to a beggar / helping)
+;     -15 OnStoryCrimeGold (crime_gold, e.g. a crime with a bounty)
+;     Applies to all current followers via RotM_Follower.GetFollowers(), clamps -100..100,
+;     logs RotM_Approval: delta=<n> new=<m> reason=<tag> to Papyrus.0.log via ModApprovalWithReason.
+;     No polling, events only.
 
 ; ---- file / key ----
 
@@ -229,18 +229,18 @@ Function TraceApprovalByStableId(string stableId, string tag) global
 EndFunction
 
 ; ============================================================
-; E2 - sobe e desce BG3 por eventos vanilla sem polling
+; E2 - BG3-style rises and falls from vanilla events without polling
 ; ============================================================
-; Dois eventos Story Manager observaveis sem quest:
-;   OnStoryPlayerGetsFavor -> +10 reason=favor_earned  (doar ouro a mendigo / ajuda)
-;   OnStoryCrimeGold       -> -15 reason=crime_gold    (crime com multa)
-; Sem polling: Quest script recebe o evento e aplica a todos os followers atuais.
-; C3 E1 (D052): o evento NAO e broadcast. O Story Manager entrega OnStory* a quest que ELE
-; inicia, a partir de um no (SMQN) sob o no do evento. O .esl tem duas quests com este script
-; (RotM_ApprovalFavorQuest sob AFAV, RotM_ApprovalCrimeQuest sob ADCR), sem Start Game
-; Enabled; cada handler aplica e chama Stop() para o proximo evento poder iniciar a quest.
-; As funcoes de classe (global) tambem funcionam sem quest instance:
-; o teste pode chamar ApplyFavorEarned / ApplyCrimeGold diretamente via CGF.
+; Two Story Manager events observable without a quest:
+;   OnStoryPlayerGetsFavor -> +10 reason=favor_earned  (giving gold to a beggar / helping)
+;   OnStoryCrimeGold       -> -15 reason=crime_gold    (crime with a bounty)
+; No polling: a Quest script receives the event and applies it to all current followers.
+; C3 E1 (D052): the event is NOT a broadcast. The Story Manager delivers OnStory* to a quest that IT
+; starts, from a node (SMQN) under the event node. The .esl has two quests with this script
+; (RotM_ApprovalFavorQuest under AFAV, RotM_ApprovalCrimeQuest under ADCR), without Start Game
+; Enabled; each handler applies and calls Stop() so the next event can start the quest.
+; The class (global) functions also work without a quest instance:
+; the test can call ApplyFavorEarned / ApplyCrimeGold directly via CGF.
 ; ============================================================
 
 ; ---- deltas ----
@@ -287,7 +287,7 @@ Function ApplyCrimeGold() global
     ApplyApprovalDeltaToFollowers(GetCrimeDelta(), GetCrimeReason())
 EndFunction
 
-; ---- Quest event handlers (instance, nao global) ----
+; ---- Quest event handlers (instance, not global) ----
 
 Event OnStoryPlayerGetsFavor(ObjectReference akActor)
     Debug.Trace("RotM_Approval: story event PlayerGetsFavor")
@@ -308,7 +308,7 @@ Event OnStoryCrimeGold(ObjectReference akVictim, ObjectReference akCriminal, For
     Stop()
 EndEvent
 
-; ---- teste/helpers ----
+; ---- test/helpers ----
 
 Function TraceFollowersApproval(string tag) global
     Actor[] followers = RotM_Follower.GetFollowers()
@@ -335,27 +335,27 @@ Function TraceFollowersApproval(string tag) global
 EndFunction
 
 ; ============================================================
-; E3 - leal com aprovacao baixa (D-24 / P-13)
+; E3 - loyal with low approval (D-24 / P-13)
 ; ============================================================
-; Housecarl (PlayerHousecarlFaction 0x000A2C8D via RotM_Panel.IsHousecarl, D012) com aprovacao baixa
-; (ex.: -80) FICA (IsFollower permanece true, nao dispensa), mas para de agir
-; por conta propria: ShouldActAutonomously retorna false quando
-; IsHousecarl && approval <= -50 (stub D-7 Fase 5 - saque/compra/venda).
-; GetApprovalResponse retorna "amargo" quando leal+baixa (stub Fase 10 fala).
+; A housecarl (PlayerHousecarlFaction 0x000A2C8D via RotM_Panel.IsHousecarl, D012) with low approval
+; (e.g. -80) STAYS (IsFollower remains true, is not dismissed), but stops acting
+; on its own: ShouldActAutonomously returns false when
+; IsHousecarl && approval <= -50 (D-7 stub, Phase 5 - loot/buy/sell).
+; GetApprovalResponse returns "amargo" when loyal+low (Phase 10 speech stub).
 ; Log: RotM_Approval: <stableId> housecarl=true approval=-80 shouldAct=false response=amargo
 ;
-; Fase 8 E3 (D-11): a NECESSIDADE NAO ATENDIDA e uma das ENTRADAS desta aprovacao, nao
-; um medidor separado. `RotM_Needs.GetApprovalShift` devolve 0/-5/-12/-25 conforme a pior
-; carencia (reclama/triste/nervoso) e ele entra como deslocamento na LEITURA: a aprovacao
-; persistida nao muda (nenhum delta novo gravado), e o portao e a resposta usam a
-; aprovacao EFETIVA (aprovacao + needs). Assim a carencia desaparece quando o follower e
-; atendido, e nao ha contagem dupla. A linha do log cresce com `needs=` e `approvalEff=`.
-; Sem survival (RotM_Needs enabled=false) o deslocamento e 0 e a linha fica igual a de
-; antes da fase - e o controle negativo do criterio.
+; Phase 8 E3 (D-11): the UNMET NEED is one of the INPUTS to this approval, not
+; a separate gauge. `RotM_Needs.GetApprovalShift` returns 0/-5/-12/-25 according to the worst
+; lack (complains/sad/angry) and it enters as an offset on the READ: the persisted
+; approval does not change (no new delta is written), and the gate and the response use the
+; EFFECTIVE approval (approval + needs). So the lack goes away when the follower is
+; looked after, and there is no double counting. The log line gains `needs=` and `approvalEff=`.
+; Without survival (RotM_Needs enabled=false) the offset is 0 and the line is identical to the one
+; from before the phase - and it is the negative control of the criterion.
 ;
-; D031: os booleanos desta linha (housecarl, shouldAct, isFollower) saem de
-; RotM_Panel.LogBool - fragmento literal "=true"/"=false". string s = "true"
-; nao segura a caixa (BSFixedString em cache case-insensitive).
+; D031: the booleans on this line (housecarl, shouldAct, isFollower) come from
+; RotM_Panel.LogBool - literal fragment "=true"/"=false". string s = "true"
+; does not keep the case (cached case-insensitive BSFixedString).
 ; ============================================================
 
 string Function GetApprovalResponseByStableId(string stableId, bool isHousecarl, int approval) global
@@ -377,11 +377,11 @@ string Function GetApprovalResponse(Actor akActor) global
     return GetApprovalResponseByStableId(sid, isH, eff)
 EndFunction
 
-; ---- Fase 8 E3: a necessidade como ENTRADA (D-11) ----
+; ---- Phase 8 E3: the need as an INPUT (D-11) ----
 
-; Deslocamento vindo das necessidades nao atendidas: 0 (ok) / -5 (reclama) / -12 (triste) /
-; -25 (nervoso), e 0 quando o modulo esta inerte (sem survival), quando o ator nao e
-; follower ou quando ele esta atendido.
+; Offset coming from unmet needs: 0 (ok) / -5 (complains) / -12 (sad) /
+; -25 (angry), and 0 when the module is inert (no survival), when the actor is not a
+; follower or when it is looked after.
 int Function GetNeedsShift(Actor akActor) global
     return RotM_Needs.GetApprovalShift(akActor)
 EndFunction
@@ -390,7 +390,7 @@ string Function GetNeedsReason(Actor akActor) global
     return RotM_Needs.GetApprovalReason(akActor)
 EndFunction
 
-; Aprovacao EFETIVA = persistida + necessidade, clampada no mesmo -100..100.
+; EFFECTIVE approval = persisted + need, clamped to the same -100..100.
 int Function GetEffectiveApprovalByStableId(string stableId, int approval, int needsShift) global
     if stableId == ""
         return approval
@@ -418,7 +418,7 @@ bool Function ShouldActAutonomously(Actor akActor) global
     endif
     bool isH = RotM_Panel.IsHousecarl(akActor)
     int ap = GetApproval(akActor)
-    ; Fase 8 E3 (D-11): a carencia entra AQUI, na leitura, e nao como delta gravado.
+    ; Phase 8 E3 (D-11): the lack enters HERE, on the read, not as a written delta.
     int shift = GetNeedsShift(akActor)
     int eff = GetEffectiveApprovalByStableId(sid, ap, shift)
     bool shouldAct = ShouldActAutonomouslyByStableId(sid, isH, eff)

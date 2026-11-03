@@ -1,24 +1,24 @@
 Scriptname RotM_Build Hidden
-; Rulers of the Mind - Fase 6 E1 - build propria do follower (D-16/D-23/D-28/D-31)
-; A CLASSE vem do record do NPC (ActorBase.GetClass; quando a classe nao esta no
-; mapa, cai nas skills do record por GetBaseActorValue). O CRITERIO vem do traco
-; (D-31): o polo derivado escolhe COMO escolher dentro da classe, nunca a classe.
-; Dado versionado: rotm-src/Config/RotM_Build.json v1 - as tabelas abaixo sao o
-; espelho em codigo e Dev/Python/rotm_fase6_verify.py exige igualdade item a item.
-; TETO: GetCapPerks() = 3 por follower (MCM na Fase 12).
+; Rulers of the Mind - Phase 6 E1 - the follower's own build (D-16/D-23/D-28/D-31)
+; The CLASS comes from the NPC record (ActorBase.GetClass; when the class is not in the
+; map, it falls back to the record skills via GetBaseActorValue). The CRITERION comes from the trait
+; (D-31): the derived pole chooses HOW to choose within the class, never the class.
+; Versioned data: RotM_Build.json v1 - the tables below are the in-code mirror
+; and a Python mirror requires item-by-item equality.
+; CAP: GetCapPerks() = 3 per follower (MCM in Phase 12).
 ;
-; A-9 NAO MEDIDO: nao se sabe se Actor.AddPerk escreve na instancia do ator ou no
-; actorbase (D-23/D-28). Por isso o dado traz perkApply=0 e NENHUMA distribuicao
-; corre: a linha observavel sai sempre com apply=0, e o AddPerk so existe atras
-; deste portao de dado. A sonda que fecha A-9 e ProbeA9(), item 1 do
-; Docs/Touchstone/pedido-fase6.toml (escrito, ainda NAO enviado).
-; Observavel (Papyrus.0.log), uma linha por perk planejado:
+; A-9 NOT MEASURED: it is not known whether Actor.AddPerk writes to the actor instance or to the
+; actorbase (D-23/D-28). So the data carries perkApply=0 and NO distribution
+; runs: the observable line always comes out with apply=0, and AddPerk only exists behind
+; this data gate. Flipping perkApply to 1 waits for the A-9 verdict.
+; No perk is added to any follower while perkApply=0.
+; Observable (Papyrus.0.log), one line per planned perk:
 ;   RotM_Build: <stableId> class=<c> perks=<n> add=<perkId> why=<polo> apply=<0|1> cap=<n> tier=<i> source=<record|skills|none> mode=<criterio>
-; Sonda (nao e producao):
-;   RotM_Probe_A9: <stableId> perk=<id> actorBefore=<b> actorAfter=<b> cloneBefore=<b> cloneAfter=<b> verdict=<leak_base|instance|undetermined>
+; A-9 would be settled by a before/after perk check on the actor and on its base;
+; that measurement is not part of this script.
 
 ; ============================================================
-; dado versionado - espelho de Config/RotM_Build.json v1
+; versioned data - mirror of RotM_Build.json v1
 ; ============================================================
 
 string Function GetBuildFile() global
@@ -33,7 +33,7 @@ int Function GetCapPerks() global
     return 3
 EndFunction
 
-; 0 = nao distribui perk. Vira 1 SO depois do veredito do item 1 do pedido-fase6.
+; 0 = do not distribute perks. Becomes 1 ONLY after the A-9 verdict.
 int Function GetPerkApplyFlag() global
     return 0
 EndFunction
@@ -121,7 +121,7 @@ int Function GetTierCount() global
     return 3
 EndFunction
 
-; faixa de nivel por tier (0..2), igual para as quatro classes
+; level range per tier (0..2), the same for the four classes
 int[] Function GetTierLevelFlat() global
     int[] t = new int[12]
     t[0] = 1
@@ -206,7 +206,7 @@ int Function GetTierLevelFor(int archIdx, int tier) global
     return t[archIdx * 3 + tier]
 EndFunction
 
-; ---- criterio por polo (D-31) ----
+; ---- criterion per pole (D-31) ----
 
 int Function GetCriterionCount() global
     return 20
@@ -317,7 +317,7 @@ string Function GetCriterionText(string pole) global
     return t[i]
 EndFunction
 
-; ---- skills do record, fallback quando a classe nao esta no mapa ----
+; ---- record skills, fallback when the class is not in the map ----
 
 int[] Function GetFallbackSkillStartTable() global
     int[] t = new int[4]
@@ -359,7 +359,7 @@ string[] Function GetFallbackSkillNameFlat() global
 EndFunction
 
 ; ============================================================
-; classe: record primeiro (D-31), skills so como fallback
+; class: record first (D-31), skills only as a fallback
 ; ============================================================
 
 string Function GetArchetypeForClassFormId(int localFormId) global
@@ -412,7 +412,7 @@ float Function GetArchetypeSkillScore(Actor akActor, int archIdx) global
     return best
 EndFunction
 
-; Empate fica com a classe de menor indice (warrior, archer, mage, thief).
+; A tie goes to the class with the lowest index (warrior, archer, mage, thief).
 string Function GetClassFromSkills(Actor akActor) global
     if akActor == None
         return ""
@@ -454,12 +454,12 @@ string Function GetClassSource(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; traco -> criterio -> perks
+; trait -> criterion -> perks
 ; ============================================================
 
-; Primeiro polo derivado com criterio proprio; sem ele, "default" (segue a classe).
+; First derived pole with its own criterion; without one, "default" (follows the class).
 string Function GetDominantPole(string[] poles) global
-    ; sem "poles == None": comparacao de array com None e o defeito D017
+    ; no "poles == None": comparing an array with None is the D017 defect
     if poles.Length == 0
         return ""
     endif
@@ -496,8 +496,8 @@ string Function GetTagName(int tagIdx) global
     return "damage"
 EndFunction
 
-; Plano de perks do follower: teto GetCapPerks(), faixa de nivel por tier,
-; tag escolhido pelo criterio. Nunca passa do teto por construcao.
+; Follower perk plan: cap GetCapPerks(), level range per tier,
+; tag chosen by the criterion. Never exceeds the cap by construction.
 int[] Function GetPerkPlanFormIds(int archIdx, int level, string mode) global
     int cap = GetCapPerks()
     int[] plan = Utility.CreateIntArray(cap)
@@ -518,7 +518,7 @@ int[] Function GetPerkPlanFormIds(int archIdx, int level, string mode) global
 EndFunction
 
 ; ============================================================
-; hex para a linha observavel (Papyrus nao tem printf)
+; hex for the observable line (Papyrus has no printf)
 ; ============================================================
 
 string Function HexDigit(int d) global
@@ -567,10 +567,10 @@ string Function ToHex32(int value) global
 EndFunction
 
 ; ============================================================
-; distribuicao - gated por A-9
+; distribution - gated by A-9
 ; ============================================================
 
-; Le o plano e escreve a linha observavel. Com perkApply=0 NAO chama AddPerk.
+; Reads the plan and writes the observable line. With perkApply=0 it does NOT call AddPerk.
 Function ApplyBuild(Actor akActor) global
     int cap = GetCapPerks()
     int apply = GetPerkApplyFlag()
@@ -610,7 +610,7 @@ Function ApplyBuild(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; secao do painel (E3) - sem campo que o Follower Stats ja mostra (D-26)
+; panel section (E3) - no field that Follower Stats already shows (D-26)
 ; ============================================================
 
 string Function BuildSectionJson(Actor akActor) global

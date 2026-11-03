@@ -14,6 +14,7 @@ redistributable here:
 |---|---|
 | `<this repo>\Scripts\Source` | this project's scripts |
 | `<Skyrim>\Data\Scripts\Source` or `<Skyrim>\Data\Source\Scripts` | vanilla and SKSE script sources |
+| SkyUI, PapyrusUtil SE, powerofthree's Papyrus Extender, Lodestone | script sources of the frameworks the scripts call |
 
 ```
 PapyrusCompiler.exe <script or folder> ^
@@ -31,24 +32,21 @@ separator is `;`.
 If the mod depends on another framework's scripts, that framework's
 `Scripts\Source` joins the `-i=` list, and a row joins the table above.
 
-## Exclusion keyword — `RotM_NoPersonality`
+## Exclusion keyword - `RotM_NoPersonality`
 
-Fase 1 public contract (D-30 + D-36 + E4). An actor with this keyword receives **no derivation** — `RotM_Derive.DeriveForActor` returns `[]`.
+Any actor that carries the keyword `RotM_NoPersonality` receives no traits at all: `RotM_Derive.DeriveForActor` returns an empty array. The keyword is a public contract, so any mod may distribute it to its own followers to opt them out.
 
-- **Keyword:** `RotM_NoPersonality` (public, any mod may apply it).
-- **FormID (placeholder, reserved):** `0x000800` in `RulersOfTheMind.esp` (fallback `RulersOfTheMind.esl`). The plugin has not shipped; the ID is looked up at runtime via `Game.GetFormFromFile(0x000800, ...)`. When the keyword form does not resolve, the check returns false and the actor is derived normally.
-- **Source:** `rotm-src/Scripts/Source/RotM_Derive.psc` — `HasNoPersonality`, `DeriveForActor`, `DeriveTraits` empty on match.
-- **Raw proof:** `Dev/Medicao/E2-derivacao/housecarl-e-keyword.json` (`keyword_vazia: []`).
+- **FormID:** `0x000800` in `RulersOfTheMind.esl`. If the plugin or the form is not found, the derivation behaves as if the keyword were absent.
+- **Effect:** derivation returns empty - no poles, no housecarl override. See `Scripts/Source/RotM_Derive.psc`, `HasNoPersonality` and `DeriveForActor`.
 
 ## The SKSE plugin
 
 The project has no C++ yet. This section will say how to configure and
 build the plugin - toolchain, presets, and where the DLL lands - once it does.
 
-## What the author's own tree does differently, and why you do not need it
+## Building inside a Mod Organizer 2 instance
 
-The author develops inside a Mod Organizer 2 instance, where this repository
-sits inside the mod folder and the compiler writes `.pex` up into it, so the
-game loads a build immediately. That arrangement is convenient and entirely
-optional: it is one way of pointing `-o=`, and nothing in the source depends
-on it.
+If this repository sits inside a Mod Organizer 2 mod folder and `-o=` points at
+the mod's `Scripts` folder, the game loads a build immediately. That
+arrangement is convenient and entirely optional: it is one way of pointing
+`-o=`, and nothing in the source depends on it.

@@ -1,10 +1,10 @@
 Scriptname RotM_Derive Hidden
-; Rulers of the Mind - Fase 1 - derivacao pura de tracos
-; traco = f(hash(identidade estavel, semente, versao)) -> 2-3 polos, nunca mesmo eixo
-; Identidade estavel = pluginName + ":" + localFormID do ActorBase (sobrevive a reordenacao e a ESL)
-; Hash = (h * 31 + c) & 0x7FFFFFFF, ASCII only, deterministico com espelho Python em Dev/Python/RotM_Derive.py
-; D018: c e dobrado para MAIUSCULA (a-z -> A-Z) porque o GetNthChar do Papyrus
-; devolve a caixa do cache case-insensitive do engine; ver HashString.
+; Rulers of the Mind - Phase 1 - pure trait derivation
+; trait = f(hash(stable identity, seed, version)) -> 2-3 poles, never the same axis
+; Stable identity = pluginName + ":" + localFormID of the ActorBase (survives reordering and ESL)
+; Hash = (h * 31 + c) & 0x7FFFFFFF, ASCII only, deterministic, with a Python mirror
+; D018: c is folded to UPPERCASE (a-z -> A-Z) because Papyrus GetNthChar
+; returns the case from the engine's case-insensitive cache; see HashString.
 ; D-1 D-29 D-30 D-36 D-37 D-41
 
 ; Returns stable identity "PluginName:localID" for the actor's base.
@@ -36,13 +36,13 @@ string Function GetStableIdentity(Actor akActor) global
 EndFunction
 
 ; Pure hash over ASCII string, 31-bit positive. Mirrors Python.
-; D018: no Skyrim a string e BSFixedString case-insensitive, e StringUtil.GetNthChar
-; devolve o caractere de um cache de UM caractere - a caixa e a que foi registrada
-; primeiro na sessao (medido 2026-10-29: MAIUSCULA; o comentario do StringUtil.psc
-; instalado registra a mesma coisa). Sem normalizar, o mesmo stableId teria dois
-; hashes (e dois tracos) conforme a ordem de carga. A dobra ASCII minuscula ->
-; maiuscula abaixo e o que torna o hash deterministico; o espelho Python faz igual
-; (Dev/Python/RotM_Derive.py, hash_string).
+; D018: in Skyrim the string is a case-insensitive BSFixedString, and StringUtil.GetNthChar
+; returns the character from a ONE-character cache - the case is the one that was registered
+; first in the session (measured 2026-10-29: UPPERCASE; the comment in the installed
+; StringUtil.psc records the same thing). Without normalizing, the same stableId would have two
+; hashes (and two traits) depending on load order. The ASCII lowercase ->
+; uppercase fold below is what makes the hash deterministic; the Python mirror does the same
+; (hash_string).
 int Function HashString(string s) global
     int h = 0
     int len = StringUtil.GetLength(s)
@@ -105,9 +105,9 @@ string[] Function DeriveTraits(string stableId, int seed, int version, string[] 
 
     ; Filter by allowed/forbidden at pole level
     ; If allowed is non-empty, a pole must be in allowed; if forbidden contains it, skip.
-    ; D017: em Papyrus comparar array com None ("allowed != None") lanca
-    ; "Cannot cast from None to String[]" e aborta a funcao. "Sem filtro" e um
-    ; array de UM elemento "" (FilterNone), nunca array de tamanho 0.
+    ; D017: in Papyrus comparing an array with None ("allowed != None") throws
+    ; "Cannot cast from None to String[]" and aborts the function. "No filter" is an
+    ; array of ONE element "" (FilterNone), never a size-0 array.
     bool hasAllow = false
     if allowed.Length > 0
         if allowed[0] != ""
@@ -235,21 +235,21 @@ string[] Function DeriveTraits(string stableId, int seed, int version, string[] 
         cur = Math.LogicalAnd(cur * 1664525 + 1013904223, 0x7FFFFFFF)
         picked += 1
     endWhile
-    ; Linha observavel da derivacao (D015): o criterio compara ESTES polos com o
-    ; espelho Dev/Python/RotM_Derive.py. Sem ela, o ator nao derivou.
+    ; Observable derivation line (D015): the criterion compares THESE poles with the
+    ; Python mirror. Without it, the actor did not derive.
     Debug.Trace("RotM_Derive: " + stableId + " seed=" + seed + " ver=" + version + " count=" + count + " avail=" + availCount + " poles=" + JoinPoles(result))
     return result
 EndFunction
 
-; "Sem filtro" para allowed/forbidden: UM elemento "" (D017). Nunca array de
-; tamanho 0 e nunca None - comparar array com None em Papyrus lanca erro.
+; "No filter" for allowed/forbidden: ONE element "" (D017). Never a
+; size-0 array and never None - comparing an array with None in Papyrus throws an error.
 string[] Function FilterNone() global
     string[] t = Utility.CreateStringArray(1)
     t[0] = ""
     return t
 EndFunction
 
-; Polos separados por "|" para a linha de log.
+; Poles separated by "|" for the log line.
 string Function JoinPoles(string[] poles) global
     string s = ""
     int i = 0
@@ -319,18 +319,18 @@ string[] Function DeriveForHousecarl(string stableId, int seed, int version, str
     return out
 EndFunction
 
-; ---- presenca de plugin, sem sujar o Papyrus.0.log ----
-; MEDIDO no reteste fase6-build-e-craft-reteste-c2 (2026-10-29):
-;   - Game.GetLightModByName devolve 65535 (0xFFFF) para plugin ausente, e NAO
-;     -1: o teste antigo (lidx != -1) lia o sentinela como "presente";
-;   - Game.GetModByName devolve 255 (0xFF) para plugin ausente;
-;   - Game.GetFormFromFile com o arquivo ausente escreve no log
-;     Error: File "<nome>" does not exist or is not currently loaded em TODA
-;     chamada (as 40 linhas de um boot do painel saiam do HasNoPersonality).
-; As duas APIs de indice e o IsPluginInstalled nao logam. Indice valido fica em
-; [0, contagem) - Game.psc: "returns the index of the specified mod" e "returns
-; the number of active mods" -, entao o teste e de faixa e nao depende de qual
-; sentinela o runtime usa.
+; ---- plugin presence, without dirtying Papyrus.0.log ----
+; MEASURED in a retest on 2026-10-29:
+;   - Game.GetLightModByName returns 65535 (0xFFFF) for an absent plugin, and NOT
+;     -1: the old test (lidx != -1) read the sentinel as "present";
+;   - Game.GetModByName returns 255 (0xFF) for an absent plugin;
+;   - Game.GetFormFromFile with the file absent writes to the log
+;     Error: File "<name>" does not exist or is not currently loaded on EVERY
+;     call (the 40 lines from one panel boot came out of HasNoPersonality).
+; The two index APIs and IsPluginInstalled do not log. A valid index lies in
+; [0, count) - Game.psc: "returns the index of the specified mod" and "returns
+; the number of active mods" -, so the test is a range test and does not depend on which
+; sentinel the runtime uses.
 int Function GetModIndexNone() global
     return 255
 EndFunction
@@ -362,8 +362,8 @@ bool Function IsLightModIndexValid(int aiIndex) global
     return IsModIndexValid(aiIndex, GetLightModIndexNone(), Game.GetLightModCount())
 EndFunction
 
-; Plugin presente? So as tres APIs que NAO logam. Nunca chama GetFormFromFile:
-; com o arquivo ausente ele escreve Error: no log (medido, acima).
+; Plugin present? Only the three APIs that do NOT log. Never calls GetFormFromFile:
+; with the file absent it writes Error: to the log (measured, above).
 bool Function IsPluginPresent(string asPlugin) global
     if asPlugin == ""
         return false
@@ -377,22 +377,22 @@ bool Function IsPluginPresent(string asPlugin) global
     return Game.IsPluginInstalled(asPlugin)
 EndFunction
 
-; Nome do plugin do mod: `RulersOfTheMind.esl`, o plugin leve (ESL-flagged)
-; criado em 2026-10-29 por Dev/Pascal/RotM_CreateKeywordPlugin.pas, com UMA
-; keyword - RotM_NoPersonality 0x000800 (A-30). Um .esl so, e nao .esp/.esl
-; alternativos: o mod nunca teve plugin antes e nao tem os dois.
+; Plugin name of the mod: `RulersOfTheMind.esl`, the light plugin (ESL-flagged)
+; created on 2026-10-29, with ONE keyword -
+; RotM_NoPersonality 0x000800 (A-30). A single .esl, and not alternative .esp/.esl:
+; the mod never had a plugin before and does not have both.
 string Function GetSelfPluginName() global
     return "RulersOfTheMind.esl"
 EndFunction
 
 ; Keyword check: returns true if actor has RotM_NoPersonality (A-30).
-; A keyword e 0x000800 no `RulersOfTheMind.esl`. A presenca do plugin e
-; conferida ANTES do GetFormFromFile: com o arquivo ausente (perfil sem o
-; plugin, ou load order que nao o carrega) ele loga
-; Error: File "<nome>" does not exist or is not currently loaded em TODA
-; chamada - MEDIDO no reteste-c2, 40 linhas num boot do painel, por
-; DeriveForActor/BuildPanelJson/BuildSectionJson -, e nao se sonda arquivo que
-; nao existe. Sem o plugin, a funcao devolve false sem tocar no log.
+; The keyword is 0x000800 in `RulersOfTheMind.esl`. Plugin presence is
+; checked BEFORE GetFormFromFile: with the file absent (a profile without the
+; plugin, or a load order that does not load it) it logs
+; Error: File "<name>" does not exist or is not currently loaded on EVERY
+; call - MEASURED in a retest, 40 lines in one panel boot, from
+; DeriveForActor/BuildPanelJson/BuildSectionJson -, and a file that does not
+; exist is not probed. Without the plugin, the function returns false without touching the log.
 bool Function HasNoPersonality(Actor akActor) global
     if akActor == None
         return false
@@ -404,7 +404,7 @@ bool Function HasNoPersonality(Actor akActor) global
     return HasKeywordForm(akActor, Game.GetFormFromFile(0x000800, pluginName))
 EndFunction
 
-; true se akActor tem a keyword do form dado; form None ou nao-Keyword -> false.
+; true if akActor has the keyword of the given form; form None or non-Keyword -> false.
 bool Function HasKeywordForm(Actor akActor, Form akForm) global
     if akForm == None
         return false

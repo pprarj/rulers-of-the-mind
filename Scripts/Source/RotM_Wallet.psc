@@ -1,18 +1,18 @@
 Scriptname RotM_Wallet Hidden
-; Rulers of the Mind - Fase 5 - carteira e autonomia economica (D-7/D-8/D-9/D-25)
-; E1: dois contadores por follower, co-save do SKSE via StorageUtil (ObjKey None), chaves RotM_wallet_*
-;     chaves wallet_received_<stableId> / wallet_earned_<stableId> via RotM_Derive.GetStableIdentity
-;     default 0, nao-negativo, clamp. API: GetGoldReceived/Earned/Total, SpendGold earned-first,
+; Rulers of the Mind - Phase 5 - wallet and economic autonomy (D-7/D-8/D-9/D-25)
+; E1: two counters per follower, SKSE co-save via StorageUtil (ObjKey None), RotM_wallet_* keys
+;     keys wallet_received_<stableId> / wallet_earned_<stableId> via RotM_Derive.GetStableIdentity
+;     default 0, non-negative, clamped. API: GetGoldReceived/Earned/Total, SpendGold earned-first,
 ;     GiveGoldFromPlayer (received). Log RotM_Wallet: <stableId> received=<r> earned=<e> total=<t>
-; E2: saque autonomo - quando ShouldActAutonomously autoriza (Fase 4 E3 housecarl PlayerHousecarlFaction 0xA2C8D + approval<=-50, D012)
-;     loot para earned por evento sem polling (funcao chamada por evento, sem loop). Leal bloqueia.
+; E2: autonomous looting - when ShouldActAutonomously authorizes (Phase 4 E3 housecarl PlayerHousecarlFaction 0xA2C8D + approval<=-50, D012)
+;     loot goes to earned, per event with no polling (function called by an event, no loop). Loyal blocks it.
 ;     Log RotM_Wallet: loot <stableId> earned+<n> total=<t>
-; E3: compra/venda presencial + recusa/protecao (D-7/D-8/D-9) - so mesma cell/distancia curta e horario
-;     8-20 via GetCurrentGameTime + IsInFaction MerchantFaction 0x51596. Fora -> recusa vendor_closed|too_far
-;     wallet intacta. Debita/credita earned primeiro. D-8: ShouldTrade/IsProtectedItem (equipado/keyword)
-;     como flag; se superficie A-1/A-2 negativa (medida: EquipVeto so equipa, Barter/ContainerMenu sem veto),
-;     entrega flag sem fingir bloqueio (contador puro + pendencia registrada).
-; Revisao 26 mapa linha 5. D-25 dois contadores com earned-first, P-12, A-1/A-2 medidos antes de propor D-8.
+; E3: in-person buy/sell + refusal/protection (D-7/D-8/D-9) - only same cell/short distance and hours
+;     8-20 via GetCurrentGameTime + IsInFaction MerchantFaction 0x51596. Outside -> refusal vendor_closed|too_far
+;     wallet untouched. Debits/credits earned first. D-8: ShouldTrade/IsProtectedItem (equipped/keyword)
+;     as a flag; if the A-1/A-2 surface is negative (measured: EquipVeto only equips, Barter/ContainerMenu have no veto),
+;     it delivers a flag without faking a block (pure counter + recorded pending item).
+; D-25 two counters with earned-first, P-12, A-1/A-2 measured before proposing D-8.
 
 ; ---- file / keys ----
 
@@ -205,7 +205,7 @@ EndFunction
 ; E1 - carteira: give, add earned, spend earned-first
 ; ============================================================
 
-; Ouro recebido do jogador -> contador received. Nao mexe no inventario vanilla (D-8: intocavel).
+; Gold received from the player -> received counter. Does not touch the vanilla inventory (D-8: untouchable).
 Function GiveGoldFromPlayerByStableId(string stableId, int amount) global
     if stableId == ""
         return
@@ -232,7 +232,7 @@ Function GiveGoldFromPlayer(Actor akActor, int amount) global
     GiveGoldFromPlayerByStableId(sid, amount)
 EndFunction
 
-; Ouro ganho (saque, venda) -> contador earned.
+; Gold earned (looting, selling) -> earned counter.
 Function AddEarnedGoldByStableId(string stableId, int amount) global
     if stableId == ""
         return
@@ -259,7 +259,7 @@ Function AddEarnedGold(Actor akActor, int amount) global
     AddEarnedGoldByStableId(sid, amount)
 EndFunction
 
-; Gasta gold: earned primeiro, depois received. Retorna true se tinha saldo suficiente.
+; Spends gold: earned first, then received. Returns true if the balance was enough.
 bool Function SpendGoldByStableId(string stableId, int amount) global
     if stableId == ""
         return false
@@ -299,9 +299,9 @@ bool Function SpendGold(Actor akActor, int amount) global
     return SpendGoldByStableId(sid, amount)
 EndFunction
 
-; Fase 6 E2 (D-25/D-7 craft): gasta SO do contador earned - craft proprio e
-; trabalho do follower, entao nao alcanca o ouro que o jogador deu (received).
-; false quando earned < amount; nesse caso nenhum dos dois contadores muda.
+; Phase 6 E2 (D-25/D-7 craft): spends ONLY from the earned counter - own crafting is
+; the follower's work, so it does not reach the gold the player gave (received).
+; false when earned < amount; in that case neither counter changes.
 bool Function SpendEarnedGoldByStableId(string stableId, int amount) global
     if stableId == ""
         return false
@@ -333,7 +333,7 @@ bool Function SpendEarnedGold(Actor akActor, int amount) global
     return SpendEarnedGoldByStableId(sid, amount)
 EndFunction
 
-; Limpa carteira (para teste/isolamento). Nao e saida D-19.
+; Clears the wallet (for test/isolation). Not a D-19 output.
 bool Function ClearWalletByStableId(string stableId) global
     if stableId == ""
         return false
@@ -358,12 +358,12 @@ bool Function ClearWallet(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; E2 - saque autonomo (D-7) por evento sem polling
+; E2 - autonomous looting (D-7) per event, no polling
 ; ============================================================
-; Evento sem polling: funcao chamada por evento (ex.: loot, OnItemAdded do container,
-; ou gatilho de autonomia). Nao ha RegisterForUpdate/Wait. O gating e ShouldActAutonomously
-; (Fase 4 E3: housecarl com approval<=-50 -> false). Leal bloqueado.
-; Se o traco futuro parametrizar saque, esta funcao ganha peso; hoje e traco stub (aprovacao).
+; No-polling event: function called by an event (e.g. loot, container OnItemAdded,
+; or an autonomy trigger). There is no RegisterForUpdate/Wait. The gating is ShouldActAutonomously
+; (Phase 4 E3: housecarl with approval<=-50 -> false). Loyal is blocked.
+; If a future trait parametrizes looting, this function gains weight; today it is a stub trait (approval).
 
 bool Function TryAutoLootGoldByStableId(string stableId, bool isHousecarl, int approval, int amount) global
     if stableId == ""
@@ -453,26 +453,17 @@ Function DisarmLootAbility(Actor akActor) global
     endif
 EndFunction
 
-; Variante direta para teste: aplica loot sem passar por ShouldAct (usar com controle).
-Function AddLootGoldForTestByStableId(string stableId, int amount) global
-    AddEarnedGoldByStableId(stableId, amount)
-    int r = GetGoldReceivedByStableId(stableId)
-    int e = GetGoldEarnedByStableId(stableId)
-    int t = r + e
-    Debug.Trace("RotM_Wallet: loot " + stableId + " earned+" + amount + " total=" + t + " test")
-EndFunction
-
 ; ============================================================
-; E3 - compra/venda presencial + recusa/protecao (D-7/D-8/D-9)
+; E3 - in-person buy/sell + refusal/protection (D-7/D-8/D-9)
 ; ============================================================
-; D-9: so presencial, vendedor em horario de trabalho, nunca por script abstraido.
-; Heuristica documentada (criterio): mesma cell OU distancia < 1024, horario 8-20 via
-; Utility.GetCurrentGameTime (dias *24), e vendedor IsInFaction JobMerchantFaction 0x51596.
-; Fora -> recusa vendor_closed|too_far|no_vendor, wallet intacta.
-; D-8: ShouldTrade (flag) e IsProtectedItem (equipado/keyword) - se superficie A-1/A-2 negativa,
-; entrega flag sem fingir bloqueio (consumidor decide). Medicao A-1/A-2: EquipVeto so equipa
-; (ActorEquipManager::EquipObject), BarterMenu/ContainerMenu/GiftMenu sem veto nativo - ver
-; Dev/Medicao/Fase-5-E1/A1A2-scout.md. Nao ha OnBarterVeto/ContainerVeto em Papyrus.
+; D-9: in person only, vendor during working hours, never through an abstracted script.
+; Documented heuristic: same cell OR distance < 1024, hours 8-20 via
+; Utility.GetCurrentGameTime (days *24), and vendor IsInFaction JobMerchantFaction 0x51596.
+; Outside -> refusal vendor_closed|too_far|no_vendor, wallet untouched.
+; D-8: ShouldTrade (flag) and IsProtectedItem (equipped/keyword) - if the A-1/A-2 surface is negative,
+; it delivers a flag without faking a block (the consumer decides). A-1/A-2 measurement: EquipVeto only equips
+; (ActorEquipManager::EquipObject), BarterMenu/ContainerMenu/GiftMenu have no native veto.
+; There is no OnBarterVeto/ContainerVeto in Papyrus.
 
 Faction Function GetMerchantFaction() global
     Form f = Game.GetFormFromFile(0x00051596, "Skyrim.esm")
@@ -563,9 +554,9 @@ bool Function ShouldTradeByStableId(string stableId, Actor akVendor) global
     return GetTradeRefusalReasonByStableId(stableId, akVendor) == ""
 EndFunction
 
-; Protecao de valioso: equipado ou keyword cara. Sem veto de container nativo (A-1/A-2 negativa),
-; esta funcao e flag para o consumidor; o bloqueio real e reequip/substitute futuro via EquipVeto
-; quando for equipagem, nao troca.
+; Protection of valuables: equipped or an expensive keyword. With no native container veto (A-1/A-2 negative),
+; this function is a flag for the consumer; the real block is a future re-equip/substitute via EquipVeto
+; when it is equipment, not a swap.
 bool Function IsProtectedItem(Actor akFollower, Form akItem) global
     if akFollower == None || akItem == None
         return false
@@ -573,12 +564,12 @@ bool Function IsProtectedItem(Actor akFollower, Form akItem) global
     if akFollower.IsEquipped(akItem)
         return true
     endif
-    ; keyword de valor: ex. ArmorJewelry / Weapon etc pode vir aqui; por ora so equipado protege
-    ; Extensao futura: HasKeyword WornHasKeyword para VendorItemArrow etc
+    ; value keyword: e.g. ArmorJewelry / Weapon etc may go here; for now only equipped items are protected
+    ; Future extension: HasKeyword WornHasKeyword for VendorItemArrow etc
     return false
 EndFunction
 
-; Compra: follower paga price ao vendor. Debita earned primeiro. So se presencial+horario.
+; Buy: the follower pays price to the vendor. Debits earned first. Only in person + within hours.
 bool Function TryPurchaseByStableId(string stableId, Actor akVendor, int price) global
     if stableId == ""
         return false
@@ -653,7 +644,7 @@ bool Function TryPurchase(Actor akFollower, Actor akVendor, int price) global
     return ok
 EndFunction
 
-; Venda: follower recebe price do vendor (earned). So se presencial+horario.
+; Sell: the follower receives price from the vendor (earned). Only in person + within hours.
 bool Function TrySaleByStableId(string stableId, Actor akVendor, int price) global
     if stableId == ""
         return false
@@ -720,7 +711,7 @@ bool Function TrySale(Actor akFollower, Actor akVendor, int price) global
     return true
 EndFunction
 
-; Alias para criterio: compra/venda generica (legibilidade)
+; Alias for the criterion: generic buy/sell (readability)
 bool Function TryBarterPurchase(Actor akFollower, Actor akVendor, int price) global
     return TryPurchase(akFollower, akVendor, price)
 EndFunction

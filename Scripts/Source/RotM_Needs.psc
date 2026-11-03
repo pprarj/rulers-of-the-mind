@@ -1,80 +1,80 @@
 Scriptname RotM_Needs Hidden
-; Rulers of the Mind - Fase 8 - necessidades (D-13) - modulo OPCIONAL e DETECTADO.
-; Fome, bebida e sono do follower. Sem survival instalado o modulo fica INERTE
-; (enabled=false) e nada de necessidade roda: nem persistencia, nem evento, nem
-; deslocamento de aprovacao, nem secao no painel.
+; Rulers of the Mind - Phase 8 - needs (D-13) - OPTIONAL and DETECTED module.
+; Hunger, thirst and sleep of the follower. Without a survival mod the module stays INERT
+; (enabled=false) and no needs logic runs: no persistence, no event, no
+; approval shift, no panel section.
 ;
-; O QUE ESTE SCRIPT NAO FAZ (de proposito)
-; - NAO le os valores do SunHelm/Frostfall: o modelo e PROPRIO (D-13/Rev26). A presenca
-;   do mod de survival so LIGA o modulo, por nome de plugin.
-; - NAO e um medidor separado: necessidade nao atendida e uma das ENTRADAS da aprovacao
-;   (D-11). Ver RotM_Needs.GetApprovalShift e RotM_Approval.ShouldActAutonomously.
-; - NAO usa polling (G4): nada de RegisterForUpdate/RegisterForSingleUpdate/
-;   RegisterForUpdateGameTime. O tempo e lido por Utility.GetCurrentGameTime() no
-;   instante do EVENTO (avanco preguicoso), nunca por tique.
+; WHAT THIS SCRIPT DELIBERATELY DOES NOT DO
+; - It does NOT read the SunHelm/Frostfall values: the model is OUR OWN (D-13/Rev26). The presence
+;   of the survival mod only TURNS the module ON, by plugin name.
+; - It is NOT a separate meter: an unmet need is one of the INPUTS of approval
+;   (D-11). See RotM_Needs.GetApprovalShift and RotM_Approval.ShouldActAutonomously.
+; - It does NOT use polling (G4): no RegisterForUpdate/RegisterForSingleUpdate/
+;   RegisterForUpdateGameTime. Time is read by Utility.GetCurrentGameTime() at the
+;   moment of the EVENT (lazy advance), never by tick.
 ;
-; DETECCAO (E1)
-; Por nome de plugin, so com as APIs que NAO escrevem Error: no log (D019):
+; DETECTION (E1)
+; By plugin name, using only APIs that do NOT write Error: to the log (D019):
 ; RotM_Derive.IsPluginPresent -> GetModByName / GetLightModByName / IsPluginInstalled.
-; Nunca GetFormFromFile antes de saber que o arquivo existe.
-; Candidatos medidos no perfil do Touchstone (Dev/Medicao/Fase-8/survival-probe.json):
-;   SunHelmSurvival.esp   habilitado em "Touchstone (Rulers of the Mind)" (e "-Segunda")
-;   Frostfall.esp         habilitado APENAS no perfil "Default" desta instancia DEV
-;                         (Campfire.esm junto); o perfil do Touchstone NAO o carrega
-;   iNeed.esp / LastSeed.esp: os plugins dos mods NAO estao nesta instancia DEV - o que
-;                         existe sao os patches StrengthMatters_iNeed/LastSeed, de outro
-;                         projeto, que NAO contam como survival presente
-; Ver .psc x Config/RotM_Needs.json (D010): o .psc espelha o dado e o verificador cobra.
+; Never GetFormFromFile before knowing the file exists.
+; Candidates measured in the test profile:
+;   SunHelmSurvival.esp   enabled in the test profiles (main and second)
+;   Frostfall.esp         enabled ONLY in the "Default" profile of this DEV instance
+;                         (Campfire.esm along with it); the test profile does NOT load it
+;   iNeed.esp / LastSeed.esp: the plugins of these mods are NOT in this DEV instance - what exists
+;                         are the StrengthMatters_iNeed/LastSeed patches, from another
+;                         project, which do NOT count as survival present
+; The .psc mirrors the needs data config (D010) and a Python mirror verifier checks it.
 ;
-; MODELO (E2) - sem evento de engine para "o follower comeu", o que ha e medido
-; 1. Fome/sede/sono sobem com o tempo de JOGO. O avanco e PREGUICOSO: cada leitura ou
-;    evento calcula (agora - ultimaLeitura) * 24 horas e soma `ratesPerHour`.
-; 2. Queda por EVENTO de engine, nunca por tique:
-;      dormir  -> Event OnSleepStart/OnSleepStop (Form.psc l. 102/106), registrado
-;                 pelo Form.RegisterForSleep (l. 44) no FORM DA QUEST que carrega o
-;                 RotM_MealBoot (D041). O contrato do .psc instalado diz que quem
-;                 recebe e o FORM registrado (l. 43), e o `Quest` herda `Form`
-;                 (Quest.psc l. 1): o script preso a quest registra `Self` e recebe
-;                 os dois eventos. `Alias.psc` nao herda Form, e o registro no form
-;                 do jogador nao alcancava script nenhum nosso. O fallback
-;                 OnSit/OnGetUp morreu com D041: `Quest.psc` nao declara esses
-;                 eventos. A entrega em jogo e a rodada; aqui se le o contrato.
-;      comer   -> Event OnMagicEffectApply do JOGADOR (D040). NAO e mais o evento da
-;                 alias 0: o reteste `fase7-saida-c6` MEDIU a alias vazia
-;                 (`quest_running=true` + `alias_ref=None`) e evento de referencia
-;                 so e despachado PELA referencia. O caminho agora e o
+; MODEL (E2) - there is no engine event for "the follower ate", so what exists is measured
+; 1. Hunger/thirst/sleep rise with GAME time. The advance is LAZY: each read or
+;    event computes (now - lastRead) * 24 hours and adds `ratesPerHour`.
+; 2. Drop by engine EVENT, never by tick:
+;      sleep   -> Event OnSleepStart/OnSleepStop (Form.psc l. 102/106), registered
+;                 through Form.RegisterForSleep (l. 44) on the QUEST FORM that carries
+;                 RotM_MealBoot (D041). The installed .psc contract says the receiver is
+;                 the REGISTERED form (l. 43), and `Quest` inherits `Form`
+;                 (Quest.psc l. 1): the script attached to the quest registers `Self` and receives
+;                 both events. `Alias.psc` does not inherit Form, and registering on the
+;                 player's form reached none of our scripts. The OnSit/OnGetUp fallback
+;                 died with D041: `Quest.psc` does not declare those events. Delivery in game
+;                 is checked by a test round; here only the contract is read.
+;      eating  -> Event OnMagicEffectApply of the PLAYER (D040). It is NO LONGER the event of
+;                 alias 0: a retest MEASURED the alias EMPTY
+;                 (`quest_running=true` + `alias_ref=None`), and a reference event is
+;                 only dispatched BY the reference. The path now is the
 ;                 ActiveMagicEffect (ActiveMagicEffect.psc l. 141 "events are
 ;                 received from the actor this effect is attached to", l. 209-210
-;                 OnMagicEffectApply, l. 105 OnEffectStart): o MGEF 0x000802
-;                 RotM_MealEffect e o unico efeito da SPEL 0x000803 RotM_MealAbility,
-;                 que o script de quest RotM_MealBoot da ao jogador por AddSpell.
-;                 O efeito diz o que ele ingeriu. O GATILHO e do jogador (refeicao
-;                 do grupo, D027) - nao ha evento por follower sem script no alias
-;                 do follower. QUEM come e decidido pelo portao da fome de cada
-;                 follower (D039): junto do jogador, mas so se estiver com fome; sem
-;                 fome nao come. Ver a secao D040 mais abaixo.
-;      beber   -> o mesmo evento; o Marcador de bebida e medido no Skyrim.esm:
-;                 FoodDamageStaminaRate 0x0010C645 aparece em 17 ALCH e em TODOS eles a
-;                 bebida alcoolica (Ale, FoodMead, FoodWine*, MQ101JuniperMead, ...).
-;                 Comida = familia Food* (FoodRestoreHealth 0x000F33CB,
+;                 OnMagicEffectApply, l. 105 OnEffectStart): MGEF 0x000802
+;                 RotM_MealEffect is the only effect of SPEL 0x000803 RotM_MealAbility,
+;                 which is given to the player by AddSpell (RotM_Needs.Rearm).
+;                 The effect says what was ingested. The TRIGGER is the player (group meal,
+;                 D027) - there is no per-follower event without a script on the follower's
+;                 alias. WHO eats is decided by each follower's hunger gate (D039): next to
+;                 the player, but only if hungry; without hunger they do not eat.
+;                 See the D040 section further below.
+;      drinking-> the same event; the drink marker is measured in Skyrim.esm:
+;                 FoodDamageStaminaRate 0x0010C645 appears in 17 ALCH and in ALL of them it is
+;                 an alcoholic drink (Ale, FoodMead, FoodWine*, MQ101JuniperMead, ...).
+;                 Food = Food* family (FoodRestoreHealth 0x000F33CB,
 ;                 FoodRestoreHealthDuration 0x001058A2, FoodRestoreStaminaDuration
-;                 0x001058A3, FoodFortifyStamina 0x001058A4) - potions usam AlchRestore*,
-;                 entao pocao NAO conta como refeicao.
-; 3. Persistencia: quatro floats por follower em StorageUtil (ObjKey None, valor do save), chaves RotM_needs_*, ao lado da aprovacao
+;                 0x001058A3, FoodFortifyStamina 0x001058A4) - potions use AlchRestore*,
+;                 so a potion does NOT count as a meal.
+; 3. Persistence: four floats per follower in StorageUtil (ObjKey None, save value), keys RotM_needs_*, next to approval
 ;    (`RulersOfTheMind`): needs_hunger_<sid>, needs_thirst_<sid>, needs_sleep_<sid>,
-;    needs_last_<sid>. Nao e registro por item (G4 de D-19): e o medidor do follower.
+;    needs_last_<sid>. Not a per-item record (G4 of D-19): it is the follower's meter.
 ;
-; APROVACAO (E3, D-11)
-; GetApprovalShift devolve 0 / -5 / -12 / -25 conforme a pior carencia (reclama / triste /
-; nervoso) e o RotM_Approval aplica sobre a aprovacao LIDA, sem persistir de novo: leitura
-; com entrada, nao segundo medidor.
+; APPROVAL (E3, D-11)
+; GetApprovalShift returns 0 / -5 / -12 / -25 according to the worst lack (complains / sad /
+; nervous) and RotM_Approval applies it over the approval as READ, without persisting again: a read
+; with an input, not a second meter.
 ;
-; PAINEL (E4, D008/D-26)
-; BuildNeedsSectionJson devolve a secao "needs" que o BuildPanelJsonE4 acumula. Nenhum
-; campo que o Follower Stats ja mostra.
+; PANEL (E4, D008/D-26)
+; BuildNeedsSectionJson returns the "needs" section that BuildPanelJsonE4 accumulates. No
+; field that Follower Stats already shows.
 
 ; ============================================================
-; DADO (espelho de Config/RotM_Needs.json v1 - D010)
+; DATA (mirror of the needs data config v1 - D010)
 ; ============================================================
 
 int Function GetNeedsVersion() global
@@ -171,9 +171,9 @@ float Function GetSleepRecoverPerHour() global
     return 12.0
 EndFunction
 
-; Portao por necessidade (D039): o follower so recebe a refeicao se a fome dele estiver
-; ACIMA deste limiar, e a bebida se a sede estiver acima. O limiar e o `gates` do
-; Config/RotM_Needs.json, e a comparacao e ESTRITA (`>`): em 40.0 exato ainda nao come.
+; Per-need gate (D039): the follower only receives the meal if their hunger is
+; ABOVE this threshold, and the drink if thirst is above it. The threshold is the `gates` of the
+; needs data config, and the comparison is STRICT (`>`): at exactly 40.0 they still do not eat.
 float Function GetMealHungerGate() global
     return 40.0
 EndFunction
@@ -229,16 +229,16 @@ EndFunction
 
 int Function GetDrinkEffectIdAt(int aiIndex) global
     if aiIndex == 0
-        return 0x0010C645 ; FoodDamageStaminaRate (alcool)
+        return 0x0010C645 ; FoodDamageStaminaRate (alcohol)
     endif
     return 0
 EndFunction
 
 ; ============================================================
 ; E1 - deteccao do survival (o portao do modulo)
-; ============================================================
+; E1 - survival detection (the module gate)
 
-; Primeiro candidato presente, na ordem do dado; "" quando nenhum.
+; First candidate present, in the data order; "" when none.
 string Function GetSurvivalTag() global
     int i = 0
     int n = GetSurvivalCount()
@@ -304,16 +304,16 @@ string Function GetSurvivalTagOrNone() global
     return tag
 EndFunction
 
-; Linha observavel do E1. Uma por sessao basta (o criterio le a ultima da rodada).
-; O token booleano sai de RotM_Panel.LogBool (D031): fragmento literal "=true"/"=false";
-; nunca string s = "true" - a caixa do Papyrus nao se controla.
+; Observable E1 line. One per session is enough (the check reads the last one of the round).
+; The boolean token comes from RotM_Panel.LogBool (D031): literal fragment "=true"/"=false";
+; never string s = "true" - Papyrus does not preserve string case.
 Function TraceSurvival() global
     string tag = GetSurvivalTagOrNone()
     Debug.Trace("RotM_Needs: survival " + tag + " enabled" + RotM_Panel.LogBool(tag != "none"))
 EndFunction
 
 ; ============================================================
-; modelo - leitura/escrita e avanco preguicoso (sem polling)
+; model - read/write and lazy advance (no polling)
 ; ============================================================
 
 float Function ClampNeed(float afValue) global
@@ -326,7 +326,7 @@ float Function ClampNeed(float afValue) global
     return afValue
 EndFunction
 
-; inteiro para log/JSON (o valor guardado e float)
+; integer for log/JSON (the stored value is a float)
 int Function RoundNeed(float afValue) global
     return (afValue + 0.5) as int
 EndFunction
@@ -396,8 +396,8 @@ Function AdjustNeed(string asKey, float afDelta) global
     endif
 EndFunction
 
-; Avanco preguicoso: horas de JOGO desde a ultima leitura viram carencia. Primeira
-; leitura de um follower so fixa o relogio (nasce alimentado, sem carencia).
+; Lazy advance: GAME hours since the last read become lack. The first
+; read of a follower only sets the clock (born fed, with no lack).
 Function AdvanceByStableId(string asStableId, float afNowDays) global
     if asStableId == ""
         return
@@ -491,7 +491,7 @@ Function AdvanceFollowers() global
     endWhile
 EndFunction
 
-; ---- niveis e estados ----
+; ---- levels and states ----
 
 int Function GetLevelForValue(float afValue) global
     if afValue >= GetLevel3()
@@ -557,7 +557,7 @@ int Function GetWorstLevelByStableId(string asStableId) global
     return worst
 EndFunction
 
-; Estado unico do follower: o da pior carencia (empate fica na ordem fome, sede, sono).
+; Single follower state: that of the worst lack (a tie keeps the order hunger, thirst, sleep).
 string Function GetWorstStateByStableId(string asStableId) global
     float h = GetHungerByStableId(asStableId)
     float t = GetThirstByStableId(asStableId)
@@ -577,9 +577,9 @@ string Function GetWorstStateByStableId(string asStableId) global
     return GetSleepState(s)
 EndFunction
 
-; ---- o que atende: refeicao, bebida, sono ----
-; Refeicao e bebida passam pelo portao por necessidade (D039): so quem esta com fome/sede
-; acima do limiar. O sono nao tem portao - dormir recupera o sono de quem quer que seja.
+; ---- what meets the need: meal, drink, sleep ----
+; Meal and drink go through the per-need gate (D039): only whoever is hungry/thirsty
+; above the threshold. Sleep has no gate - sleeping restores sleep for anyone.
 
 Function EatByStableId(string asStableId) global
     if asStableId == ""
@@ -597,7 +597,7 @@ Function DrinkByStableId(string asStableId) global
     SetThirstByStableId(asStableId, cur - GetDrinkThirst())
 EndFunction
 
-; Portao do D039, na leitura (uma consulta por follower por refeicao; nenhum polling).
+; D039 gate, at read time (one query per follower per meal; no polling).
 bool Function ShouldEatByStableId(string asStableId) global
     return GetHungerByStableId(asStableId) > GetMealHungerGate()
 EndFunction
@@ -664,29 +664,29 @@ Function ApplySleepToFollowers(float afHours) global
 EndFunction
 
 ; ============================================================
-; eventos - dois donos, nenhum deles a alias 0 (D040/D041)
-;   SONO  -> RotM_MealBoot (script DE QUEST do QUST 0x801): Form.RegisterForSleep
-;   COMER -> RotM_MealEffect (ActiveMagicEffect do MGEF 0x802): OnMagicEffectApply
+; events - two owners, neither of them alias 0 (D040/D041)
+;   SLEEP -> RotM_MealBoot (QUEST script of QUST 0x801): Form.RegisterForSleep
+;   EAT   -> RotM_MealEffect (ActiveMagicEffect of MGEF 0x802): OnMagicEffectApply
 ; ============================================================
 
-; ---- D040: a refeicao nao passa pela alias 0 ----
-; A ability SPEL 0x000803 RotM_MealAbility carrega o MGEF 0x000802, cujo script
-; (RotM_MealEffect, extends ActiveMagicEffect) recebe os eventos do ATOR a que
-; esta preso - o jogador, porque e nele que o AddSpell acontece. Isso dispensa
-; alias, VMAD de REFR do jogador e polling.
-; Quem chama ArmMealAbility e o re-arme unico (Rearm, abaixo), disparado pelo OnInit e pelo
-; OnPlayerLoadGame da alias do jogador (RotM_ExitPlayerAlias).
+; ---- D040: the meal does not go through alias 0 ----
+; The ability SPEL 0x000803 RotM_MealAbility carries MGEF 0x000802, whose script
+; (RotM_MealEffect, extends ActiveMagicEffect) receives the events of the ACTOR it is
+; attached to - the player, since that is where AddSpell happens. This avoids an
+; alias, a player REFR VMAD and polling.
+; ArmMealAbility is called by the single re-arm (Rearm, below), triggered by OnInit and by
+; OnPlayerLoadGame of the player alias (RotM_ExitPlayerAlias).
 
-; FormID LOCAL da ability no RulersOfTheMind.esl (D040). Nao e FormID de load
-; order: o GetFormFromFile recebe o id local para plugin leve, como a keyword
-; 0x000800 do A-30 (RotM_Derive.HasNoPersonality).
+; LOCAL FormID of the ability in RulersOfTheMind.esl (D040). It is not a load
+; order FormID: GetFormFromFile takes the local id for a light plugin, like the keyword
+; 0x000800 of A-30 (RotM_Derive.HasNoPersonality).
 int Function GetMealAbilityFormId() global
     return 0x000803
 EndFunction
 
-; A ability do proprio plugin, ou None. A presenca do plugin e conferida ANTES do
-; Game.GetFormFromFile: com o arquivo ausente ele escreve Error: no log (D019,
-; rotina medicao do HasNoPersonality) e nao se sonda arquivo que pode faltar.
+; The mod's own ability, or None. Plugin presence is checked BEFORE
+; Game.GetFormFromFile: with the file absent it writes Error: to the log (D019,
+; measured in HasNoPersonality) and a file that may be missing is not probed.
 Spell Function GetMealAbility() global
     string pluginName = RotM_Derive.GetSelfPluginName()
     if !RotM_Derive.IsPluginPresent(pluginName)
@@ -695,9 +695,9 @@ Spell Function GetMealAbility() global
     return Game.GetFormFromFile(GetMealAbilityFormId(), pluginName) as Spell
 EndFunction
 
-; O jogador, com espera CURTA e limitada: o OnInit de script de quest pode rodar
-; antes de o jogador existir (jogo novo). Utility.Wait (Utility.psc l. 32) e
-; bloqueio, nao registro: nenhum RegisterForUpdate* entra no jogo (G4).
+; The player, with a SHORT, bounded wait: a quest script's OnInit may run
+; before the player exists (new game). Utility.Wait (Utility.psc l. 32) is
+; blocking, not a registration: no RegisterForUpdate* enters the game (G4).
 Actor Function WaitForPlayer(int aiTries) global
     int i = 0
     while i < aiTries
@@ -711,10 +711,10 @@ Actor Function WaitForPlayer(int aiTries) global
     return Game.GetPlayer()
 EndFunction
 
-; Da a ability ao jogador. Idempotente: HasSpell antes do AddSpell (`Actor.psc`
-; l. 328 e l. 53). A linha observavel separa os tres desfechos de falha do
-; sucesso: sem survival (`skipped`), sem plugin (`no_ability`), sem jogador
-; (`no_player`) e `armed` com has/added. Devolve true se a ability esta no jogador.
+; Gives the ability to the player. Idempotent: HasSpell before AddSpell (`Actor.psc`
+; l. 328 and l. 53). The observable line separates the three failure outcomes from
+; success: no survival (`skipped`), no plugin (`no_ability`), no player
+; (`no_player`) and `armed` with has/added. Returns true if the ability is on the player.
 bool Function ArmMealAbility() global
     TraceSurvival()
     if !IsEnabled()
@@ -740,8 +740,8 @@ bool Function ArmMealAbility() global
     return had || added
 EndFunction
 
-; Tira a ability do jogador quando o survival deixou de existir (re-arme pos-load, C1).
-; Idempotente: so remove se tiver (`Actor.psc` l. 492).
+; Removes the ability from the player when survival no longer exists (post-load re-arm, C1).
+; Idempotent: only removes if present (`Actor.psc` l. 492).
 Function DisarmMealAbility() global
     Actor player = Game.GetPlayer()
     Spell ability = GetMealAbility()
@@ -754,9 +754,9 @@ Function DisarmMealAbility() global
     endif
 EndFunction
 
-; OnEffectStart do MGEF: prova que o efeito ativo esta preso ao JOGADOR (e nao a
-; um ator qualquer) - e o que separa "a ability nao foi dada" de "foi dada e o
-; evento nao chega" na rodada.
+; MGEF OnEffectStart: proves the active effect is attached to the PLAYER (and not to
+; any actor) - it separates "the ability was not given" from "it was given and the
+; event does not arrive" in the round.
 Function TraceMealEffectStart(Actor akTarget) global
     if !IsEnabled()
         return
@@ -768,13 +768,13 @@ Function TraceMealEffectStart(Actor akTarget) global
     Debug.Trace("RotM_Needs: mealhook effect target=player start" + RotM_Panel.LogBool(isPlayer))
 EndFunction
 
-; Registra o evento de sono no FORM DESTE script (Form.RegisterForSleep, Form.psc l. 44).
-; O contrato do .psc instalado diz que quem RECEBE e o form REGISTRADO (l. 43:
-; "Registers this form to receive events when the player sleeps and wakes up"), e o
-; evento vai para o script preso a esse form. Por isso o registro e no FORM da quest,
-; feito pelo Rearm (C1, a partir do alias do jogador) - `Quest` herda `Form` (Quest.psc l. 1) e o
-; script da quest e o que recebe. Nao se registra o form do jogador (nenhum script
-; nosso esta preso a ele) nem a alias (`Alias.psc` nao herda Form).
+; Registers the sleep event on THIS script's FORM (Form.RegisterForSleep, Form.psc l. 44).
+; The installed .psc contract says the RECEIVER is the REGISTERED form (l. 43:
+; "Registers this form to receive events when the player sleeps and wakes up"), and the
+; event goes to the script attached to that form. So the registration is on the quest FORM,
+; done by Rearm (C1, from the player alias) - `Quest` inherits `Form` (Quest.psc l. 1) and the
+; quest script is what receives. The player form is not registered (none of our
+; scripts is attached to it) nor is the alias (`Alias.psc` does not inherit Form).
 bool Function ArmSleepHook(Form akForm) global
     TraceSurvival()
     if !IsEnabled()
@@ -791,14 +791,14 @@ bool Function ArmSleepHook(Form akForm) global
 EndFunction
 
 ; ============================================================
-; re-arme unico (C1) - OnInit e OnPlayerLoadGame da alias do jogador
+; single re-arm (C1) - OnInit and OnPlayerLoadGame of the player alias
 ; ============================================================
-; Um ponto so reavalia o survival e arma OU desarma o que depende dele, e re-arma o gancho
-; de morte do PO3. Idempotente: ArmMealAbility confere HasSpell, o RegisterForSleep nao soma
-; registro no mesmo form, ArmKillHook desregistra antes de registrar. Nada mais arma:
-; o RotM_MealBoot ficou so com os eventos de sono.
-; Hoje o survival e a deteccao de plugin de GetSurvivalTag (a E3 troca por estado do modo).
-; Linha: `RotM_Needs: rearm survival=<b> meal=<b> sleep=<b> kill=<b> event=<e>` (D031).
+; One single point re-evaluates survival and arms OR disarms what depends on it, and re-arms the PO3
+; death hook. Idempotent: ArmMealAbility checks HasSpell, RegisterForSleep does not add a
+; registration on the same form, ArmKillHook unregisters before registering. Nothing else arms:
+; RotM_MealBoot is left with only the sleep events.
+; Today survival is the plugin detection of GetSurvivalTag (E3 swaps it for the mode state).
+; Line: `RotM_Needs: rearm survival=<b> meal=<b> sleep=<b> kill=<b> event=<e>` (D031).
 Function Rearm(Alias akAlias, string asEvent) global
     bool survival = IsEnabled()
     if survival
@@ -829,9 +829,9 @@ Function Rearm(Alias akAlias, string asEvent) global
     RotM_Exit.TraceAliasFill()
 EndFunction
 
-; Comer/beber: o efeito aplicado ao jogador diz o que ele ingeriu (ver cabecalho).
-; Chamado pelo RotM_MealEffect (ActiveMagicEffect do MGEF 0x802) desde D040 - a
-; classificacao e o portao continuam AQUI, num dono so.
+; Eat/drink: the effect applied to the player says what was ingested (see header).
+; Called by RotM_MealEffect (ActiveMagicEffect of MGEF 0x802) since D040 - the
+; classification and the gate remain HERE, in a single owner.
 Function HandleMagicEffect(MagicEffect akEffect) global
     if !IsEnabledCached()
         return
@@ -846,8 +846,8 @@ Function HandleMagicEffect(MagicEffect akEffect) global
     if kind == "other"
         return
     endif
-    ; ENTRADA do evento (D031): sem esta linha a rodada nao separa "o evento nao
-    ; chegou" de "chegou e o filtro rejeitou".
+    ; ENTRY of the event (D031): without this line the round cannot tell "the event did not
+    ; arrive" from "it arrived and the filter rejected it".
     Debug.Trace("RotM_Needs: effect apply kind=" + kind)
     ; One food = one meal: a dish with two listed effects (Vegetable Soup) fires this event
     ; once per effect in the same frame, so a second hit inside the window is dropped.
@@ -885,10 +885,10 @@ bool Function IsDuplicateIngest(string asKind) global
     return false
 EndFunction
 
-; "food", "drink" ou "other" - uma classificacao por efeito aplicado, e a mesma
-; que decide o que atende. comida = familia Food*, bebida = o marcador medido no
-; Skyrim.esm (FoodDamageStaminaRate 0x0010C645); pocao usa AlchRestore* e cai em
-; "other" de proposito (nao e refeicao).
+; "food", "drink" or "other" - one classification per applied effect, and the same one
+; that decides what meets the need. food = Food* family, drink = the marker measured in
+; Skyrim.esm (FoodDamageStaminaRate 0x0010C645); a potion uses AlchRestore* and falls into
+; "other" on purpose (it is not a meal).
 string Function GetEffectKindName(Form akEffect) global
     if IsFoodEffect(akEffect)
         return "food"
@@ -899,11 +899,11 @@ string Function GetEffectKindName(Form akEffect) global
     return "other"
 EndFunction
 
-; Comida e bebida se identificam pelo FormID do efeito, NAO por GetFormFromFile: o filtro
-; roda a cada MagicEffect aplicado no jogador (caminho quente, inclui todo feitico), e cinco
-; buscas de plugin por evento nao se pagam. `Form.GetFormID()` (Form.psc l. 4) devolve o FormID
-; de execucao; os efeitos medidos sao do Skyrim.esm, cujo indice de load order e 0, entao o
-; valor e igual ao FormID de 24 bits do dado (0x0010C645 e companhia).
+; Food and drink are identified by the effect's FormID, NOT by GetFormFromFile: the filter
+; runs on every MagicEffect applied to the player (hot path, includes every spell), and five
+; plugin lookups per event are not worth paying. `Form.GetFormID()` (Form.psc l. 4) returns the runtime FormID;
+; the measured effects are from Skyrim.esm, whose load order index is 0, so the
+; value equals the 24-bit FormID of the data (0x0010C645 and company).
 bool Function IsFoodEffect(Form akEffect) global
     if akEffect == None
         return false
@@ -934,9 +934,9 @@ bool Function IsDrinkEffect(Form akEffect) global
     return false
 EndFunction
 
-; Inicio do sono: o evento traz o inicio em dias de jogo (Form.psc l. 102). A linha de
-; ENTRADA do evento (D031) separa "o evento nao chegou ao script da quest" de "chegou e
-; nao havia inicio" na rodada.
+; Sleep start: the event carries the start in game days (Form.psc l. 102). The event ENTRY
+; line (D031) separates "the event did not reach the quest script" from "it arrived and
+; there was no start" in the round.
 Function HandleSleepStart(float afSleepStartTime) global
     if !IsEnabled()
         return
@@ -945,7 +945,7 @@ Function HandleSleepStart(float afSleepStartTime) global
     StorageUtil.SetFloatValue(None, GetKeySleepStart(), afSleepStartTime)
 EndFunction
 
-; Fim do sono: horas dormidas = tempo de JOGO decorrido; sem o inicio, nao aplica nada.
+; Sleep end: hours slept = elapsed GAME time; without the start, nothing is applied.
 Function HandleSleepStop() global
     if !IsEnabled()
         return
@@ -964,7 +964,7 @@ Function HandleSleepStop() global
     TraceAllFollowers("sleepstop")
 EndFunction
 
-; Viagem/local: o tempo de jogo andou sem evento de necessidade. Avanca e registra.
+; Travel/location: game time moved with no needs event. Advances and logs.
 Function HandleTimeJump(float afHours) global
     if !IsEnabled()
         return
@@ -974,7 +974,7 @@ Function HandleTimeJump(float afHours) global
 EndFunction
 
 ; ============================================================
-; E3 - a necessidade nao atendida como ENTRADA da aprovacao (D-11)
+; E3 - unmet need as an INPUT of approval (D-11)
 ; ============================================================
 
 int Function GetApprovalShift(Actor akActor) global
@@ -1029,7 +1029,7 @@ string Function GetApprovalReason(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; E4 - secao "needs" do painel (D008/D-26)
+; E4 - "needs" panel section (D008/D-26)
 ; ============================================================
 
 string Function BuildNeedsSectionJson(Actor akActor) global
@@ -1050,15 +1050,15 @@ string Function BuildNeedsSectionJson(Actor akActor) global
     float h = GetHungerByStableId(sid)
     float t = GetThirstByStableId(sid)
     float s = GetSleepByStableId(sid)
-    ; `state` e palavra reservada do Papyrus (bloco State/EndState): o identificador local
-    ; e `needState` de proposito.
+    ; `state` is a reserved Papyrus word (State/EndState block): the local identifier
+    ; is `needState` on purpose.
     string needState = GetWorstStateByStableId(sid)
     int needShift = GetApprovalShift(akActor)
     return "{\"enabled\":true,\"follower\":true,\"hunger\":" + RoundNeed(h) + ",\"thirst\":" + RoundNeed(t) + ",\"sleep\":" + RoundNeed(s) + ",\"state\":\"" + needState + "\",\"approvalShift\":" + needShift + "}"
 EndFunction
 
 ; ============================================================
-; observavel do harness - uma linha por follower
+; harness observable - one line per follower
 ; ============================================================
 
 Function TraceNeeds(Actor akActor, string asTag) global

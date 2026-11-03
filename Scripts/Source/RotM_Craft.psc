@@ -1,28 +1,28 @@
 Scriptname RotM_Craft Hidden
-; Rulers of the Mind - Fase 6 E2 - craft proprio (D-7 craft / D-25)
-; Fundir (smelt), desmontar (breakdown) e temperar (temper) por RECEITA DO PROJETO,
-; nunca pelo menu vanilla (o Papyrus nao controla o menu de craft).
-; Dado versionado: rotm-src/Config/RotM_Craft.json v1 - as tabelas abaixo sao o
-; espelho em codigo e Dev/Python/rotm_fase6_verify.py exige igualdade item a item.
-; Regras medidas nesta fase:
-;   - consome exatamente o que a receita declara e entrega exatamente o que ela
-;     declara (nada de graca); toda checagem acontece ANTES de qualquer mutacao,
-;     entao recusa deixa carteira e inventario intactos;
-;   - paga do contador EARNED (D-25; SpendEarnedGoldByStableId, nao SpendGold);
-;   - presencial: estacao equivalente na MESMA cell e a distancia <= 1024
-;     (GetStationMaxDistance), achada por keyword de mobilia;
-;   - gate: RotM_Approval.ShouldActAutonomously - leal com approval <= -50 nao
-;     faz craft (D-24);
-;   - o traco escolhe o CRITERIO de o que fabricar (D-31), via
+; Rulers of the Mind - Phase 6 E2 - own craft (D-7 craft / D-25)
+; Smelt, break down and temper by PROJECT RECIPE,
+; never through the vanilla menu (Papyrus does not control the craft menu).
+; Versioned data: RotM_Craft.json v1 - the tables below are the in-code mirror
+; and a Python mirror requires item-by-item equality.
+; Rules measured in this phase:
+;   - consumes exactly what the recipe declares and delivers exactly what it
+;     declares (nothing for free); every check happens BEFORE any mutation,
+;     so a refusal leaves wallet and inventory intact;
+;   - pays from the EARNED counter (D-25; SpendEarnedGoldByStableId, not SpendGold);
+;   - in person: an equivalent station in the SAME cell and at distance <= 1024
+;     (GetStationMaxDistance), found by furniture keyword;
+;   - gate: RotM_Approval.ShouldActAutonomously - a loyal follower with approval <= -50 does not
+;     craft (D-24);
+;   - the trait chooses the CRITERION of what to make (D-31), via
 ;     RotM_Build.GetCriterionMode(polo): value|damage|defense|variety|focus|default.
-; Observavel (Papyrus.0.log):
+; Observable (Papyrus.0.log):
 ;   RotM_Craft: <stableId> recipe=<id> ok=<0|1> earned=<e> total=<t> motivo=<tag>
 ; motivo: ok | unknown_recipe | no_actor | approval_low | station_none |
 ;         station_far | no_material | no_gold | bad_data | no_recipe_available
-; Revisao 26 mapa linha 6. Sem polling: so funcao chamada por evento/comando.
+; No polling: only a function called by event/command.
 
 ; ============================================================
-; dado versionado - espelho de Config/RotM_Craft.json v1
+; versioned data - mirror of RotM_Craft.json v1
 ; ============================================================
 
 string Function GetSkyrimFile() global
@@ -113,7 +113,7 @@ string[] Function GetRecipeTagTable() global
     return t
 EndFunction
 
-; Entradas: 10 slots no total (0..9), agrupados por receita em GetInputStartTable.
+; Inputs: 10 slots in total (0..9), grouped by recipe in GetInputStartTable.
 int[] Function GetInputStartTable() global
     int[] t = new int[7]
     t[0] = 0
@@ -170,7 +170,7 @@ int[] Function GetInputQtyFlat() global
     return t
 EndFunction
 
-; Saidas: 7 slots (uma por receita).
+; Outputs: 7 slots (one per recipe).
 int[] Function GetOutputFormIdFlat() global
     int[] t = new int[7]
     t[0] = 0x0005ACE4 ; IngotIron
@@ -195,7 +195,7 @@ int[] Function GetOutputQtyFlat() global
     return t
 EndFunction
 
-; Estacoes: keywords de mobilia medidas no FURN do Skyrim.esm (ver _esm_verify.json).
+; Stations: furniture keywords measured on the FURN records of Skyrim.esm.
 int Function GetStationKeywordCount(string station) global
     if station == "grindstone"
         return 1
@@ -239,7 +239,7 @@ int Function GetStationKeywordFormId(string station, int i) global
 EndFunction
 
 ; ============================================================
-; leitura do dado por receita
+; reading the data per recipe
 ; ============================================================
 
 int Function GetRecipeIndex(string recipeId) global
@@ -341,7 +341,7 @@ int Function GetOutputQtyByIndex(int idx) global
 EndFunction
 
 ; ============================================================
-; ledger de craft por follower (o que ele ja fabricou)
+; per-follower craft ledger (what it has already made)
 ; ============================================================
 
 string Function GetCraftCountKeyPrefix() global
@@ -415,8 +415,8 @@ string Function BuildCraftedJson(string stableId) global
     return out
 EndFunction
 
-; Fragmento da secao de craft do painel (Fase 6 E3). So o que e nosso: quantas
-; receitas ele ja fabricou e quantas vezes cada uma (D-26: nada do Follower Stats).
+; Fragment of the panel craft section (Phase 6 E3). Only what is ours: how many
+; recipes it has already made and how many times each (D-26: nothing from Follower Stats).
 string Function BuildCraftSectionJson(Actor akActor) global
     string sid = ""
     if akActor != None
@@ -430,12 +430,12 @@ string Function BuildCraftSectionJson(Actor akActor) global
 EndFunction
 
 ; ============================================================
-; estacao equivalente perto, por keyword de mobilia
+; equivalent station nearby, by furniture keyword
 ; ============================================================
 
-; NUNCA devolve array de tamanho 0 e nunca encolhe o array (D017): em Papyrus
-; comparar um array com None lanca "Cannot cast from None to Form[]" e aborta a
-; funcao. Slot nulo e pulado por quem consome (BaseHasAnyKeyword).
+; NEVER returns a size-0 array and never shrinks the array (D017): in Papyrus
+; comparing an array with None throws "Cannot cast from None to Form[]" and aborts the
+; function. A null slot is skipped by the consumer (BaseHasAnyKeyword).
 Form[] Function GetStationKeywords(string station) global
     int n = GetStationKeywordCount(station)
     int size = n
@@ -455,7 +455,7 @@ Form[] Function GetStationKeywords(string station) global
 EndFunction
 
 bool Function BaseHasAnyKeyword(Form akBase, Form[] kws) global
-    ; sem "kws == None": comparacao de array com None e o defeito D017
+    ; no "kws == None": comparing an array with None is the D017 defect
     if akBase == None || kws.Length == 0
         return false
     endif
@@ -470,12 +470,12 @@ bool Function BaseHasAnyKeyword(Form akBase, Form[] kws) global
     return false
 EndFunction
 
-; Varre as referencias da cell do ator atras da mobilia da estacao.
-; result[0] recebe a distancia da mais proxima (-1.0 quando nao achou).
-; O retorno e a referencia mais proxima, MESMO que esteja longe: quem chama
-; distingue station_none (None) de station_far (distancia > GetStationMaxDistance).
+; Scans the cell references of the actor for the station furniture.
+; result[0] receives the distance of the nearest one (-1.0 when none was found).
+; The return is the nearest reference, EVEN if it is far: the caller
+; tells station_none (None) from station_far (distance > GetStationMaxDistance).
 ObjectReference Function FindNearestStation(Actor akActor, string station, float[] result) global
-    ; sem "result != None": o chamador sempre passa array de tamanho 1 (D017)
+    ; no "result != None": the caller always passes an array of size 1 (D017)
     if result.Length > 0
         result[0] = -1.0
     endif
@@ -518,7 +518,7 @@ ObjectReference Function FindNearestStation(Actor akActor, string station, float
     return best
 EndFunction
 
-; So a checagem presencial, sem craft - usada pelo criterio e pelo painel.
+; Only the in-person check, without crafting - used by the criterion and the panel.
 string Function GetCraftRefusalReason(Actor akActor, string recipeId) global
     int idx = GetRecipeIndex(recipeId)
     if idx < 0
@@ -633,7 +633,7 @@ bool Function TryCraft(Actor akActor, string recipeId) global
         return false
     endif
 
-    ; materiais: checa TUDO antes de tocar no inventario (D055: nunca item equipado nem quest item)
+    ; materials: check EVERYTHING before touching the inventory (D055: never an equipped item or quest item)
     int[] inIds = GetInputFormIdFlat()
     int[] inQty = GetInputQtyFlat()
     int start = GetInputStartByIndex(idx)
@@ -651,7 +651,7 @@ bool Function TryCraft(Actor akActor, string recipeId) global
         return false
     endif
 
-    ; a partir daqui, mutacao. O retorno do gasto e checado ANTES de tirar material e entregar.
+    ; from here on, mutation. The spend return value is checked BEFORE taking material and delivering.
     if !RotM_Wallet.SpendEarnedGoldByStableId(sid, fee)
         TraceCraft(sid, recipeId, 0, "spend_failed")
         return false
@@ -676,8 +676,8 @@ bool Function TryCraft(Actor akActor, string recipeId) global
     return true
 EndFunction
 
-; Escolha do que fabricar pelo criterio do polo (D-31). Devolve "" quando nao
-; ha receita para o criterio.
+; Choice of what to craft by the pole criterion (D-31). Returns "" when there
+; is no recipe for the criterion.
 string Function SelectRecipeForPole(Actor akActor, string pole) global
     string mode = RotM_Build.GetCriterionMode(pole)
     string sid = ""
@@ -723,7 +723,7 @@ string Function SelectRecipeForPole(Actor akActor, string pole) global
     return GetRecipeIdByIndex(best)
 EndFunction
 
-; Entrada autonoma: criterio do polo escolhe a receita, TryCraft aplica as regras.
+; Autonomous entry: the pole criterion chooses the recipe, TryCraft applies the rules.
 bool Function TryCraftAutonomous(Actor akActor, string pole) global
     string sid = ""
     if akActor != None
@@ -742,13 +742,13 @@ bool Function TryCraftAutonomous(Actor akActor, string pole) global
 EndFunction
 
 ; ============================================================
-; gatilho do jogo (C3 E4, D055): o jogador usa uma estacao de oficio
+; game trigger (C3 E4, D055): the player uses a craft station
 ; ============================================================
-; PO3 RegisterForFurnitureEvent(ReferenceAlias) (PO3_Events_Alias.psc l. 111) entrega
-; `OnEnterFurniture(akRef)` a alias do jogador quando ele entra em mobilia. Se a mobilia e uma
-; estacao (forja, fundicao, bancada, curtume, esmeril), cada follower do grupo tenta fabricar
-; pelo criterio do primeiro polo; TryCraft aplica estacao proxima e habilitada, aprovacao,
-; material (nunca equipado nem quest item), taxa e retorno do gasto. Sem polling.
+; PO3 RegisterForFurnitureEvent(ReferenceAlias) (PO3_Events_Alias.psc l. 111) delivers
+; `OnEnterFurniture(akRef)` to the player's alias when it enters furniture. If the furniture is a
+; station (forge, smelter, workbench, tanning rack, grindstone), each follower in the group tries to craft
+; by the criterion of the first pole; TryCraft applies nearby enabled station, approval,
+; material (never equipped or quest item), fee and spend return. No polling.
 bool Function ArmCraftHook(Alias akAlias) global
     ReferenceAlias ra = akAlias as ReferenceAlias
     if ra == None

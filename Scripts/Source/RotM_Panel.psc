@@ -1,31 +1,31 @@
 Scriptname RotM_Panel Hidden
-; Rulers of the Mind - Fase 3 E1+E2+E3 - quadro via WebUI do Lodestone (D-27) + secao de traco (D-1/D-22) + gatilho antes de recrutar e omissao Follower Stats (D-26)
-; E1: Hidden cria view quando WebUIAvailable, aguarda WebUIIsViewReady,
-; chama WebUICall/Show/Hide, registra WebUIRegisterListener para fechar.
-; Backend escolhido pelo Lodestone (Prisma UI ou Magelight UI; Meridian UI descontinuado, fronteira 9).
-; Sem C++ proprio, so Papyrus via Lodestone.psc WebUI* (1048-1403).
-; C2 (D046): o painel TOMA foco (WebUIFocusView) depois que a pagina avisa que desenhou, e o
-; devolve ao fechar - sem foco o botao Close nao recebe clique. Isto revoga o "G4: sem tomar foco".
-; E2: secao de traco - 2-3 polos nunca mesmo eixo via RotM_Derive (pluginName:localID
-; + semente + versao), Housecarl Leal forcado (D-22), keyword RotM_NoPersonality 0x800
-; oculta secao, whatItDoes/whereItBites de RotM_Traits.json v1. JSON via WebUICall.
-; Acrescenta secao sem refazer E1 - quadro acumula secoes.
-; E3: gatilho - falar com ator antes de recrutar (ainda nao IsFollower) abre mesmo
-; painel via crosshair/dialogo; omissao quando sem Follower Stats / sem follower
-; (mostrar vazio sem crash). Deteccao Follower Stats na abertura do painel
+; Rulers of the Mind - Phase 3 E1+E2+E3 - board via the Lodestone WebUI (D-27) + trait section (D-1/D-22) + trigger before recruiting and Follower Stats omission (D-26)
+; E1: Hidden creates the view when WebUIAvailable, waits for WebUIIsViewReady,
+; calls WebUICall/Show/Hide, registers WebUIRegisterListener to close.
+; Backend chosen by Lodestone (Prisma UI or Magelight UI; Meridian UI is discontinued and not a dependency).
+; No C++ of its own, only Papyrus through the Lodestone.psc WebUI* functions (1048-1403).
+; C2 (D046): the panel TAKES focus (WebUIFocusView) after the page signals that it drew, and
+; gives it back on close - without focus the Close button receives no click. This revokes the earlier "no focus" rule (G4).
+; E2: trait section - 2-3 poles never on the same axis via RotM_Derive (pluginName:localID
+; + seed + version), Housecarl forced to Loyal (D-22), keyword RotM_NoPersonality 0x800
+; hides the section, whatItDoes/whereItBites from RotM_Traits.json v1. JSON via WebUICall.
+; Adds a section without redoing E1 - the board accumulates sections.
+; E3: trigger - talking to an actor before recruiting (not yet IsFollower) opens the same
+; panel via crosshair/dialogue; omission when there is no Follower Stats / no follower
+; (show empty without a crash). Follower Stats detection when the panel opens
 ; (A-16) via Game.GetModByName / GetLightModByName / GetFormFromFile /
-; IsPluginInstalled sem MCM (sentinela de ausencia: ver HasFollowerStats).
-; Fase 6 E3: secao de build e craft (BuildPanelJsonE4) - classe do record do NPC,
-; criterio do polo derivado em texto curto, perks planejados com o papel de cada
-; um, teto por follower e o que ele fabricou. Nada que o Follower Stats ja mostre
-; (D-26): a secao nao repete vida/magicka/vigor/nivel/skills.
-; Fase 7 E3: secao "exit" no MESMO BuildPanelJsonE4 (D008: a secao acumula, nao
-; refaz) - o que o follower devolveria agora, por modo (RotM_Exit). Tambem sem
-; campo do Follower Stats.
-; Fase 8 E4: secao "needs" no MESMO BuildPanelJsonE4 (D-13) - fome/sede/sono/estado
-; do follower, so quando ha survival instalado (RotM_Needs). Desligado, a secao sai
-; {"enabled":false}: vazia, sem numero inventado. Tambem sem campo do Follower Stats
-; (D-26) - vida/magicka/vigor/nivel/skills continuam omitidos por ShouldOmitStats.
+; IsPluginInstalled without MCM (absence sentinel: see HasFollowerStats).
+; Phase 6 E3: build and craft section (BuildPanelJsonE4) - class of the NPC's record,
+; criterion of the derived pole in short text, planned perks with the role of each
+; one, cap per follower and what it has crafted. Nothing that Follower Stats already
+; shows (D-26): the section does not repeat health/magicka/stamina/level/skills.
+; Phase 7 E3: "exit" section in the SAME BuildPanelJsonE4 (D008: the section accumulates, it is not
+; redone) - what the follower would return now, per mode (RotM_Exit). Also with no
+; Follower Stats field.
+; Phase 8 E4: "needs" section in the SAME BuildPanelJsonE4 (D-13) - hunger/thirst/sleep/state
+; of the follower, only when survival is installed (RotM_Needs). When off, the section comes out
+; {"enabled":false}: empty, no invented number. Also no Follower Stats field
+; (D-26) - health/magicka/stamina/level/skills remain omitted by ShouldOmitStats.
 
 ; ---- constants ----
 
@@ -136,10 +136,10 @@ Function EnsureSeedAndVersion() global
 EndFunction
 
 ; Housecarl detection via faction PlayerHousecarlFaction 0x000A2C8D (Skyrim.esm) - A-15/D012.
-; A keyword nao marca housecarl: JobHousecarl 0x0002CDBF so existe na Faleen (D011,
-; medido), enquanto a faction e exatamente das 8 housecarls vanilla - 5 em Skyrim.esm
-; (Whiterun/Solitude/Windhelm/Riften/Markarth) e 3 em HearthFires.esm (Falkreath/
-; Hjaalmarch/Pale) - e de mais ninguem, em toda a load order da DEV.
+; A keyword does not mark a housecarl: JobHousecarl 0x0002CDBF exists only on Faleen (D011,
+; measured), whereas the faction is exactly the 8 vanilla housecarls - 5 in Skyrim.esm
+; (Whiterun/Solitude/Windhelm/Riften/Markarth) and 3 in HearthFires.esm (Falkreath/
+; Hjaalmarch/Pale) - and nobody else, across the whole DEV load order.
 Faction Function GetHousecarlFaction() global
     Form f = Game.GetFormFromFile(0x000A2C8D, "Skyrim.esm")
     return f as Faction
@@ -156,9 +156,9 @@ bool Function IsHousecarl(Actor akActor) global
     return akActor.IsInFaction(fac)
 EndFunction
 
-; whatItDoes / whereItBites lookup - espelho de RotM_Traits.json v1 (10 eixos 20 polos)
-; Fonte canonica: rotm-src/Config/RotM_Traits.json ; texto copiado sem alteracao semantica
-; ASCII puro - sem acento no literal (Papyrus ascii padrao)
+; whatItDoes / whereItBites lookup - mirror of RotM_Traits.json v1 (10 axes 20 poles)
+; Canonical source: the traits config JSON in the source tree ; text copied without semantic change
+; Pure ASCII - no accents in the literal (Papyrus default ascii)
 string Function GetWhatItDoes(string poleId) global
     if poleId == "Ganancioso"
         return "loots everything, buys by value, guards what is expensive in a trade, keeps everything on exit"
@@ -295,7 +295,7 @@ string Function GetWhereItBites(string poleId) global
     return ""
 EndFunction
 
-; ---- E2: JSON helpers (sem JsonUtil write - construcao manual) ----
+; ---- E2: JSON helpers (no JsonUtil write - manual construction) ----
 
 ; Real JSON string escape (C2 E3, D047): backslash, quote, \n \r \t, and every other control
 ; character (below 0x20) becomes a space. Text from the game (actor, item and perk names)
@@ -353,7 +353,7 @@ EndFunction
 
 ; Build traits JSON array fragment: [{"id":"Leal","whatItDoes":"...","whereItBites":"..."},...]
 string Function BuildTraitsJson(string[] poles) global
-    ; sem "poles == None": comparacao de array com None e o defeito D017
+    ; no "poles == None": comparing an array with None is the D017 defect
     if poles.Length == 0
         return "[]"
     endif
@@ -373,9 +373,9 @@ string Function BuildTraitsJson(string[] poles) global
     return out
 EndFunction
 
-; Resolve allowed/forbidden por RotM_Profiles.json v1 (0 perfis hoje - fallback vazio)
-; Leitura futura: JsonUtil PathMembers em arquivo RulersOfTheMind_Profiles se existir
-; "Sem filtro" e UM elemento "" (RotM_Derive.FilterNone), nunca array de tamanho 0 (D017).
+; Resolves allowed/forbidden from RotM_Profiles.json v1 (0 profiles today - empty fallback)
+; Future read: JsonUtil PathMembers on a RulersOfTheMind_Profiles file if it exists
+; "No filter" is ONE element "" (RotM_Derive.FilterNone), never a size-0 array (D017).
 string[] Function GetAllowedFor(string stableId) global
     return RotM_Derive.FilterNone()
 EndFunction
@@ -384,7 +384,7 @@ string[] Function GetForbiddenFor(string stableId) global
     return RotM_Derive.FilterNone()
 EndFunction
 
-; Derive polos para ator usando RotM_Derive + seed + versao + housecarl + keyword
+; Derives poles for an actor using RotM_Derive + seed + version + housecarl + keyword
 string[] Function GetPolesForActor(Actor akActor) global
     if akActor == None
         return Utility.CreateStringArray(0)
@@ -402,7 +402,7 @@ string[] Function GetPolesForActor(Actor akActor) global
     return RotM_Derive.DeriveForActor(akActor, seed, ver, isH, allowed, forbidden)
 EndFunction
 
-; Build JSON completo do painel (titulo + secao de traco). Cada exibicao rele versao e semente.
+; Builds the full panel JSON (title + trait section). Each display re-reads the version and seed.
 string Function BuildPanelJson(Actor akActor, string titleOverride, string subtitleOverride) global
     string title = "Rulers of the Mind"
     if titleOverride != ""
@@ -449,27 +449,27 @@ string Function BuildPanelJson(Actor akActor, string titleOverride, string subti
     int ver = GetTraitsVersion()
     int seed = GetSeed()
 
-    ; traitsHidden true quando keyword presente -> secao oculta
+    ; traitsHidden true when the keyword is present -> section hidden
     string hiddenStr = JsonBool(hasNoPers)
 
     string json = "{\"title\":\"" + titleEsc + "\",\"subtitle\":\"" + subtitleEsc + "\",\"stableId\":\"" + stableEsc + "\",\"fid\":\"" + fidHex + "\",\"isHousecarl\"" + isHStr + ",\"hasNoPersonality\"" + noPersStr + ",\"traitsHidden\"" + hiddenStr + ",\"traitsVersion\":" + ver + ",\"seed\":" + seed + ",\"traits\":" + traitsJson + "}"
     return json
 EndFunction
 
-; Show panel para ator - atalho que constroi JSON e chama ShowPanel
+; Shows the panel for an actor - shortcut that builds the JSON and calls ShowPanel
 bool Function ShowTraitsPanel(Actor akActor, string titleOverride, string subtitleOverride) global
     string json = BuildPanelJson(akActor, titleOverride, subtitleOverride)
     LogMsg("ShowTraitsPanel stableId=" + RotM_Derive.GetStableIdentity(akActor) + " isHousecarl=" + IsHousecarl(akActor) + " hasNoPers=" + RotM_Derive.HasNoPersonality(akActor) + " jsonLen=" + StringUtil.GetLength(json))
     return ShowPanel(json)
 EndFunction
 
-; ==== Fase 3 E3 - gatilho antes de recrutar + omissao Follower Stats (D-26/A-16) ====
-; Gatilho: falar com ator ainda nao IsFollower abre mesmo painel com secao de traco.
-; Omissao: na abertura do painel detecta Follower Stats via GetModByName /
-; GetLightModByName / GetFormFromFile / IsPluginInstalled (sem MCM). Havendo,
-; omite vida/magicka/vigor/nivel/skills -
-; campos duplicados (Revisao 1); onde dado dele e contexto para dado nosso, fica.
-; Sem follower (akActor==None) mostra vazio sem crash; sem Follower Stats mostra tudo.
+; ==== Phase 3 E3 - trigger before recruiting + Follower Stats omission (D-26/A-16) ====
+; Trigger: talking to an actor that is not yet IsFollower opens the same panel with the trait section.
+; Omission: when the panel opens, detects Follower Stats via GetModByName /
+; GetLightModByName / GetFormFromFile / IsPluginInstalled (no MCM). If present,
+; omits health/magicka/stamina/level/skills -
+; duplicated fields; where its data is context for ours, it stays.
+; With no follower (akActor==None) shows empty without a crash; without Follower Stats shows everything.
 
 string[] Function GetFollowerStatsCandidates() global
     string[] a = new string[4]
@@ -480,20 +480,20 @@ string[] Function GetFollowerStatsCandidates() global
     return a
 EndFunction
 
-; Deteccao de plugin presente, com o teste de sentinela certo nos QUATRO
-; caminhos. MEDIDO no reteste-c2 (2026-10-29): com o FollowerStats.esp FORA do
-; perfil, o log dizia
+; Plugin presence detection, with the right sentinel test on all FOUR
+; paths. MEASURED in a retest (2026-10-29): with FollowerStats.esp OUT of the
+; profile, the log said
 ;   HasFollowerStats true via GetLightModByName FollowerStats.esp idx=65535
-; - o GetLightModByName devolve 65535 (0xFFFF) para plugin ausente, e o codigo
-; antigo testava `lidx != -1`: o sentinela passava como "presente" e
-; hasFollowerStats/omitStats saiam TRUE. O GetModByName devolve 255 (0xFF).
-; O teste de indice e RotM_Derive.IsFullModIndexValid/IsLightModIndexValid:
-; faixa [0, contagem), que cobre 255, 65535, -1 e qualquer outro sentinela.
-; O GetFormFromFile e o unico dos quatro que escreve Error: no log quando o
-; arquivo falta (Error: File "<nome>" does not exist or is not currently
-; loaded - foi o defeito do HasNoPersonality), por isso ele so roda depois que
-; um dos tres caminhos que NAO logam confirmou a presenca; ali ele confirma a
-; FormID 0x000800 do plugin e nao muda o veredito.
+; - GetLightModByName returns 65535 (0xFFFF) for an absent plugin, and the old
+; code tested `lidx != -1`: the sentinel passed as "present" and
+; hasFollowerStats/omitStats came out TRUE. GetModByName returns 255 (0xFF).
+; The index test is RotM_Derive.IsFullModIndexValid/IsLightModIndexValid:
+; range [0, count), which covers 255, 65535, -1 and any other sentinel.
+; GetFormFromFile is the only one of the four that writes Error: to the log when the
+; file is missing (Error: File "<name>" does not exist or is not currently
+; loaded - it was the HasNoPersonality defect), so it only runs after
+; one of the three paths that do NOT log has confirmed presence; there it confirms
+; FormID 0x000800 of the plugin and does not change the verdict.
 bool Function HasFollowerStats() global
     string[] cands = GetFollowerStatsCandidates()
     int i = 0
@@ -539,7 +539,7 @@ bool Function ShouldOmitStats() global
     return HasFollowerStats()
 EndFunction
 
-; Leitura de actor value segura (None -> 0.0)
+; Safe actor value read (None -> 0.0)
 float Function GetAVSafe(Actor akActor, string avName) global
     if akActor == None
         return 0.0
@@ -554,8 +554,8 @@ int Function GetLevelSafe(Actor akActor) global
     return akActor.GetLevel()
 EndFunction
 
-; Monta fragmento stats JSON; quando omit==true retorna omit marker sem valores
-; Forma: {"omit":true} ou {"omit":false,"health":..,"magicka":..,"stamina":..,"level":..,"empty":bool}
+; Builds the stats JSON fragment; when omit==true returns the omit marker without values
+; Shape: {"omit":true} or {"omit":false,"health":..,"magicka":..,"stamina":..,"level":..,"empty":bool}
 string Function BuildStatsJson(Actor akActor, bool omit) global
     if akActor == None
         if omit
@@ -574,31 +574,31 @@ string Function BuildStatsJson(Actor akActor, bool omit) global
 EndFunction
 
 ; ============================================================
-; token booleano - UM dono para o payload e outro para o log
+; boolean token - ONE owner for the payload and another for the log
 ; ============================================================
-; MEDIDO na rodada TS-20261029-220104-070b: quando o valor concatenado e um Bool, o
-; Papyrus NAO escreve `true`/`false` - escreve `TRUE` (verdadeiro) e `False` (falso), e o
-; JSON sai invalido para JSON.parse:
-;   RotM_Exit: state ... greedy=TRUE ...                  (linha de traco)
-;   "isHousecarl":False ... "hasFollowerStats":False ...  (payload do painel)
+; MEASURED in an in-game round: when the concatenated value is a Bool, Papyrus
+; does NOT write `true`/`false` - it writes `TRUE` (true) and `False` (false), and the
+; JSON comes out invalid for JSON.parse:
+;   RotM_Exit: state ... greedy=TRUE ...                  (trace line)
+;   "isHousecarl":False ... "hasFollowerStats":False ...  (panel payload)
 ;
-; MEDIDO na rodada fase7-saida-c1 (TS-20261029-233625-e763 e TS-20261030-002817-81b3): o
-; conserto anterior (Substring de "true"/"false") NAO segurou a caixa - `available=TRUE`,
-; `hasStats=False` e `"isHousecarl":False` continuaram saindo, e o MESMO payload trouxe
-; `"exit":{"greedy":false` e `{"omit":false,...}` minusculos. O `.psc` INSTALADO explica
-; (`Data\Scripts\Source\StringUtil.psc` l. 3-13): a string do Papyrus e BSFixedString num
-; cache CASE-INSENSITIVE e "qual versao e usada depende de qual foi encontrada primeiro";
-; GetNthChar/AsChar/Substring devolvem BSFixedString e caem no mesmo cache. Ou seja:
-; palavra curta que o motor ja internou (o Bool vira TRUE/False) volta com a caixa DELE.
+; MEASURED in later rounds (two runs): the
+; previous fix (Substring of "true"/"false") did NOT hold the case - `available=TRUE`,
+; `hasStats=False` and `"isHousecarl":False` kept coming out, and the SAME payload carried
+; `"exit":{"greedy":false` and `{"omit":false,...}` in lowercase. The INSTALLED .psc explains it
+; (StringUtil.psc l. 3-13): the Papyrus string is a BSFixedString in a
+; CASE-INSENSITIVE cache and "which version is used depends on which was found first";
+; GetNthChar/AsChar/Substring return BSFixedString and fall into the same cache. That is:
+; a short word the engine already interned (the Bool becomes TRUE/False) comes back with ITS case.
 ;
-; A solucao (D031) e o que o MESMO payload prova: a cadeia cuja caixa e a do fonte e o
-; literal LONGO que mais ninguem interna (`{"omit":false,...}` e
-; `"needs":{"enabled":true,...}` saem minusculos). Por isso o token sai como FRAGMENTO
-; literal com o separador junto - nunca a palavra solta, nunca remontado por Substring
-; (o retorno de Substring e BSFixedString e cai no mesmo cache). `JsonBool` serve o
-; payload (`"chave"` + `:true`), `LogBool` serve a linha de traco (`greedy` + `=true`).
-; Payload e log ficam com o MESMO token; numero (1/0) nao se usa porque o criterio e o
-; painel casam `true`/`false` e porque a secao `needs` ja sai por literal.
+; The solution (D031) is what the SAME payload proves: a string whose case is the source's is the
+; LONG literal that nobody else interns (`{"omit":false,...}` and
+; `"needs":{"enabled":true,...}` come out lowercase). So the token comes out as a literal FRAGMENT
+; with the separator attached - never the bare word, never rebuilt by Substring
+; (the Substring return is a BSFixedString and falls into the same cache). `JsonBool` serves the
+; payload (`"key"` + `:true`), `LogBool` serves the trace line (`greedy` + `=true`).
+; Payload and log keep the SAME token; a number (1/0) is not used because the verifier and the
+; panel match `true`/`false` and because the `needs` section already comes out as a literal.
 string Function JsonBool(bool abValue) global
     if abValue
         return ":true"
@@ -613,8 +613,8 @@ string Function LogBool(bool abValue) global
     return "=false"
 EndFunction
 
-; BuildPanelJson estendido com omissao/stats/empty e hasFollowerStats.
-; Reusa BuildPanelJson base e injeta chaves adicionais antes do '}' final.
+; BuildPanelJson extended with omission/stats/empty and hasFollowerStats.
+; Reuses the base BuildPanelJson and injects additional keys before the final '}'.
 string Function BuildPanelJsonE3(Actor akActor, string titleOverride, string subtitleOverride) global
     string baseJson = BuildPanelJson(akActor, titleOverride, subtitleOverride)
     bool hasStats = HasFollowerStats()
@@ -624,7 +624,7 @@ string Function BuildPanelJsonE3(Actor akActor, string titleOverride, string sub
     bool empty = (akActor == None)
     string emptyStr = JsonBool(empty)
     string statsFrag = BuildStatsJson(akActor, omit)
-    ; injeta antes do } final: , "hasFollowerStats":bool,"omitStats":bool,"empty":bool,"stats":{...}
+    ; injects before the final }: , "hasFollowerStats":bool,"omitStats":bool,"empty":bool,"stats":{...}
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
     string ext = inner + ",\"hasFollowerStats\"" + hasStr + ",\"omitStats\"" + omitStr + ",\"empty\"" + emptyStr + ",\"stats\":" + statsFrag + "}"
@@ -632,19 +632,19 @@ string Function BuildPanelJsonE3(Actor akActor, string titleOverride, string sub
     return ext
 EndFunction
 
-; ==== Fase 6 E3 - secao de build e craft no painel (D-16/D-26) ====
-; Acrescenta a secao SEM refazer E1/E2/E3. O que o Follower Stats ja mostra
-; (vida, magicka, vigor, nivel, skills) continua omitido por ShouldOmitStats;
-; a secao nova traz so o que e nosso: classe (do record), criterio do polo em
-; texto curto, perks planejados com o papel de cada um, teto, e o que o follower
-; fabricou (RotM_Craft). Nenhum campo duplicado do vizinho (D-26).
+; ==== Phase 6 E3 - build and craft section in the panel (D-16/D-26) ====
+; Adds the section WITHOUT redoing E1/E2/E3. What Follower Stats already shows
+; (health, magicka, stamina, level, skills) remains omitted by ShouldOmitStats;
+; the new section brings only what is ours: class (from the record), criterion of the pole in
+; short text, planned perks with the role of each, cap, and what the follower
+; crafted (RotM_Craft). No field duplicated from the neighbor (D-26).
 string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string subtitleOverride) global
     string baseJson = BuildPanelJsonE3(akActor, titleOverride, subtitleOverride)
     string buildFrag = RotM_Build.BuildSectionJson(akActor)
     string craftFrag = RotM_Craft.BuildCraftSectionJson(akActor)
     string exitFrag = RotM_Exit.BuildExitSectionJson(akActor)
-    ; Fase 8 E4 (D-13/D008): necessidades. Sem survival a secao sai {"enabled":false} e
-    ; nenhum numero de fome/sede/sono e calculado (o modulo esta inerte).
+    ; Phase 8 E4 (D-13/D008): needs. Without survival the section comes out {"enabled":false} and
+    ; no hunger/thirst/sleep number is computed (the module is inert).
     string needsFrag = RotM_Needs.BuildNeedsSectionJson(akActor)
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
@@ -653,8 +653,8 @@ string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string sub
     return ext
 EndFunction
 
-; Gatilho principal: abrir painel para ator (None mostra vazio sem crash).
-; Usado por hotkey/comando do Lodestone e por dialogo/ativacao antes de recrutar.
+; Main trigger: open the panel for an actor (None shows empty without a crash).
+; Used by the Lodestone hotkey/command and by dialogue/activation before recruiting.
 bool Function TryOpenForActor(Actor akActor) global
     string name = "None"
     if akActor
@@ -892,7 +892,7 @@ bool Function DestroyPanel() global
     return destroyed
 EndFunction
 
-; Convenience for Touchstone / Papyrus.0.log filtering: open with hello payload, log backend.
+; Convenience for Papyrus.0.log filtering: open with hello payload, log backend.
 Function TraceOpen(string tag, string json) global
     string backend = Lodestone.WebUIGetBackend()
     LogMsg("TraceOpen tag=" + tag + " backend=" + backend)

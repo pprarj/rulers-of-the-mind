@@ -1,37 +1,37 @@
 Scriptname RotM_MealEffect extends ActiveMagicEffect Hidden
-; Rulers of the Mind - Fase 8 - o RECEPTOR da refeicao do jogador (D040).
+; Rulers of the Mind - Phase 8 - the RECEIVER of the player's meal (D040).
 ;
-; POR QUE ESTE SCRIPT EXISTE
-; A deteccao de "o jogador comeu/bebeu" morava no `Event OnMagicEffectApply` da
-; alias 0 da QUST 0x801 (RotM_ExitPlayerAlias). O reteste `fase7-saida-c6` MEDIU
-; essa alias VAZIA - `quest_running=true` + `alias_ref=None`, com `ALFR` no
-; PlayerRef e `FNAM 0` - e evento de referencia so e despachado PELA referencia:
-; com a alias vazia o evento nunca chegou, e `needs-eat`/`needs-drink` sairiam
-; "CRITERIO NAO MEDIU" por canal, nao por codigo.
+; WHY THIS SCRIPT EXISTS
+; Detection of "the player ate/drank" lived in the `Event OnMagicEffectApply` of
+; alias 0 of QUST 0x801 (RotM_ExitPlayerAlias). A retest MEASURED
+; that alias EMPTY - `quest_running=true` + `alias_ref=None`, with `ALFR` on
+; PlayerRef and `FNAM 0` - and a reference event is only dispatched BY the reference:
+; with the alias empty the event never arrived, and `needs-eat`/`needs-drink` would come out
+; as "criterion did not measure" because of the channel, not the code.
 ;
-; O CAMINHO QUE ALCANCA O JOGADOR SEM ALIAS (assinatura lida do .psc INSTALADO)
+; THE PATH THAT REACHES THE PLAYER WITHOUT AN ALIAS (signature read from the INSTALLED .psc)
 ; `Data\Source\Scripts\ActiveMagicEffect.psc`:
 ;   l. 141   "The following events are received from the actor this effect is attached to:"
 ;   l. 209-210  Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
 ;   l. 105      Event OnEffectStart(Actor akTarget, Actor akCaster)
-; O ActiveMagicEffect E o efeito ativo e esta preso ao ATOR-alvo; como a ability e
-; dada ao jogador por `Actor.AddSpell` (`Actor.psc` l. 53), o alvo e o jogador e os
-; eventos do jogador chegam aqui sem alias, sem VMAD de REFR do jogador e sem
+; The ActiveMagicEffect IS the active effect and is attached to the target ACTOR; since the ability is
+; given to the player by `Actor.AddSpell` (`Actor.psc` l. 53), the target is the player and the
+; player's events arrive here without an alias, without a player REFR VMAD and without
 ; polling.
-; `ObjectReference.psc` l. 699 declara o mesmo evento, mas `Actor.psc` (l. 720-795)
-; NAO o declara: script preso a um ator so recebe o que a REFERENCIA despacha - a
-; mesma armadilha de D035. `ReferenceAlias.psc` l. 262 e o caminho antigo.
+; `ObjectReference.psc` l. 699 declares the same event, but `Actor.psc` (l. 720-795)
+; does NOT: a script attached to an actor only receives what the REFERENCE dispatches - the
+; same trap as D035. `ReferenceAlias.psc` l. 262 is the old path.
 ;
-; ONDE ELE VIVE
-; MGEF 0x000802 `RotM_MealEffect` do RulersOfTheMind.esl (archetype Script,
-; "Hide in UI"), unico efeito da SPEL 0x000803 `RotM_MealAbility` (tipo Ability,
-; efeito constante). Quem da a ability ao jogador e
-; `RotM_Needs.Rearm` (OnInit e OnPlayerLoadGame da alias do jogador).
-; A regra (comida = familia Food*, bebida = FoodDamageStaminaRate 0x0010C645) e o
-; portao do D039 continuam em RotM_Needs.HandleMagicEffect: este script so entrega
-; o evento, sem segundo dono da regra.
+; WHERE IT LIVES
+; MGEF 0x000802 `RotM_MealEffect` of RulersOfTheMind.esl (archetype Script,
+; "Hide in UI"), the only effect of SPEL 0x000803 `RotM_MealAbility` (type Ability,
+; constant effect). Whoever gives the ability to the player is
+; `RotM_Needs.Rearm` (OnInit and OnPlayerLoadGame of the player alias).
+; The rule (food = Food* family, drink = FoodDamageStaminaRate 0x0010C645) and the
+; D039 gate remain in RotM_Needs.HandleMagicEffect: this script only delivers
+; the event, with no second owner of the rule.
 ;
-; Sem polling: nenhum RegisterForUpdate/RegisterForSingleUpdate aqui (G4).
+; No polling: no RegisterForUpdate/RegisterForSingleUpdate here (G4).
 
 Event OnEffectStart(Actor akTarget, Actor akCaster)
     if akTarget != None && akTarget != Game.GetPlayer()
@@ -54,8 +54,8 @@ Event OnItemAdded(Form akBaseItem, int aiItemCount, ObjectReference akItemRefere
     RotM_Wallet.HandleGoldAdded(t, aiItemCount, akSourceContainer)
 EndEvent
 
-; O evento que o engine entrega ao efeito ativo quando QUALQUER magia e aplicada
-; ao ator-alvo. A classificacao e o portao ficam no RotM_Needs.
+; The event the engine delivers to the active effect when ANY spell is applied
+; to the target actor. The classification and the gate stay in RotM_Needs.
 Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
     ; D054: a follower carrying the ability must not feed the player's meal meter.
     if GetTargetActor() != Game.GetPlayer()

@@ -97,19 +97,19 @@ Event OnEnterFurniture(ObjectReference akRef)
 EndEvent
 
 Event OnActorKilled(Actor akVictim, Actor akKiller)
-    ; ENTRADA do evento (D031): esta linha e o que separa "o gancho nao disparou" de
-    ; "o filtro rejeitou". Sem ela a rodada fase7-saida-c1 viu o Kill voltar 200 com o
-    ; log vazio e nao pode dizer qual dos dois foi.
+    ; ENTRY of the event (D031): this line separates "the hook did not fire" from
+    ; "the filter rejected". Without it a past round saw the Kill return 200 with an empty
+    ; log and could not tell which of the two it was.
     RotM_Exit.TraceKilledIn(akVictim, akKiller)
     RotM_Exit.HandleActorKilled(akVictim, akKiller)
 EndEvent
 
-; ---- Fase 8: o tempo de jogo que anda sem evento de necessidade ----
-; O SONO nao esta mais aqui: desde D041 ele mora no RotM_MealBoot, junto do arranque
-; da refeicao, e o fallback OnSit/OnGetUp saiu com ele (o `Quest` nao declara esses
-; eventos). Os dois eventos abaixo continuam sendo de REFERENCIA do jogador e por
-; isso ainda dependem de a alias encher - o c6 mediu que ela NAO enche, entao este e
-; o resto da divida da alias 0, registrado em D041.
+; ---- Phase 8: game time that advances without a need event ----
+; SLEEP is no longer here: since D041 it lives in RotM_MealBoot, next to the meal
+; bootstrap, and the OnSit/OnGetUp fallback left with it (`Quest` does not declare those
+; events). The two events below are still PLAYER REFERENCE events and so
+; still depend on the alias filling - a measurement showed it does NOT fill, so this is
+; the remainder of the alias 0 debt, recorded in D041.
 Event OnPlayerFastTravelEnd(float afTravelGameTimeHours)
     RotM_Needs.HandleTimeJump(afTravelGameTimeHours)
 EndEvent

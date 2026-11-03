@@ -1,14 +1,14 @@
 Scriptname RotM_Follower Hidden
-; Rulers of the Mind - Fase 2 - deteccao do vinculo (D-4)
-; Sinal vanilla puro: IsPlayerTeammate / CurrentFollowerFaction (0x5C84E) / CurrentHireling (0xBD738)
-; Sem dependencia de NFF/SFF/framework proprio. Persistencia vem do que o jogo ja persiste
-; (faction membership e teammate flag). GetFollowers devolve 0-2 vanilla lendo os aliases
-; 0=Follower e 1=Animal da quest DialogueFollower (0x750BA). NFF/SFF tambem marcam o sinal
-; vanilla, entao IsFollower responde true sem ramificacao.
+; Rulers of the Mind - Phase 2 - follower link detection (D-4)
+; Pure vanilla signal: IsPlayerTeammate / CurrentFollowerFaction (0x5C84E) / CurrentHireling (0xBD738)
+; No dependency on NFF/SFF/own framework. Persistence comes from what the game already persists
+; (faction membership and teammate flag). GetFollowers returns 0-2 vanilla followers by reading the aliases
+; 0=Follower and 1=Animal of the DialogueFollower quest (0x750BA). NFF/SFF also set the vanilla
+; signal, so IsFollower answers true without branching.
 
 ; ---- constants ----
 
-; Skyrim.esm FormIDs low 24 bit. High byte resolvido por GetFormFromFile.
+; Skyrim.esm FormIDs low 24 bit. High byte resolved by GetFormFromFile.
 ; CurrentFollowerFaction = 0x0005C84E  (FACT)
 ; CurrentHireling       = 0x000BD738  (FACT)
 ; DialogueFollower      = 0x000750BA  (QUST) aliases 0=Follower 1=Animal
@@ -34,16 +34,16 @@ bool Function IsFollower(Actor akActor) global
     if akActor == None
         return false
     endif
-    ; Morto ainda pode estar na faccao; consideramos nao follower se morto?
-    ; Vanilla IsDead ainda retorna true para IsPlayerTeammate; deixamos o criterio
-    ; decidir. Aqui so perguntamos o sinal.
-    ; D-4 puro: so sinal vanilla. NFF tambem marca CurrentFollowerFaction/
-    ; PlayerFollowerFaction + SetPlayerTeammate, mas ao dispensar ele mantem o
-    ; ator em CurrentFollowerFaction/PlayerFollowerFac com rank -1 (ver
-    ; nwsFollowerControllerScript.RemoveAction l. 616-623: AddToFaction se
-    ; ausente, depois SetFactionRank -1). IsInFaction sozinho contaria rank -1
-    ; como membro (caso Uthgerd base rank -1, ALEM-POTENCIAL), gerando
-    ; falso-positivo apos NFF Dismiss. Filtro: rank != -1.
+    ; A dead actor may still be in the faction; do we count it as a non-follower if dead?
+    ; Vanilla IsDead still returns true for IsPlayerTeammate; we leave the decision to the
+    ; caller. Here we only ask for the signal.
+    ; Pure D-4: vanilla signal only. NFF also sets CurrentFollowerFaction/
+    ; PlayerFollowerFaction + SetPlayerTeammate, but on dismissal it keeps the
+    ; actor in CurrentFollowerFaction/PlayerFollowerFac with rank -1 (see
+    ; nwsFollowerControllerScript.RemoveAction l. 616-623: AddToFaction if
+    ; absent, then SetFactionRank -1). IsInFaction alone would count rank -1
+    ; as a member (case: Uthgerd, base rank -1), producing a
+    ; false positive after an NFF Dismiss. Filter: rank != -1.
     if akActor.IsPlayerTeammate()
         return true
     endif
@@ -58,7 +58,7 @@ bool Function IsFollower(Actor akActor) global
     return false
 EndFunction
 
-; ---- GetFollowers (0-2 vanilla, estendido para NFF) ----
+; ---- GetFollowers (0-2 vanilla, extended for NFF) ----
 
 Actor[] Function GetFollowers() global
     Quest q = GetDialogueFollowerQuest()
@@ -66,22 +66,22 @@ Actor[] Function GetFollowers() global
         Actor[] emptyNone = PapyrusUtil.ActorArray(0)
         return emptyNone
     endif
-    ; Investigacao NFF: DialogueFollowerScript.pex do NFF so encaminha
-    ; SetFollower -> nwsFollowerControllerScript.RecruitFollower e
-    ; DismissFollower -> RemoveFollower (deferido 0.2s via doAction/OnUpdate).
-    ; RecruitAction l. 425-493: SearchAlias(myActor,0) procura alias vazio
-    ; em DialogueFollower, ForceRefTo, SetPlayerTeammate(true) e
+    ; NFF investigation: NFF's DialogueFollowerScript.pex only forwards
+    ; SetFollower -> nwsFollowerControllerScript.RecruitFollower and
+    ; DismissFollower -> RemoveFollower (deferred 0.2s via doAction/OnUpdate).
+    ; RecruitAction l. 425-493: SearchAlias(myActor,0) looks for an empty alias
+    ; in DialogueFollower, ForceRefTo, SetPlayerTeammate(true) and
     ; AddToFaction(CurrFollowerFac/PlayerFollowerFac). RemoveAction l. 540-636:
     ; SetPlayerTeammate(false) + Clear(alias) + SetFactionRank -1.
-    ; Logo NFF REUSA os aliases da DialogueFollower (0..slotsUsed+1, max 10+2
-    ; via nwsFollowerMaxCount), nao array separado no controller. GetFollowers
-    ; vanilla lendo so 0/1 falha quando NFF usa slot >=2 ou quando a leitura
-    ; ocorre antes do RegisterForSingleUpdate. Fix: varrer todos os aliases
-    ; da quest e filtrar por IsFollower (rank != -1 + teammate). Sem ramificar
-    ; por framework (D-4); fallback vanilla quando NFF ausente. Nao inventamos
-    ; API do controller: nao ha array publico legivel, so aliases.
+    ; So NFF REUSES the DialogueFollower aliases (0..slotsUsed+1, max 10+2
+    ; via nwsFollowerMaxCount), not a separate array in the controller. A vanilla
+    ; GetFollowers reading only 0/1 fails when NFF uses a slot >=2 or when the read
+    ; happens before RegisterForSingleUpdate. Fix: scan all the aliases
+    ; of the quest and filter by IsFollower (rank != -1 + teammate). No branching
+    ; by framework (D-4); vanilla fallback when NFF is absent. We do not invent a
+    ; controller API: there is no readable public array, only aliases.
     Actor[] result = PapyrusUtil.ActorArray(0)
-    int maxAliases = 16 ; cobre vanilla 2 + NFF ate 12 (10+2) com folga
+    int maxAliases = 16 ; covers vanilla 2 + NFF up to 12 (10+2) with headroom
     int i = 0
     while i < maxAliases
         Alias al = q.GetAlias(i)
@@ -99,7 +99,7 @@ Actor[] Function GetFollowers() global
     return result
 EndFunction
 
-; ---- helpers for instrumentation (Touchstone) ----
+; ---- helpers for instrumentation ----
 
 ; Log one actor state with RotM_ prefix for Papyrus.0.log filtering.
 Function TraceFollower(Actor akActor, string tag) global

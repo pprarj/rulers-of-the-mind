@@ -9,15 +9,15 @@ Scriptname RotM_MealBoot extends Quest Hidden
 ; and the PO3 death hook are armed in ONE place, RotM_Needs.Rearm, called by OnInit and
 ; OnPlayerLoadGame of the player alias (RotM_ExitPlayerAlias). No polling.
 
-; C1: o arranque saiu daqui. Quem arma a ability e o RegisterForSleep desta quest e o
-; re-arme unico RotM_Needs.Rearm, chamado pelo OnInit e pelo OnPlayerLoadGame da alias do
-; jogador (RotM_ExitPlayerAlias) - um OnInit de quest tambem armando seria arme duplicado, e
-; a quest nao tem evento de load. Este script so recebe os eventos de sono do form da quest.
+; C1: the boot left here. What arms the ability is this quest's RegisterForSleep and the
+; single re-arm RotM_Needs.Rearm, called by OnInit and by OnPlayerLoadGame of the player's alias
+; (RotM_ExitPlayerAlias) - a quest OnInit also arming would be a duplicate arm, and
+; the quest has no load event. This script only receives the quest form's sleep events.
 
-; D041 - o sono chega ao script do FORM registrado (`Form.psc` l. 101/105), e o form
-; registrado e esta quest (`RotM_Needs.ArmSleepHook(Self)`). Estes dois eventos
-; alimentam o mesmo medidor: `HandleSleepStart` grava o inicio em dias de jogo e
-; `HandleSleepStop` aplica as horas dormidas ao sono dos followers.
+; D041 - sleep reaches the script of the registered FORM (`Form.psc` l. 101/105), and the
+; registered form is this quest (`RotM_Needs.ArmSleepHook(Self)`). These two events
+; feed the same meter: `HandleSleepStart` records the start in game days and
+; `HandleSleepStop` applies the hours slept to the followers' sleep.
 Event OnSleepStart(float afSleepStartTime, float afDesiredSleepEndTime)
     RotM_Needs.HandleSleepStart(afSleepStartTime)
 EndEvent
