@@ -644,7 +644,7 @@ string Function BuildSectionJson(Actor akActor) global
         if i > 0
             perks += ","
         endif
-        perks += "{\"id\":\"" + ToHex32(plan[i]) + "\",\"name\":\"" + nm + "\",\"tag\":\"" + GetTagName(tagIdx) + "\",\"tier\":" + i + "}"
+        perks += "{\"id\":\"" + ToHex32(plan[i]) + "\",\"name\":\"" + RotM_Panel.EscapeJson(nm) + "\",\"tag\":\"" + GetTagName(tagIdx) + "\",\"tier\":" + i + "}"
         i += 1
     endWhile
     perks += "]"

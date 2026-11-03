@@ -32,11 +32,41 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ; No polling: no RegisterForUpdate*. Game time is read at the event (RotM_Needs).
 
 Event OnInit()
+    RegisterPanelEvents()
     RotM_Needs.Rearm(Self, "oninit")
 EndEvent
 
 Event OnPlayerLoadGame()
+    RegisterPanelEvents()
     RotM_Needs.Rearm(Self, "onplayerloadgame")
+EndEvent
+
+; ---- panel events (C2 E2, D046) ----
+; Registrations are cheap and idempotent, so they are redone at every load. The Lodestone
+; bridge delivers the page's callbacks as mod events with the view id in strArg.
+Function RegisterPanelEvents()
+    RegisterForModEvent(RotM_Panel.GetViewReadyEvent(), "OnPanelViewReady")
+    RegisterForModEvent(RotM_Panel.GetReadyEvent(), "OnPanelPageReady")
+    RegisterForModEvent(RotM_Panel.GetCloseEvent(), "OnPanelClose")
+    RegisterForModEvent(RotM_Panel.GetLogEvent(), "OnPanelPageLog")
+EndFunction
+
+Event OnPanelViewReady(string eventName, string strArg, float numArg, Form sender)
+    if strArg == RotM_Panel.GetViewId()
+        RotM_Panel.ContinueOpen()
+    endif
+EndEvent
+
+Event OnPanelPageReady(string eventName, string strArg, float numArg, Form sender)
+    RotM_Panel.OnPageReady()
+EndEvent
+
+Event OnPanelClose(string eventName, string strArg, float numArg, Form sender)
+    RotM_Panel.ClosePanel()
+EndEvent
+
+Event OnPanelPageLog(string eventName, string strArg, float numArg, Form sender)
+    Debug.Trace("RotM_Panel: page " + strArg)
 EndEvent
 
 Event OnActorKilled(Actor akVictim, Actor akKiller)

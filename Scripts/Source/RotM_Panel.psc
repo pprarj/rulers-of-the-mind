@@ -2,9 +2,10 @@ Scriptname RotM_Panel Hidden
 ; Rulers of the Mind - Fase 3 E1+E2+E3 - quadro via WebUI do Lodestone (D-27) + secao de traco (D-1/D-22) + gatilho antes de recrutar e omissao Follower Stats (D-26)
 ; E1: Hidden cria view quando WebUIAvailable, aguarda WebUIIsViewReady,
 ; chama WebUICall/Show/Hide, registra WebUIRegisterListener para fechar.
-; Backend escolhido pelo Lodestone (Meridian preferido, Prisma fallback - fronteira 9).
+; Backend escolhido pelo Lodestone (Prisma UI ou Magelight UI; Meridian UI descontinuado, fronteira 9).
 ; Sem C++ proprio, so Papyrus via Lodestone.psc WebUI* (1048-1403).
-; G4: um painel por vez, sem tomar foco (nao chama WebUIFocusView).
+; C2 (D046): o painel TOMA foco (WebUIFocusView) depois que a pagina avisa que desenhou, e o
+; devolve ao fechar - sem foco o botao Close nao recebe clique. Isto revoga o "G4: sem tomar foco".
 ; E2: secao de traco - 2-3 polos nunca mesmo eixo via RotM_Derive (pluginName:localID
 ; + semente + versao), Housecarl Leal forcado (D-22), keyword RotM_NoPersonality 0x800
 ; oculta secao, whatItDoes/whereItBites de RotM_Traits.json v1. JSON via WebUICall.
@@ -50,6 +51,31 @@ EndFunction
 
 string Function GetReadyJs() global
     return "RotMPanelReady"
+EndFunction
+
+; Lodestone surface 1018000, focus 1022000 (Lodestone.psc, "THE ORDER THAT WORKS").
+int Function GetMinLodestoneVersion() global
+    return 1022000
+EndFunction
+
+string Function GetViewReadyEvent() global
+    return "LodestoneWebUIViewReady"
+EndFunction
+
+string Function GetLogEvent() global
+    return "RotMPanelLog"
+EndFunction
+
+string Function GetLogJs() global
+    return "RotMPanelLog"
+EndFunction
+
+string Function GetKeyPendingJson() global
+    return "RotM_panel_pending"
+EndFunction
+
+string Function GetKeyOpenSid() global
+    return "RotM_panel_sid"
 EndFunction
 
 ; ---- E2: trait config ----
@@ -218,10 +244,58 @@ EndFunction
 
 ; ---- E2: JSON helpers (sem JsonUtil write - construcao manual) ----
 
+; Real JSON string escape (C2 E3, D047): backslash, quote, \n \r \t, and every other control
+; character (below 0x20) becomes a space. Text from the game (actor, item and perk names)
+; goes through here. A string with nothing to escape is returned untouched.
+; The text is NEVER rebuilt character by character: GetNthChar/Substring answer from a
+; case-insensitive cache (D018), so the only splices are at the characters that need escaping.
+; Residual risk, declared: a name that holds a quote or a backslash is spliced with Substring
+; and may come back with a different letter case.
+string Function ReplaceAll(string s, string needle, string repl) global
+    int at = StringUtil.Find(s, needle, 0)
+    if at < 0
+        return s
+    endif
+    int nlen = StringUtil.GetLength(needle)
+    string out = ""
+    int from = 0
+    while at >= 0
+        out += StringUtil.Substring(s, from, at - from) + repl
+        from = at + nlen
+        at = StringUtil.Find(s, needle, from)
+    endWhile
+    return out + StringUtil.Substring(s, from, 0)
+EndFunction
+
+bool Function HasControlChar(string s) global
+    int n = StringUtil.GetLength(s)
+    int i = 0
+    while i < n
+        if StringUtil.AsOrd(StringUtil.GetNthChar(s, i)) < 32
+            return true
+        endif
+        i += 1
+    endWhile
+    return false
+EndFunction
+
 string Function EscapeJson(string s) global
-    ; Texto dos polos nao contem aspas nem barra; titulo tambem nao em jogo.
-    ; Mantem pass-through para nao custar ramificacao com Find de aspas.
-    return s
+    if s == ""
+        return s
+    endif
+    string out = ReplaceAll(s, "\\", "\\\\")
+    out = ReplaceAll(out, "\"", "\\\"")
+    out = ReplaceAll(out, "\n", "\\n")
+    out = ReplaceAll(out, StringUtil.AsChar(13), "\\r")
+    out = ReplaceAll(out, "\t", "\\t")
+    if HasControlChar(out)
+        int c = 1
+        while c < 32
+            out = ReplaceAll(out, StringUtil.AsChar(c), " ")
+            c += 1
+        endWhile
+    endif
+    return out
 EndFunction
 
 ; Build traits JSON array fragment: [{"id":"Leal","whatItDoes":"...","whereItBites":"..."},...]
@@ -541,6 +615,11 @@ bool Function TryOpenForActor(Actor akActor) global
     endif
     bool hasStats = HasFollowerStats()
     LogMsg("TryOpenForActor ak=" + name + " hasStats" + LogBool(hasStats))
+    string openSid = "none"
+    if akActor != None
+        openSid = RotM_Derive.GetStableIdentity(akActor)
+    endif
+    StorageUtil.SetStringValue(None, GetKeyOpenSid(), openSid)
     string payload = BuildPanelJsonE4(akActor, "", "")
     bool ok = ShowPanel(payload)
     string okStr = LogBool(ok)
@@ -617,69 +696,80 @@ Function LogMsg(string msg) global
     Debug.Trace("RotM_Panel: " + msg + " backend=" + backend + " viewState=" + viewState + " available" + LogBool(avail))
 EndFunction
 
-; Ensure view exists and is ready. Returns true when WebUICall can be delivered.
-; Calls WebUICreateView if needed, polls WebUIIsViewReady, registers listener for close.
-bool Function EnsureView() global
+; ---- open / ready / focus / close (C2 E2, D046) ----
+; Open is a chain across events, because the view is built on the game thread and the page only
+; runs once it is shown:
+;   ShowPanel          create the view; if it is already ready, ContinueOpen right away
+;   LodestoneWebUIViewReady (received by RotM_ExitPlayerAlias) -> ContinueOpen
+;   ContinueOpen       register the page listeners, WebUICall the payload, WebUIShow
+;   RotMPanelReady     the PAGE says it drew (only proof it is our page, not an error page)
+;                      -> OnPageReady -> WebUIFocusView
+;   RotMPanelClose     the page's Close button -> ClosePanel: release focus, hide
+; Returns true when the open was accepted (the panel is on screen only after ContinueOpen).
+bool Function ShowPanel(string json) global
     if !Lodestone.WebUIAvailable()
-        LogMsg("EnsureView skipped - no backend")
+        LogMsg("ShowPanel skipped - no backend")
         return false
     endif
-
+    int ver = Lodestone.GetVersion()
+    if ver < GetMinLodestoneVersion()
+        LogMsg("ShowPanel skipped - Lodestone too old version=" + ver + " need=" + GetMinLodestoneVersion())
+        return false
+    endif
     string viewId = GetViewId()
-    string viewPath = GetViewPath()
-
-    bool created = Lodestone.WebUICreateView(viewId, viewPath)
-    LogMsg("WebUICreateView id=" + viewId + " path=" + viewPath + " accepted" + LogBool(created))
-
-    int tries = 0
-    while tries < 50 && !Lodestone.WebUIIsViewReady(viewId)
-        Utility.Wait(0.1)
-        tries += 1
-    endWhile
-    tries += 1
-
-    bool ready = Lodestone.WebUIIsViewReady(viewId)
-    int vs = Lodestone.WebUIGetViewState(viewId)
-    string readyStr = LogBool(ready)
-    LogMsg("EnsureView ready" + readyStr + " tries=" + tries + " viewState=" + vs)
-
-    if !ready
+    StorageUtil.SetStringValue(None, GetKeyPendingJson(), json)
+    bool created = Lodestone.WebUICreateView(viewId, GetViewPath())
+    LogMsg("WebUICreateView id=" + viewId + " path=" + GetViewPath() + " accepted" + LogBool(created))
+    if !created
         return false
     endif
-
-    string closeJs = GetCloseJs()
-    string closeEv = GetCloseEvent()
-    bool regClose = Lodestone.WebUIRegisterListener(viewId, closeJs, closeEv)
-    string regCloseStr = LogBool(regClose)
-    LogMsg("WebUIRegisterListener close js=" + closeJs + " ev=" + closeEv + " ok" + regCloseStr)
-
-    string readyJs = GetReadyJs()
-    string readyEv = GetReadyEvent()
-    bool regReady = Lodestone.WebUIRegisterListener(viewId, readyJs, readyEv)
-    string regReadyStr = LogBool(regReady)
-    LogMsg("WebUIRegisterListener ready js=" + readyJs + " ev=" + readyEv + " ok" + regReadyStr)
-
-    return ready
+    bool ready = Lodestone.WebUIIsViewReady(viewId)
+    LogMsg("open id=" + StorageUtil.GetStringValue(None, GetKeyOpenSid(), "none") + " ready" + LogBool(ready))
+    if ready
+        return ContinueOpen()
+    endif
+    return true
 EndFunction
 
-; Show panel with JSON payload. Payload is plain string (JSON) delivered as single arg
-; to window.RotMPanelUpdate(json) in the page. Call only after EnsureView ready.
-bool Function ShowPanel(string json) global
-    if !EnsureView()
-        LogMsg("ShowPanel abort - EnsureView false")
+; Called when the view is ready: from ShowPanel (view already built) or from the
+; LodestoneWebUIViewReady handler. A second call with nothing pending does nothing.
+bool Function ContinueOpen() global
+    string viewId = GetViewId()
+    string json = StorageUtil.GetStringValue(None, GetKeyPendingJson(), "")
+    if json == ""
+        LogMsg("ContinueOpen nothing pending")
         return false
     endif
-    string viewId = GetViewId()
+    StorageUtil.SetStringValue(None, GetKeyPendingJson(), "")
+    bool regClose = Lodestone.WebUIRegisterListener(viewId, GetCloseJs(), GetCloseEvent())
+    bool regReady = Lodestone.WebUIRegisterListener(viewId, GetReadyJs(), GetReadyEvent())
+    bool regLog = Lodestone.WebUIRegisterListener(viewId, GetLogJs(), GetLogEvent())
+    LogMsg("WebUIRegisterListener close" + LogBool(regClose) + " ready" + LogBool(regReady) + " log" + LogBool(regLog))
     bool called = Lodestone.WebUICall(viewId, "RotMPanelUpdate", json)
-    string calledStr = LogBool(called)
-    LogMsg("WebUICall RotMPanelUpdate ok" + calledStr + " jsonLen=" + StringUtil.GetLength(json))
+    LogMsg("WebUICall RotMPanelUpdate ok" + LogBool(called) + " jsonLen=" + StringUtil.GetLength(json))
     bool shown = Lodestone.WebUIShow(viewId)
-    string shownStr = LogBool(shown)
-    LogMsg("WebUIShow ok" + shownStr + " json=" + json)
-    if called && shown
-        return true
+    LogMsg("WebUIShow ok" + LogBool(shown) + " json=" + json)
+    return called && shown
+EndFunction
+
+; The page drew (RotMPanelReady): only now ask for the mouse and keyboard.
+Function OnPageReady() global
+    string viewId = GetViewId()
+    if !Lodestone.WebUIIsViewVisible(viewId)
+        LogMsg("page ready but view hidden - no focus")
+        return
     endif
-    return false
+    bool asked = Lodestone.WebUIFocusView(viewId)
+    LogMsg("WebUIFocusView accepted" + LogBool(asked) + " focused" + LogBool(Lodestone.WebUIIsViewFocused(viewId)))
+EndFunction
+
+; The Close button: give the mouse and keyboard back, then hide.
+Function ClosePanel() global
+    string viewId = GetViewId()
+    string sid = StorageUtil.GetStringValue(None, GetKeyOpenSid(), "none")
+    bool released = Lodestone.WebUIClearFocus(viewId)
+    bool hidden = Lodestone.WebUIHide(viewId)
+    LogMsg("close id=" + sid + " hidden" + LogBool(hidden) + " focusReleased" + LogBool(released))
 EndFunction
 
 ; Hide panel without destroying it. Safe to call when no backend or view not visible.
@@ -716,9 +806,6 @@ Function TraceClose(string tag) global
     LogMsg("TraceClose result ok" + okStr + " tag=" + tag)
 EndFunction
 
-; Close handler for consumer: hosting quest/alias should do
-;   RegisterForModEvent("RotMPanelClose", "OnRotMPanelClose")
-; and in OnModEvent hide. Hidden itself has no instance to receive events,
-; so the listener registered in EnsureView just ensures the bridge emits the
-; mod event; the host instance handles it.
-; Keeping the comment here so the contract is visible from source.
+; The mod events (LodestoneWebUIViewReady, RotMPanelReady, RotMPanelClose, RotMPanelLog) are
+; received by RotM_ExitPlayerAlias, the only script with an instance that lives with the save;
+; this Hidden script has none. They are registered at OnInit and OnPlayerLoadGame.

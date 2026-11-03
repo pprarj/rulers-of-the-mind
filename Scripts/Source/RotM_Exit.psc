@@ -836,14 +836,9 @@ EndFunction
 ; devolve (D024).
 
 string Function JsonSafeText(string s) global
-    ; nome de item vem do jogo. O payload e JSON montado a mao (RotM_Panel.EscapeJson e
-    ; pass-through), entao uma aspa no nome quebraria o quadro inteiro. A caixa NAO se
-    ; reconstroi caractere a caractere: GetNthChar le por cache case-insensitive (D018) e
-    ; devolveria maiuscula. Nome com aspa vira o rotulo generico; e o unico caso perdido.
-    if StringUtil.Find(s, "\"", 0) >= 0
-        return "item"
-    endif
-    return s
+    ; The name of an item comes from the game and the payload is JSON built by hand: it goes
+    ; through the real escape (C2 E3), no longer collapsed to a generic label.
+    return RotM_Panel.EscapeJson(s)
 EndFunction
 
 string Function BuildExitModeJson(int items, int gold, int kept) global

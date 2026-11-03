@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rulers of the Mind</title>
+<!--
+  Rulers of the Mind - follower panel, shown through the Lodestone WebUI bridge.
+  Source of truth: rotm-src/panel/index.html. The same bytes are packaged to both roots the
+  bridge reads:
+    Prisma UI     PrismaUI/views/RulersOfTheMind/index.html
+    Magelight UI  Magelight/RulersOfTheMind/index.html
+  The view path passed to WebUICreateView is "RulersOfTheMind/index.html" for both.
+  Papyrus delivers the payload to window.RotMPanelUpdate(json); the page calls back
+  RotMPanelReady (after it has drawn), RotMPanelClose and RotMPanelLog.
+-->
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+  }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    color: #e8e2d0;
+    cursor: default;
+  }
+  #panel {
+    position: absolute;
+    top: 48px;
+    left: 48px;
+    width: 400px;
+    padding: 14px 16px;
+    background: rgba(12, 12, 14, 0.76);
+    border: 1px solid rgba(200, 180, 130, 0.38);
+    border-radius: 3px;
+    opacity: 0;
+    transition: opacity 180ms ease-out;
+  }
+  #panel.ready {
+    opacity: 1;
+  }
+  #title {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(200, 180, 130, 0.8);
+    user-select: none;
+  }
+  #subtitle {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.35;
+    color: rgba(232, 226, 208, 0.92);
+    user-select: none;
+  }
+  #traits {
+    margin-top: 12px;
+    border-top: 1px solid rgba(200, 180, 130, 0.22);
+    padding-top: 10px;
+    display: none;
+  }
+  #traits.visible {
+    display: block;
+  }
+  #stats {
+    margin-top: 10px;
+    border-top: 1px solid rgba(200, 180, 130, 0.18);
+    padding-top: 8px;
+    display: none;
+    font-size: 11px;
+    line-height: 1.4;
+    color: rgba(232, 226, 208, 0.82);
+  }
+  #stats.visible {
+    display: block;
+  }
+  #stats.omitted {
+    display: block;
+    color: rgba(200, 180, 130, 0.55);
+    font-style: italic;
+  }
+  #traitsHeader {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(200, 180, 130, 0.7);
+    margin-bottom: 8px;
+  }
+  #traitsMeta {
+    font-size: 10px;
+    color: rgba(232, 226, 208, 0.55);
+    margin-bottom: 8px;
+    line-height: 1.3;
+  }
+  .trait {
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background: rgba(200, 180, 130, 0.08);
+    border: 1px solid rgba(200, 180, 130, 0.18);
+    border-radius: 2px;
+  }
+  .trait:last-child {
+    margin-bottom: 0;
+  }
+  .traitId {
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+    color: #e8e2d0;
+  }
+  .traitWhat {
+    margin-top: 3px;
+    font-size: 11px;
+    line-height: 1.35;
+    color: rgba(232, 226, 208, 0.88);
+  }
+  .traitWhere {
+    margin-top: 3px;
+    font-size: 10px;
+    line-height: 1.3;
+    color: rgba(200, 180, 130, 0.68);
+    font-style: italic;
+  }
+  #close {
+    margin-top: 12px;
+    width: 100%;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #e8e2d0;
+    background: rgba(200, 180, 130, 0.16);
+    border: 1px solid rgba(200, 180, 130, 0.42);
+    border-radius: 2px;
+    cursor: pointer;
+    user-select: none;
+  }
+  #close:hover {
+    background: rgba(200, 180, 130, 0.28);
+  }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div id="title">Rulers of the Mind</div>
+  <div id="subtitle">--</div>
+  <div id="traits">
+    <div id="traitsHeader">Traits</div>
+    <div id="traitsMeta"></div>
+    <div id="traitsList"></div>
+  </div>
+  <div id="stats"></div>
+  <button type="button" id="close">Close</button>
+</div>
+<script>
+(function () {
+  "use strict";
+  var panel = document.getElementById("panel");
+  var subtitle = document.getElementById("subtitle");
+  var closeBtn = document.getElementById("close");
+  var traitsDiv = document.getElementById("traits");
+  var traitsMeta = document.getElementById("traitsMeta");
+  var traitsList = document.getElementById("traitsList");
+  var statsDiv = document.getElementById("stats");
+
+  function send(name, arg) {
+    var fn = window[name];
+    if (typeof fn === "function") {
+      fn(arg === undefined || arg === null ? "" : String(arg));
+      return true;
+    }
+    return false;
+  }
+
+  function clearTraits() {
+    traitsList.innerHTML = "";
+    traitsDiv.className = "";
+    traitsMeta.textContent = "";
+  }
+
+  function clearStats() {
+    statsDiv.textContent = "";
+    statsDiv.className = "";
+  }
+
+  function renderStats(data) {
+    clearStats();
+    if (data.empty === true) {
+      statsDiv.textContent = "";
+      statsDiv.className = "";
+      return;
+    }
+    if (data.omitStats === true || (data.stats && data.stats.omit === true) || data.hasFollowerStats === true) {
+      statsDiv.textContent = "Stats omitted (Follower Stats present)";
+      statsDiv.className = "omitted";
+      return;
+    }
+    var s = data.stats;
+    if (!s || s.empty === true) {
+      statsDiv.className = "";
+      return;
+    }
+    var parts = [];
+    if (typeof s.health === "number") parts.push("Health " + s.health.toFixed(0));
+    if (typeof s.magicka === "number") parts.push("Magicka " + s.magicka.toFixed(0));
+    if (typeof s.stamina === "number") parts.push("Stamina " + s.stamina.toFixed(0));
+    if (typeof s.level === "number") parts.push("Lv " + s.level);
+    if (parts.length === 0) {
+      statsDiv.className = "";
+      return;
+    }
+    statsDiv.textContent = parts.join("  |  ");
+    statsDiv.className = "visible";
+  }
+
+  function renderTraits(traits) {
+    clearTraits();
+    if (!traits || !Array.isArray(traits) || traits.length === 0) {
+      return;
+    }
+    for (var i = 0; i < traits.length; i++) {
+      var t = traits[i];
+      if (!t || !t.id) continue;
+      var row = document.createElement("div");
+      row.className = "trait";
+      var idEl = document.createElement("div");
+      idEl.className = "traitId";
+      idEl.textContent = String(t.id);
+      row.appendChild(idEl);
+      if (t.whatItDoes) {
+        var whatEl = document.createElement("div");
+        whatEl.className = "traitWhat";
+        whatEl.textContent = String(t.whatItDoes);
+        row.appendChild(whatEl);
+      }
+      if (t.whereItBites) {
+        var whereEl = document.createElement("div");
+        whereEl.className = "traitWhere";
+        whereEl.textContent = String(t.whereItBites);
+        row.appendChild(whereEl);
+      }
+      traitsList.appendChild(row);
+    }
+    if (traitsList.children.length > 0) {
+      traitsDiv.className = "visible";
+    }
+  }
+
+  // Delivered by Papyrus: Lodestone.WebUICall(id, "RotMPanelUpdate", json)
+  window.RotMPanelUpdate = function (argJson) {
+    var data;
+    try {
+      data = JSON.parse(argJson);
+    } catch (err) {
+      send("RotMPanelLog", "bad payload: " + err.message);
+      return;
+    }
+    if (data.title !== undefined) {
+      document.getElementById("title").textContent = String(data.title);
+    }
+    if (data.subtitle !== undefined) {
+      subtitle.textContent = String(data.subtitle);
+    } else if (data.text !== undefined) {
+      subtitle.textContent = String(data.text);
+    } else if (data.message !== undefined) {
+      subtitle.textContent = String(data.message);
+    }
+
+    // E2 - secao de traco
+    if (data.traitsHidden === true || data.hasNoPersonality === true) {
+      clearTraits();
+    } else if (Array.isArray(data.traits)) {
+      renderTraits(data.traits);
+      // meta: stableId + housecarl hint + version/seed (debug, compact)
+      var metaParts = [];
+      if (data.stableId) metaParts.push(String(data.stableId));
+      if (data.isHousecarl) metaParts.push("housecarl Leal");
+      if (data.traitsVersion !== undefined) metaParts.push("v" + data.traitsVersion);
+      traitsMeta.textContent = metaParts.join("  ");
+    } else {
+      clearTraits();
+    }
+
+    // E3 - stats / omissao (na abertura: HasFollowerStats) + vazio sem crash
+    if (data.empty === true) {
+      clearStats();
+    } else {
+      renderStats(data);
+    }
+
+    panel.className = "ready";
+    if (traitsDiv.className === "visible") {
+      panel.className = "ready";
+    }
+  };
+
+  function doClose() {
+    send("RotMPanelClose", "");
+  }
+
+  closeBtn.addEventListener("click", doClose);
+
+  window.onerror = function (message, source, line) {
+    send("RotMPanelLog", "js-error: " + message + " at " + line);
+    return false;
+  };
+
+  function ready() {
+    send("RotMPanelReady", "");
+  }
+
+  if (document.readyState === "complete") {
+    ready();
+  } else {
+    window.addEventListener("load", ready);
+  }
+}());
+</script>
+</body>
+</html>
