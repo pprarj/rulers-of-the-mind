@@ -400,8 +400,57 @@ bool Function TryAutoLootGold(Actor akFollower, int amount) global
         return false
     endif
     bool isH = RotM_Panel.IsHousecarl(akFollower)
+    ; D028/D054: the loot gate reads the EFFECTIVE approval (stored + needs shift), the same
+    ; value ShouldActAutonomously reads, not the stored one.
     int ap = RotM_Approval.GetApproval(akFollower)
-    return TryAutoLootGoldByStableId(sid, isH, ap, amount)
+    int eff = RotM_Approval.GetEffectiveApprovalByStableId(sid, ap, RotM_Approval.GetNeedsShift(akFollower))
+    return TryAutoLootGoldByStableId(sid, isH, eff, amount)
+EndFunction
+
+; ---- C3 E3 (D054): the game trigger of the loot ----
+; The follower gets the ability RotM_MealAbility (same MGEF as the player's meal hook) and its
+; RotM_MealEffect registers an inventory filter on Gold; OnItemAdded reaches HandleGoldAdded.
+; Source container: the player = a gift (not loot, ignored here); anything else (corpse, chest,
+; the ground) = loot. No polling.
+Function HandleGoldAdded(Actor akFollower, int aiCount, ObjectReference akSource) global
+    if akFollower == None || aiCount <= 0
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akFollower)
+    bool isF = RotM_Follower.IsFollower(akFollower)
+    bool fromPlayer = akSource != None && akSource == (Game.GetPlayer() as ObjectReference)
+    Debug.Trace("RotM_Wallet: goldadded sid=" + sid + " count=" + aiCount + " fromplayer" + RotM_Panel.LogBool(fromPlayer) + " isfollower" + RotM_Panel.LogBool(isF))
+    if !isF || fromPlayer
+        return
+    endif
+    TryAutoLootGold(akFollower, aiCount)
+EndFunction
+
+Function ArmLootAbility(Actor[] akFollowers) global
+    Spell ability = RotM_Needs.GetMealAbility()
+    if ability == None
+        return
+    endif
+    int i = 0
+    while i < akFollowers.Length
+        Actor a = akFollowers[i]
+        if a != None && a != Game.GetPlayer() && !a.HasSpell(ability)
+            bool added = a.AddSpell(ability, false)
+            Debug.Trace("RotM_Wallet: lootability sid=" + RotM_Derive.GetStableIdentity(a) + " added" + RotM_Panel.LogBool(added))
+        endif
+        i += 1
+    endWhile
+EndFunction
+
+Function DisarmLootAbility(Actor akActor) global
+    Spell ability = RotM_Needs.GetMealAbility()
+    if ability == None || akActor == None || akActor == Game.GetPlayer()
+        return
+    endif
+    if akActor.HasSpell(ability)
+        akActor.RemoveSpell(ability)
+        Debug.Trace("RotM_Wallet: lootability removed sid=" + RotM_Derive.GetStableIdentity(akActor))
+    endif
 EndFunction
 
 ; Variante direta para teste: aplica loot sem passar por ShouldAct (usar com controle).
@@ -488,18 +537,30 @@ bool Function ShouldTrade(Actor akFollower, Actor akVendor) global
     return reason == ""
 EndFunction
 
+; D-9/D054: the stable id has no Actor, so the follower is looked up among the current group and
+; its PRESENCE is checked like the Actor variants do. Not in the group = absent = refused.
+Actor Function FindFollowerByStableId(string stableId) global
+    Actor[] fs = RotM_Follower.GetFollowers()
+    int i = 0
+    while i < fs.Length
+        if fs[i] != None && RotM_Derive.GetStableIdentity(fs[i]) == stableId
+            return fs[i]
+        endif
+        i += 1
+    endWhile
+    return None
+EndFunction
+
+string Function GetTradeRefusalReasonByStableId(string stableId, Actor akVendor) global
+    Actor f = FindFollowerByStableId(stableId)
+    if f == None
+        return "follower_absent"
+    endif
+    return GetTradeRefusalReason(f, akVendor)
+EndFunction
+
 bool Function ShouldTradeByStableId(string stableId, Actor akVendor) global
-    ; sem follower Actor nao ha distancia/cell; so checa horario e vendor
-    if akVendor == None
-        return false
-    endif
-    if !IsVendor(akVendor)
-        return false
-    endif
-    if !IsVendorOpenHours()
-        return false
-    endif
-    return true
+    return GetTradeRefusalReasonByStableId(stableId, akVendor) == ""
 EndFunction
 
 ; Protecao de valioso: equipado ou keyword cara. Sem veto de container nativo (A-1/A-2 negativa),
@@ -532,17 +593,8 @@ bool Function TryPurchaseByStableId(string stableId, Actor akVendor, int price) 
             vendorId = akVendor.GetDisplayName()
         endif
     endif
-    ; need follower actor for distance? caller with Actor preferred; this overload keeps horario+vendor
-    bool canTrade = ShouldTradeByStableId(stableId, akVendor)
-    if !canTrade
-        string reason = "vendor_closed"
-        if akVendor && !IsVendor(akVendor)
-            reason = "no_vendor"
-        elseif !IsVendorOpenHours()
-            reason = "vendor_closed"
-        else
-            reason = "too_far_unknown"
-        endif
+    string reason = GetTradeRefusalReasonByStableId(stableId, akVendor)
+    if reason != ""
         int r = GetGoldReceivedByStableId(stableId)
         int e = GetGoldEarnedByStableId(stableId)
         int t = r + e
@@ -609,7 +661,7 @@ bool Function TrySaleByStableId(string stableId, Actor akVendor, int price) glob
     if price <= 0
         return false
     endif
-    bool canTrade = ShouldTradeByStableId(stableId, akVendor)
+    string reason = GetTradeRefusalReasonByStableId(stableId, akVendor)
     string vendorId = ""
     if akVendor
         vendorId = RotM_Derive.GetStableIdentity(akVendor)
@@ -617,13 +669,7 @@ bool Function TrySaleByStableId(string stableId, Actor akVendor, int price) glob
             vendorId = akVendor.GetDisplayName()
         endif
     endif
-    if !canTrade
-        string reason = "vendor_closed"
-        if akVendor && !IsVendor(akVendor)
-            reason = "no_vendor"
-        elseif !IsVendorOpenHours()
-            reason = "vendor_closed"
-        endif
+    if reason != ""
         int r = GetGoldReceivedByStableId(stableId)
         int e = GetGoldEarnedByStableId(stableId)
         int t = r + e

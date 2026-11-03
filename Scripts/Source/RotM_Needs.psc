@@ -478,6 +478,7 @@ Function SyncRoster(Actor[] akFollowers) global
         i += 1
     endWhile
     RotM_Exit.TrackFollowers(akFollowers)
+    RotM_Wallet.ArmLootAbility(akFollowers)
 EndFunction
 
 Function AdvanceFollowers() global

@@ -34,11 +34,32 @@ Scriptname RotM_MealEffect extends ActiveMagicEffect Hidden
 ; Sem polling: nenhum RegisterForUpdate/RegisterForSingleUpdate aqui (G4).
 
 Event OnEffectStart(Actor akTarget, Actor akCaster)
+    if akTarget != None && akTarget != Game.GetPlayer()
+        ; C3 E3 (D054): on a follower the same ability only listens for Gold arriving
+        ; (ObjectReference-style inventory events: ActiveMagicEffect.psc l. 5 filter, l. 193 event).
+        Form gold = RotM_Exit.GetGoldForm()
+        if gold != None
+            AddInventoryEventFilter(gold)
+        endif
+        return
+    endif
     RotM_Needs.TraceMealEffectStart(akTarget)
+EndEvent
+
+Event OnItemAdded(Form akBaseItem, int aiItemCount, ObjectReference akItemReference, ObjectReference akSourceContainer)
+    Actor t = GetTargetActor()
+    if t == None || t == Game.GetPlayer()
+        return
+    endif
+    RotM_Wallet.HandleGoldAdded(t, aiItemCount, akSourceContainer)
 EndEvent
 
 ; O evento que o engine entrega ao efeito ativo quando QUALQUER magia e aplicada
 ; ao ator-alvo. A classificacao e o portao ficam no RotM_Needs.
 Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
+    ; D054: a follower carrying the ability must not feed the player's meal meter.
+    if GetTargetActor() != Game.GetPlayer()
+        return
+    endif
     RotM_Needs.HandleMagicEffect(akEffect)
 EndEvent

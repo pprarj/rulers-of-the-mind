@@ -717,6 +717,7 @@ Function EndBond(Actor akActor) global
             akActor.SetFactionRank(hf, -1)
         endif
     endif
+    RotM_Wallet.DisarmLootAbility(akActor)
     Debug.Trace("RotM_Exit: bond ended sid=" + sid + " via=" + via + " stillfollower" + RotM_Panel.LogBool(RotM_Follower.IsFollower(akActor)))
     RotM_Needs.SyncRoster(RotM_Follower.GetFollowers())
 EndFunction
