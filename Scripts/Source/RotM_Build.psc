@@ -264,26 +264,26 @@ EndFunction
 
 string[] Function GetCriterionTextTable() global
     string[] t = new string[20]
-    t[0] = "escolhe pelo valor"
-    t[1] = "segue a classe"
-    t[2] = "segue a classe"
-    t[3] = "segue a classe"
-    t[4] = "escolhe pelo que protege"
-    t[5] = "escolhe pelo que mata"
-    t[6] = "segue a classe"
-    t[7] = "segue a classe"
-    t[8] = "segue a classe"
-    t[9] = "segue a classe"
-    t[10] = "varia skills e experimenta"
-    t[11] = "uma arma so, a vida inteira"
-    t[12] = "segue a classe"
-    t[13] = "segue a classe"
-    t[14] = "segue a classe"
-    t[15] = "segue a classe"
-    t[16] = "so o topo - o melhor"
-    t[17] = "se adapta ao que falta"
-    t[18] = "encara o que estiver na frente"
-    t[19] = "recua - o que protege primeiro"
+    t[0] = "picks by value"
+    t[1] = "follows their class"
+    t[2] = "follows their class"
+    t[3] = "follows their class"
+    t[4] = "picks what protects"
+    t[5] = "picks what kills"
+    t[6] = "follows their class"
+    t[7] = "follows their class"
+    t[8] = "follows their class"
+    t[9] = "follows their class"
+    t[10] = "varies skills and experiments"
+    t[11] = "one weapon, for life"
+    t[12] = "follows their class"
+    t[13] = "follows their class"
+    t[14] = "follows their class"
+    t[15] = "follows their class"
+    t[16] = "only the best"
+    t[17] = "adapts to what is missing"
+    t[18] = "faces whatever is ahead"
+    t[19] = "falls back - what protects first"
     return t
 EndFunction
 
@@ -311,7 +311,7 @@ EndFunction
 string Function GetCriterionText(string pole) global
     int i = GetPoleIndex(pole)
     if i < 0
-        return "segue a classe"
+        return "follows their class"
     endif
     string[] t = GetCriterionTextTable()
     return t[i]

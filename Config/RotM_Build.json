@@ -358,83 +358,83 @@
   "criteria": {
     "Ganancioso": {
       "mode": "value",
-      "text": "escolhe pelo valor"
+      "text": "picks by value"
     },
     "Desapegado": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Honrado": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Oportunista": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Cauteloso": {
       "mode": "defense",
-      "text": "escolhe pelo que protege"
+      "text": "picks what protects"
     },
     "Temerario": {
       "mode": "damage",
-      "text": "escolhe pelo que mata"
+      "text": "picks what kills"
     },
     "Orgulhoso": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Humilde": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Leal": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Voluvel": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Estudioso": {
       "mode": "variety",
-      "text": "varia skills e experimenta"
+      "text": "varies skills and experiments"
     },
     "Pratico": {
       "mode": "focus",
-      "text": "uma arma so, a vida inteira"
+      "text": "one weapon, for life"
     },
     "Sociavel": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Arisco": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Glutao": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Frugal": {
       "mode": "default",
-      "text": "segue a classe"
+      "text": "follows their class"
     },
     "Exigente": {
       "mode": "value",
-      "text": "so o topo - o melhor"
+      "text": "only the best"
     },
     "Flexivel": {
       "mode": "variety",
-      "text": "se adapta ao que falta"
+      "text": "adapts to what is missing"
     },
     "Corajoso": {
       "mode": "damage",
-      "text": "encara o que estiver na frente"
+      "text": "faces whatever is ahead"
     },
     "Covarde": {
       "mode": "defense",
-      "text": "recua - o que protege primeiro"
+      "text": "falls back - what protects first"
     }
   }
 }

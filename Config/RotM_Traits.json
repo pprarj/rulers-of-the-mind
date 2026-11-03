@@ -7,13 +7,13 @@
       "poles": [
         {
           "id": "Ganancioso",
-          "whatItDoes": "saqueia tudo, compra pelo valor, protege o que e caro na troca, fica com tudo na saida",
-          "whereItBites": "autonomia, saida, troca"
+          "whatItDoes": "loots everything, buys by value, guards what is expensive in a trade, keeps everything on exit",
+          "whereItBites": "autonomy, exit, trade"
         },
         {
           "id": "Desapegado",
-          "whatItDoes": "da de presente, vende barato, devolve tudo",
-          "whereItBites": "autonomia, saida"
+          "whatItDoes": "gives gifts, sells cheap, hands everything back",
+          "whereItBites": "autonomy, exit"
         }
       ]
     },
@@ -22,13 +22,13 @@
       "poles": [
         {
           "id": "Honrado",
-          "whatItDoes": "nao mexe em cadaver de civil, reprova roubo e assassinato",
-          "whereItBites": "aprovacao, autonomia"
+          "whatItDoes": "leaves civilian corpses alone, disapproves of theft and murder",
+          "whereItBites": "approval, autonomy"
         },
         {
           "id": "Oportunista",
-          "whatItDoes": "saqueia qualquer um, aprova o golpe",
-          "whereItBites": "aprovacao, autonomia"
+          "whatItDoes": "loots anyone, approves of the scam",
+          "whereItBites": "approval, autonomy"
         }
       ]
     },
@@ -37,13 +37,13 @@
       "poles": [
         {
           "id": "Cauteloso",
-          "whatItDoes": "escolhe pelo que protege, dentro da classe dele; estoca pocao e comida; prepara ou compra as proprias pocoes",
-          "whereItBites": "build, autonomia, necessidade"
+          "whatItDoes": "picks what protects, within their class; stocks potions and food; brews or buys their own potions",
+          "whereItBites": "build, autonomy, needs"
         },
         {
           "id": "Temerario",
-          "whatItDoes": "escolhe pelo que mata; troca defesa por dano",
-          "whereItBites": "build, autonomia"
+          "whatItDoes": "picks what kills; trades defense for damage",
+          "whereItBites": "build, autonomy"
         }
       ]
     },
@@ -52,13 +52,13 @@
       "poles": [
         {
           "id": "Orgulhoso",
-          "whatItDoes": "reage a ordem, a dispensa e a ser preterido por outro follower",
-          "whereItBites": "aprovacao, troca"
+          "whatItDoes": "reacts to orders, to being dismissed and to being passed over for another follower",
+          "whereItBites": "approval, trade"
         },
         {
           "id": "Humilde",
-          "whatItDoes": "tolera tudo isso",
-          "whereItBites": "aprovacao"
+          "whatItDoes": "tolerates all of that",
+          "whereItBites": "approval"
         }
       ]
     },
@@ -67,13 +67,13 @@
       "poles": [
         {
           "id": "Leal",
-          "whatItDoes": "aprovacao cai devagar, e nao vai embora. Polo forcado do housecarl (D-22)",
-          "whereItBites": "aprovacao, saida"
+          "whatItDoes": "approval drops slowly and they never leave. Forced pole of a housecarl",
+          "whereItBites": "approval, exit"
         },
         {
           "id": "Voluvel",
-          "whatItDoes": "cai rapido, sai cedo",
-          "whereItBites": "aprovacao, saida"
+          "whatItDoes": "drops fast, leaves early",
+          "whereItBites": "approval, exit"
         }
       ]
     },
@@ -82,13 +82,13 @@
       "poles": [
         {
           "id": "Estudioso",
-          "whatItDoes": "varia skills; le livro; compra tomo e pergaminho; encanta e experimenta",
-          "whereItBites": "build, autonomia"
+          "whatItDoes": "varies skills; reads books; buys tomes and scrolls; enchants and experiments",
+          "whereItBites": "build, autonomy"
         },
         {
           "id": "Pratico",
-          "whatItDoes": "uma arma so, a vida inteira",
-          "whereItBites": "build, autonomia"
+          "whatItDoes": "one weapon, for life",
+          "whereItBites": "build, autonomy"
         }
       ]
     },
@@ -97,13 +97,13 @@
       "poles": [
         {
           "id": "Sociavel",
-          "whatItDoes": "fala muito, com o jogador e entre followers",
-          "whereItBites": "aprovacao entre followers, volume de fala"
+          "whatItDoes": "talks a lot, to the player and among followers",
+          "whereItBites": "approval between followers, how much they talk"
         },
         {
           "id": "Arisco",
-          "whatItDoes": "cala, e se incomoda com quem fala demais",
-          "whereItBites": "aprovacao entre followers"
+          "whatItDoes": "stays quiet, and is bothered by those who talk too much",
+          "whereItBites": "approval between followers"
         }
       ]
     },
@@ -112,13 +112,13 @@
       "poles": [
         {
           "id": "Glutao",
-          "whatItDoes": "come e bebe mais, reclama cedo, gasta com comida",
-          "whereItBites": "necessidade, carteira"
+          "whatItDoes": "eats and drinks more, complains early, spends on food",
+          "whereItBites": "needs, purse"
         },
         {
           "id": "Frugal",
-          "whatItDoes": "aguenta, e poupa",
-          "whereItBites": "necessidade, carteira"
+          "whatItDoes": "endures, and saves",
+          "whereItBites": "needs, purse"
         }
       ]
     },
@@ -127,13 +127,13 @@
       "poles": [
         {
           "id": "Exigente",
-          "whatItDoes": "so o topo: dorme em pousada, come e bebe caro, quer o melhor equipamento - e paga da carteira dele",
-          "whereItBites": "autonomia de compra, necessidade, aprovacao"
+          "whatItDoes": "only the best: sleeps at an inn, eats and drinks well, wants the best gear - and pays from their own purse",
+          "whereItBites": "buying autonomy, needs, approval"
         },
         {
           "id": "Flexivel",
-          "whatItDoes": "se adapta a situacao",
-          "whereItBites": "autonomia, necessidade"
+          "whatItDoes": "adapts to the situation",
+          "whereItBites": "autonomy, needs"
         }
       ]
     },
@@ -142,13 +142,13 @@
       "poles": [
         {
           "id": "Corajoso",
-          "whatItDoes": "encara o que estiver na frente; desaprova fuga, suborno e briga evitada",
-          "whereItBites": "autonomia, aprovacao, build"
+          "whatItDoes": "faces whatever is ahead; disapproves of fleeing, bribes and avoided fights",
+          "whereItBites": "autonomy, approval, build"
         },
         {
           "id": "Covarde",
-          "whatItDoes": "recua em combate desfavoravel, mantem distancia, hesita em entrar; mais propenso a sair depois de quase morrer",
-          "whereItBites": "autonomia, saida, build"
+          "whatItDoes": "falls back in a bad fight, keeps distance, hesitates to engage; more likely to leave after a near-death",
+          "whereItBites": "autonomy, exit, build"
         }
       ]
     }

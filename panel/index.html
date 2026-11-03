@@ -122,6 +122,27 @@
     color: rgba(200, 180, 130, 0.68);
     font-style: italic;
   }
+  #sections {
+    margin-top: 10px;
+  }
+  .sec {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(200, 180, 130, 0.18);
+    font-size: 11px;
+    line-height: 1.4;
+    color: rgba(232, 226, 208, 0.86);
+  }
+  .secHead {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(200, 180, 130, 0.7);
+    margin-bottom: 4px;
+  }
+  .secLine {
+    margin-top: 2px;
+  }
   #close {
     margin-top: 12px;
     width: 100%;
@@ -152,6 +173,7 @@
     <div id="traitsList"></div>
   </div>
   <div id="stats"></div>
+  <div id="sections"></div>
   <button type="button" id="close">Close</button>
 </div>
 <script>
@@ -227,7 +249,7 @@
       row.className = "trait";
       var idEl = document.createElement("div");
       idEl.className = "traitId";
-      idEl.textContent = String(t.id);
+      idEl.textContent = String(t.label ? t.label : t.id);
       row.appendChild(idEl);
       if (t.whatItDoes) {
         var whatEl = document.createElement("div");
@@ -245,6 +267,85 @@
     }
     if (traitsList.children.length > 0) {
       traitsDiv.className = "visible";
+    }
+  }
+
+  // C2 E4 - build / craft / exit / needs sections (text nodes only, never innerHTML)
+  var sectionsDiv = document.getElementById("sections");
+
+  function addSection(title, lines) {
+    var sec = document.createElement("div");
+    sec.className = "sec";
+    var head = document.createElement("div");
+    head.className = "secHead";
+    head.textContent = title;
+    sec.appendChild(head);
+    for (var i = 0; i < lines.length; i++) {
+      var ln = document.createElement("div");
+      ln.className = "secLine";
+      ln.textContent = lines[i];
+      sec.appendChild(ln);
+    }
+    sectionsDiv.appendChild(sec);
+  }
+
+  function modeLine(label, m) {
+    if (!m) return label + ": -";
+    return label + ": " + (m.items || 0) + " items, " + (m.gold || 0) + " gold, " + (m.kept || 0) + " kept";
+  }
+
+  function renderSections(data) {
+    sectionsDiv.innerHTML = "";
+    var b = data.build;
+    if (b && typeof b === "object") {
+      var bl = [];
+      bl.push("Class: " + (b.class || "none") + (b.pole ? "  (" + b.pole + ")" : ""));
+      if (b.why) bl.push("Picks: " + b.why);
+      if (Array.isArray(b.perks)) {
+        for (var i = 0; i < b.perks.length; i++) {
+          var p = b.perks[i];
+          if (p && p.name) bl.push("Perk " + (i + 1) + ": " + p.name + (p.tag ? " [" + p.tag + "]" : ""));
+        }
+      }
+      addSection("Build", bl);
+    }
+    var c = data.craft;
+    if (c && typeof c === "object") {
+      var cl = ["Crafted so far: " + (c.total || 0)];
+      if (Array.isArray(c.recipes)) {
+        for (var j = 0; j < c.recipes.length; j++) {
+          var r = c.recipes[j];
+          if (r && r.recipe) cl.push(String(r.recipe).split("_").join(" ") + " x" + (r.n || 0));
+        }
+      }
+      addSection("Craft", cl);
+    }
+    var x = data.exit;
+    if (x && typeof x === "object") {
+      var xl = [];
+      xl.push(modeLine("Exit A", x.a));
+      xl.push(modeLine("Exit B", x.b));
+      xl.push("Exit C materialized: " + ((x.c && x.c.materialized) || 0));
+      xl.push(modeLine("Dismissed", x.dispensa));
+      if (x.greedy === true) xl.push("Greedy: keeps what they carry");
+      if (Array.isArray(x.nonEquipped)) {
+        for (var k = 0; k < x.nonEquipped.length; k++) {
+          var it = x.nonEquipped[k];
+          if (it && it.name) xl.push("Carries: " + it.name + " x" + (it.count || 0));
+        }
+      }
+      addSection("Exit", xl);
+    }
+    var n = data.needs;
+    if (n && typeof n === "object") {
+      if (n.enabled === true) {
+        addSection("Needs", [
+          "Hunger " + n.hunger + "  Thirst " + n.thirst + "  Sleep " + n.sleep,
+          "State: " + n.state + "  Approval shift: " + n.approvalShift
+        ]);
+      } else {
+        addSection("Needs", ["Survival needs are off"]);
+      }
     }
   }
 
@@ -288,6 +389,12 @@
       clearStats();
     } else {
       renderStats(data);
+    }
+
+    if (data.empty === true) {
+      sectionsDiv.innerHTML = "";
+    } else {
+      renderSections(data);
     }
 
     panel.className = "ready";
