@@ -49,6 +49,7 @@ Function RegisterPanelEvents()
     RegisterForModEvent(RotM_Panel.GetReadyEvent(), "OnPanelPageReady")
     RegisterForModEvent(RotM_Panel.GetCloseEvent(), "OnPanelClose")
     RegisterForModEvent(RotM_Panel.GetLogEvent(), "OnPanelPageLog")
+    RegisterForModEvent(RotM_Panel.GetDialogueEvent(), "OnOpenForDialogue")
 EndFunction
 
 Event OnPanelViewReady(string eventName, string strArg, float numArg, Form sender)
@@ -67,6 +68,27 @@ EndEvent
 
 Event OnPanelPageLog(string eventName, string strArg, float numArg, Form sender)
     Debug.Trace("RotM_Panel: page " + strArg)
+EndEvent
+
+; C3 E0 (D051): the dialogue fragment sends the speaker here. Wait (menu mode, bounded) for
+; the Dialogue Menu to close, then open the panel; a second request while one is waiting is
+; dropped.
+bool openingForDialogue = false
+
+Event OnOpenForDialogue(string eventName, string strArg, float numArg, Form sender)
+    if openingForDialogue
+        Debug.Trace("RotM_Panel: OnOpenForDialogue dropped, one already waiting")
+        return
+    endif
+    openingForDialogue = true
+    int waited = 0
+    while UI.IsMenuOpen("Dialogue Menu") && waited < 50
+        Utility.WaitMenuMode(0.2)
+        waited += 1
+    endwhile
+    Debug.Trace("RotM_Panel: OnOpenForDialogue menu closed after waits=" + waited)
+    RotM_Panel.TryOpenForDialogue(sender as Actor)
+    openingForDialogue = false
 EndEvent
 
 Event OnActorKilled(Actor akVictim, Actor akKiller)

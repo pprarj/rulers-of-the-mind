@@ -702,6 +702,30 @@ bool Function TryOpenForDialogue(Actor akSpeaker) global
     return TryOpenForActor(akSpeaker)
 EndFunction
 
+; C3 E0 (D051). The INFO fragment (TIF__RotM_OpenPanel) runs while the Dialogue Menu is still
+; open, so it does NOT open the panel itself: it sends this mod event, and the player alias
+; (RotM_ExitPlayerAlias.OnOpenForDialogue) waits for the menu to close and then calls
+; TryOpenForDialogue. Weak evidence only that a view can be shown over the Dialogue Menu
+; (inference, not measured): waiting is the cautious order.
+string Function GetDialogueEvent() global
+    return "RotM_OpenForDialogue"
+EndFunction
+
+Function RequestOpenForDialogue(Actor akSpeaker) global
+    string name = "None"
+    if akSpeaker
+        name = akSpeaker.GetDisplayName()
+    endif
+    int handle = ModEvent.Create(GetDialogueEvent())
+    if handle
+        ModEvent.PushForm(handle, akSpeaker)
+        bool sent = ModEvent.Send(handle)
+        LogMsg("RequestOpenForDialogue speaker=" + name + " sent" + LogBool(sent))
+    else
+        LogMsg("RequestOpenForDialogue speaker=" + name + " ModEvent.Create failed")
+    endif
+EndFunction
+
 Function TraceTrigger(Actor akActor, string tag) global
     string name = "None"
     if akActor
