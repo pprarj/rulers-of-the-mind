@@ -251,11 +251,49 @@ string Function GetSurvivalTag() global
         endif
         i += 1
     endWhile
+    if IsBethesdaSurvivalOn()
+        return "bethesda"
+    endif
     return ""
+EndFunction
+
+; Bethesda Survival Mode (Creation Club ccqdrsse001-survivalmode.esl). The plugin always loads, so
+; its presence says nothing: the signal is the GlobalShort Survival_ModeEnabled (local id 0x000826,
+; value 0 = off, read with houseCARL in the plugin record). Plugin presence is checked BEFORE
+; Game.GetFormFromFile (D019).
+string Function GetBethesdaSurvivalPlugin() global
+    return "ccqdrsse001-survivalmode.esl"
+EndFunction
+
+int Function GetBethesdaSurvivalGlobalId() global
+    return 0x000826
+EndFunction
+
+bool Function IsBethesdaSurvivalOn() global
+    string pluginName = GetBethesdaSurvivalPlugin()
+    if !RotM_Derive.IsPluginPresent(pluginName)
+        return false
+    endif
+    GlobalVariable g = Game.GetFormFromFile(GetBethesdaSurvivalGlobalId(), pluginName) as GlobalVariable
+    if g == None
+        return false
+    endif
+    return g.GetValue() > 0.0
 EndFunction
 
 bool Function IsEnabled() global
     return GetSurvivalTag() != ""
+EndFunction
+
+; Cold path value stored by Rearm (OnInit / OnPlayerLoadGame): the hot path (an effect applied
+; to the player) reads this instead of running the plugin detection on every event. It goes
+; stale if the mode is switched on or off without a load; the next load refreshes it.
+string Function GetKeySurvivalOn() global
+    return "RotM_survival_on"
+EndFunction
+
+bool Function IsEnabledCached() global
+    return StorageUtil.GetIntValue(None, GetKeySurvivalOn(), 0) == 1
 EndFunction
 
 string Function GetSurvivalTagOrNone() global
@@ -396,8 +434,54 @@ Function AdvanceActor(Actor akActor) global
     AdvanceByStableId(sid, Utility.GetCurrentGameTime())
 EndFunction
 
+; ---- group roster (C1, E3): time outside the group does not count ----
+; Only followers inside the group age. Every pass over the current followers syncs a roster of
+; stable ids kept in the save: one that left the roster is dropped (its clock is not touched, so
+; nothing accrues while it is away); one that joins gets its clock reset to now, so it returns
+; with the need it had when it left. Same shape as the Sunhelm follower-needs add-on, which adds
+; the follower on join and removes it on dismiss (Nexus mod 167280; the mechanism is stated
+; there, the code was not read). Events, no polling: the passes run at the module's own events
+; (time jump, meal, drink, sleep). A dismissal and a rehire with NO pass in between is not seen.
+string Function GetKeyRoster() global
+    return "RotM_needs_roster"
+EndFunction
+
+Function SyncRoster(Actor[] akFollowers) global
+    string rosterKey = GetKeyRoster()
+    int n = akFollowers.Length
+    string[] current = Utility.CreateStringArray(n)
+    int i = 0
+    while i < n
+        if akFollowers[i] != None
+            current[i] = RotM_Derive.GetStableIdentity(akFollowers[i])
+        endif
+        i += 1
+    endWhile
+    string[] known = StorageUtil.StringListToArray(None, rosterKey)
+    i = 0
+    while i < known.Length
+        if current.Find(known[i]) < 0
+            StorageUtil.StringListRemove(None, rosterKey, known[i], true)
+            Debug.Trace("RotM_Needs: roster left sid=" + known[i])
+        endif
+        i += 1
+    endWhile
+    float now = Utility.GetCurrentGameTime()
+    i = 0
+    while i < n
+        string sid = current[i]
+        if sid != "" && !StorageUtil.StringListHas(None, rosterKey, sid)
+            StorageUtil.StringListAdd(None, rosterKey, sid, false)
+            StorageUtil.SetFloatValue(None, GetKeyLast() + sid, now)
+            Debug.Trace("RotM_Needs: roster joined sid=" + sid)
+        endif
+        i += 1
+    endWhile
+EndFunction
+
 Function AdvanceFollowers() global
     Actor[] followers = RotM_Follower.GetFollowers()
+    SyncRoster(followers)
     int i = 0
     while i < followers.Length
         AdvanceActor(followers[i])
@@ -530,6 +614,7 @@ EndFunction
 
 Function ApplyMealToFollowers() global
     Actor[] followers = RotM_Follower.GetFollowers()
+    SyncRoster(followers)
     int i = 0
     while i < followers.Length
         Actor a = followers[i]
@@ -546,6 +631,7 @@ EndFunction
 
 Function ApplyDrinkToFollowers() global
     Actor[] followers = RotM_Follower.GetFollowers()
+    SyncRoster(followers)
     int i = 0
     while i < followers.Length
         Actor a = followers[i]
@@ -562,6 +648,7 @@ EndFunction
 
 Function ApplySleepToFollowers(float afHours) global
     Actor[] followers = RotM_Follower.GetFollowers()
+    SyncRoster(followers)
     int i = 0
     while i < followers.Length
         Actor a = followers[i]
@@ -712,6 +799,11 @@ EndFunction
 ; Linha: `RotM_Needs: rearm survival=<b> meal=<b> sleep=<b> kill=<b> event=<e>` (D031).
 Function Rearm(Alias akAlias, string asEvent) global
     bool survival = IsEnabled()
+    if survival
+        StorageUtil.SetIntValue(None, GetKeySurvivalOn(), 1)
+    else
+        StorageUtil.SetIntValue(None, GetKeySurvivalOn(), 0)
+    endif
     bool meal = false
     bool sleepArmed = false
     Quest q = None
@@ -738,7 +830,7 @@ EndFunction
 ; Chamado pelo RotM_MealEffect (ActiveMagicEffect do MGEF 0x802) desde D040 - a
 ; classificacao e o portao continuam AQUI, num dono so.
 Function HandleMagicEffect(MagicEffect akEffect) global
-    if !IsEnabled()
+    if !IsEnabledCached()
         return
     endif
     if akEffect == None
@@ -746,9 +838,20 @@ Function HandleMagicEffect(MagicEffect akEffect) global
     endif
     Form ef = akEffect as Form
     string kind = GetEffectKindName(ef)
+    ; "other" (every spell and potion) leaves no line: only food and drink are events of this
+    ; module (C1, E3: the `effect apply kind=other` line left the hot path).
+    if kind == "other"
+        return
+    endif
     ; ENTRADA do evento (D031): sem esta linha a rodada nao separa "o evento nao
-    ; chegou" de "chegou e o filtro rejeitou". Uma por efeito aplicado no jogador.
+    ; chegou" de "chegou e o filtro rejeitou".
     Debug.Trace("RotM_Needs: effect apply kind=" + kind)
+    ; One food = one meal: a dish with two listed effects (Vegetable Soup) fires this event
+    ; once per effect in the same frame, so a second hit inside the window is dropped.
+    if IsDuplicateIngest(kind)
+        Debug.Trace("RotM_Needs: effect duplicate kind=" + kind + " ignored")
+        return
+    endif
     if kind == "food"
         ApplyMealToFollowers()
         TraceAllFollowers("meal")
@@ -758,6 +861,25 @@ Function HandleMagicEffect(MagicEffect akEffect) global
         ApplyDrinkToFollowers()
         TraceAllFollowers("drink")
     endif
+EndFunction
+
+; Window (real seconds) inside which effects of the same kind count as one ingestion. All the
+; effects of one consumed item are applied together; two separate items cannot be eaten that fast.
+float Function GetIngestWindow() global
+    return 0.5
+EndFunction
+
+; True when the same kind was already counted inside the window. Real time restarts at every
+; game launch, so a stored stamp in the future (now < last) is treated as stale.
+bool Function IsDuplicateIngest(string asKind) global
+    string ingestKey = "RotM_ingest_last_" + asKind
+    float now = Utility.GetCurrentRealTime()
+    float last = StorageUtil.GetFloatValue(None, ingestKey, -100.0)
+    StorageUtil.SetFloatValue(None, ingestKey, now)
+    if now >= last && now - last < GetIngestWindow()
+        return true
+    endif
+    return false
 EndFunction
 
 ; "food", "drink" ou "other" - uma classificacao por efeito aplicado, e a mesma
