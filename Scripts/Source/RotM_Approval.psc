@@ -61,7 +61,6 @@ int Function GetApprovalByStableId(string stableId) global
         v = 0
     endif
     v = ClampApproval(v)
-    Debug.Trace("RotM_Approval: " + stableId + " approval=" + v)
     return v
 EndFunction
 
@@ -140,26 +139,26 @@ int Function ModApproval(Actor akActor, int delta) global
     return ModApprovalByStableId(sid, delta)
 EndFunction
 
-; E2-compatible variant with reason tag for log RotM_Approval: delta=<n> new=<m> reason=<tag>
+; Variant with the cause of the change. One line per change (C3 E1, D052):
+;   RotM_Approval: <sid> delta=<n> cause=<event> now=<n>
 int Function ModApprovalWithReasonByStableId(string stableId, int delta, string reason) global
     if stableId == ""
-        Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=0 reason=" + reason + " (empty sid)")
+        Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " cause=" + reason + " now=0 (empty sid)")
         return 0
     endif
-    GetApprovalByStableId(stableId)
     int next = AdjustApprovalByStableId(stableId, delta)
-    Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " new=" + next + " reason=" + reason)
+    Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " cause=" + reason + " now=" + next)
     return next
 EndFunction
 
 int Function ModApprovalWithReason(Actor akActor, int delta, string reason) global
     if akActor == None
-        Debug.Trace("RotM_Approval: None delta=" + delta + " new=0 reason=" + reason)
+        Debug.Trace("RotM_Approval: None delta=" + delta + " cause=" + reason + " now=0")
         return 0
     endif
     string sid = RotM_Derive.GetStableIdentity(akActor)
     if sid == ""
-        Debug.Trace("RotM_Approval: None delta=" + delta + " new=0 reason=" + reason + " (no sid)")
+        Debug.Trace("RotM_Approval: None delta=" + delta + " cause=" + reason + " now=0 (no sid)")
         return 0
     endif
     return ModApprovalWithReasonByStableId(sid, delta, reason)
@@ -236,10 +235,10 @@ EndFunction
 ;   OnStoryPlayerGetsFavor -> +10 reason=favor_earned  (doar ouro a mendigo / ajuda)
 ;   OnStoryCrimeGold       -> -15 reason=crime_gold    (crime com multa)
 ; Sem polling: Quest script recebe o evento e aplica a todos os followers atuais.
-; Como o script estende Quest, ele precisa estar anexado a uma quest
-; running (a que o ESP/ESM fornecer). Os eventos sao dispatch do Story Manager
-; para TODAS as quests running, sem vinculo a quest especifica, entao o
-; filtering e opcional - aplica sempre que o evento chega.
+; C3 E1 (D052): o evento NAO e broadcast. O Story Manager entrega OnStory* a quest que ELE
+; inicia, a partir de um no (SMQN) sob o no do evento. O .esl tem duas quests com este script
+; (RotM_ApprovalFavorQuest sob AFAV, RotM_ApprovalCrimeQuest sob ADCR), sem Start Game
+; Enabled; cada handler aplica e chama Stop() para o proximo evento poder iniciar a quest.
 ; As funcoes de classe (global) tambem funcionam sem quest instance:
 ; o teste pode chamar ApplyFavorEarned / ApplyCrimeGold diretamente via CGF.
 ; ============================================================
@@ -288,11 +287,22 @@ EndFunction
 ; ---- Quest event handlers (instance, nao global) ----
 
 Event OnStoryPlayerGetsFavor(ObjectReference akActor)
+    Debug.Trace("RotM_Approval: story event PlayerGetsFavor")
     ApplyFavorEarned()
+    Stop()
+EndEvent
+
+; Probe, no delta: the AFAV node may be "Player Activate Actor" instead of favor (the sources
+; disagree). Whichever Papyrus event arrives is named in the log.
+Event OnStoryActivateActor(Location akLocation, ObjectReference akActor)
+    Debug.Trace("RotM_Approval: story event ActivateActor (AFAV is not favor), no delta")
+    Stop()
 EndEvent
 
 Event OnStoryCrimeGold(ObjectReference akVictim, ObjectReference akCriminal, Form akFaction, int aiGoldAmount, int aiCrime)
+    Debug.Trace("RotM_Approval: story event CrimeGold gold=" + aiGoldAmount)
     ApplyCrimeGold()
+    Stop()
 EndEvent
 
 ; ---- teste/helpers ----
