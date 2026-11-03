@@ -477,6 +477,7 @@ Function SyncRoster(Actor[] akFollowers) global
         endif
         i += 1
     endWhile
+    RotM_Exit.TrackFollowers(akFollowers)
 EndFunction
 
 Function AdvanceFollowers() global

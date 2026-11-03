@@ -335,6 +335,15 @@ bool Function IsReturnableForm(Actor akActor, Form akForm, Form[] akQuestItems, 
     if akActor == None || akForm == None
         return false
     endif
+    ; D053: only playable items come back (the follower's own gear the engine gave it, such as the
+    ; vanilla hunting bow, is not the player's), and loose Gold never does: the money of the exit
+    ; is the `received` counter alone (D-25), so a returned Gold stack would be paid twice.
+    if !akForm.IsPlayable()
+        return false
+    endif
+    if akForm.GetFormID() == GetGoldFormId()
+        return false
+    endif
     if IsFormEquipped(akActor, akForm)
         return false
     endif
@@ -653,6 +662,157 @@ int Function DoExit(Actor akActor, string asMode) global
     Debug.Trace("RotM_Exit: " + sid + " mode=" + asMode + " returned=" + returned + " gold=" + gold + " kept=" + kept)
     return returned
 EndFunction
+
+; ============================================================
+; C3 E2 (D053) - saida por aprovacao e bleedout do protegido
+; ============================================================
+; Limiar e delta de bleedout sao valores PROVISORIOS do desenho (nenhum numero existia; o
+; planejamento confirma ou troca). A saida e A (amigavel) quando a causa da queda nao e hostil
+; e B (desacordo) quando e crime ou bleedout. Housecarl (Leal) nunca sai.
+int Function GetExitThreshold() global
+    return -80
+EndFunction
+
+int Function GetBleedoutDelta() global
+    return -30
+EndFunction
+
+string Function GetBleedoutReason() global
+    return "bleedout"
+EndFunction
+
+bool Function IsHostileCause(string asReason) global
+    return asReason == "crime_gold" || asReason == GetBleedoutReason()
+EndFunction
+
+; Encerra o vinculo de verdade. Vanilla: DialogueFollowerScript.DismissFollower(0, 0) (sem fala,
+; so a mensagem), que tira o teammate, tira o CurrentHireling e limpa a alias. Fora da alias
+; vanilla (slot extra do NFF, animal): teammate off e rank -1 nas duas faccoes, a convencao do
+; NFF que RotM_Follower.IsFollower ja le.
+Function EndBond(Actor akActor) global
+    if akActor == None || akActor == Game.GetPlayer()
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    string via = "fallback"
+    Quest q = RotM_Follower.GetDialogueFollowerQuest()
+    DialogueFollowerScript dfs = None
+    if q != None
+        dfs = q as DialogueFollowerScript
+    endif
+    if dfs != None && dfs.pFollowerAlias != None
+        if dfs.pFollowerAlias.GetActorReference() == akActor
+            dfs.DismissFollower(0, 0)
+            via = "vanilla"
+        endif
+    endif
+    if via == "fallback"
+        akActor.SetPlayerTeammate(false)
+        Faction cf = RotM_Follower.GetCurrentFollowerFaction()
+        if cf != None && akActor.IsInFaction(cf)
+            akActor.SetFactionRank(cf, -1)
+        endif
+        Faction hf = RotM_Follower.GetHirelingFaction()
+        if hf != None && akActor.IsInFaction(hf)
+            akActor.SetFactionRank(hf, -1)
+        endif
+    endif
+    Debug.Trace("RotM_Exit: bond ended sid=" + sid + " via=" + via + " stillfollower" + RotM_Panel.LogBool(RotM_Follower.IsFollower(akActor)))
+    RotM_Needs.SyncRoster(RotM_Follower.GetFollowers())
+EndFunction
+
+; Devolve (modo a ou b) e depois encerra o vinculo. Linha: `RotM_Exit: approval-exit sid=<sid>
+; cause=<c> mode=<a|b>`, seguida da linha `mode=` do DoExit e da `bond ended`.
+int Function ExitByApproval(Actor akActor, string asReason) global
+    if akActor == None
+        return 0
+    endif
+    string mode = GetModeFriendly()
+    if IsHostileCause(asReason)
+        mode = GetModeDisagreement()
+    endif
+    Debug.Trace("RotM_Exit: approval-exit sid=" + RotM_Derive.GetStableIdentity(akActor) + " cause=" + asReason + " mode=" + mode)
+    int returned = DoExit(akActor, mode)
+    EndBond(akActor)
+    return returned
+EndFunction
+
+; Chamado depois de cada queda de aprovacao de follower (ApplyApprovalDeltaToFollowers e o
+; bleedout). `aiApproval` e o valor guardado ja somado.
+Function CheckExitByApproval(Actor akActor, int aiApproval, string asReason) global
+    if akActor == None || aiApproval > GetExitThreshold()
+        return
+    endif
+    if RotM_Panel.IsHousecarl(akActor)
+        Debug.Trace("RotM_Exit: approval-exit blocked sid=" + RotM_Derive.GetStableIdentity(akActor) + " reason=housecarl approval=" + aiApproval)
+        return
+    endif
+    if !RotM_Follower.IsFollower(akActor)
+        return
+    endif
+    ExitByApproval(akActor, asReason)
+EndFunction
+
+; D037: follower protegido/essencial em bleedout nao morre; a aprovacao cai e a saida vem
+; quando cruza o limiar. Nao protegido nao faz bleedout (morre, A-11). Evento da alias 1.
+Function HandleBleedout(Actor akActor) global
+    if akActor == None
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    ActorBase ab = akActor.GetActorBase()
+    bool prot = ab != None && (ab.IsProtected() || ab.IsEssential())
+    bool isF = RotM_Follower.IsFollower(akActor)
+    Debug.Trace("RotM_Exit: bleedout sid=" + sid + " protected" + RotM_Panel.LogBool(prot) + " isfollower" + RotM_Panel.LogBool(isF))
+    if !prot || !isF
+        return
+    endif
+    int now = RotM_Approval.ModApprovalWithReason(akActor, GetBleedoutDelta(), GetBleedoutReason())
+    CheckExitByApproval(akActor, now, GetBleedoutReason())
+EndFunction
+
+; Alias 1 ("Follower") recebe o OnEnterBleedout do protegido: a alias e cheia por script com o
+; primeiro follower protegido/essencial do grupo (uma so; mais de um exige mais aliases). Chamado
+; pelo SyncRoster. Solta a alias quando o ocupante deixou o grupo.
+Function TrackFollowers(Actor[] akFollowers) global
+    Quest q = Game.GetFormFromFile(GetExitQuestFormId(), GetPluginFile()) as Quest
+    if q == None
+        return
+    endif
+    ReferenceAlias fa = q.GetAlias(GetFollowerAliasId()) as ReferenceAlias
+    if fa == None
+        return
+    endif
+    Actor cur = fa.GetActorReference()
+    int i = 0
+    if cur != None
+        while i < akFollowers.Length
+            if akFollowers[i] == cur
+                return
+            endif
+            i += 1
+        endWhile
+        fa.Clear()
+        Debug.Trace("RotM_Exit: bleedout tracking cleared")
+    endif
+    i = 0
+    while i < akFollowers.Length
+        Actor a = akFollowers[i]
+        if a != None
+            ActorBase ab = a.GetActorBase()
+            if ab != None && (ab.IsProtected() || ab.IsEssential())
+                fa.ForceRefTo(a)
+                Debug.Trace("RotM_Exit: bleedout tracking sid=" + RotM_Derive.GetStableIdentity(a))
+                return
+            endif
+        endif
+        i += 1
+    endWhile
+EndFunction
+
+Event OnEnterBleedout()
+    HandleBleedout(GetActorReference())
+EndEvent
 
 ; ============================================================
 ; E2 - A-11: a carteira materializa no cadaver

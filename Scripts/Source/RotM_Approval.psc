@@ -269,7 +269,10 @@ Function ApplyApprovalDeltaToFollowers(int delta, string reason) global
     while i < followers.Length
         Actor a = followers[i]
         if a
-            ModApprovalWithReason(a, delta, reason)
+            int now = ModApprovalWithReason(a, delta, reason)
+            if delta < 0
+                RotM_Exit.CheckExitByApproval(a, now, reason)
+            endif
         endif
         i += 1
     endWhile
