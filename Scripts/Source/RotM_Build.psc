@@ -615,7 +615,7 @@ EndFunction
 
 string Function BuildSectionJson(Actor akActor) global
     if akActor == None
-        return "{\"class\":\"none\",\"source\":\"none\",\"pole\":\"\",\"mode\":\"default\",\"why\":\"\",\"apply\":0,\"cap\":3,\"perks\":[]}"
+        return "{\"class\":\"none\",\"source\":\"none\",\"pole\":\"\",\"poleLabel\":\"\",\"mode\":\"default\",\"why\":\"\",\"apply\":0,\"cap\":3,\"perks\":[]}"
     endif
     string sid = RotM_Derive.GetStableIdentity(akActor)
     string arch = GetClass(akActor)
@@ -648,6 +648,6 @@ string Function BuildSectionJson(Actor akActor) global
         i += 1
     endWhile
     perks += "]"
-    string json = "{\"class\":\"" + arch + "\",\"source\":\"" + src + "\",\"pole\":\"" + pole + "\",\"mode\":\"" + mode + "\",\"why\":\"" + why + "\",\"apply\":" + applyStr + ",\"cap\":" + cap + ",\"perks\":" + perks + "}"
+    string json = "{\"class\":\"" + arch + "\",\"source\":\"" + src + "\",\"pole\":\"" + pole + "\",\"poleLabel\":\"" + RotM_Panel.EscapeJson(RotM_Panel.GetPoleLabel(pole)) + "\",\"mode\":\"" + mode + "\",\"why\":\"" + why + "\",\"apply\":" + applyStr + ",\"cap\":" + cap + ",\"perks\":" + perks + "}"
     return json
 EndFunction

@@ -249,7 +249,7 @@
       row.className = "trait";
       var idEl = document.createElement("div");
       idEl.className = "traitId";
-      idEl.textContent = String(t.label ? t.label : t.id);
+      idEl.textContent = cap1(String(t.label ? t.label : t.id));
       row.appendChild(idEl);
       if (t.whatItDoes) {
         var whatEl = document.createElement("div");
@@ -294,12 +294,15 @@
     return label + ": " + (m.items || 0) + " items, " + (m.gold || 0) + " gold, " + (m.kept || 0) + " kept";
   }
 
+  // The Papyrus labels are lowercase (D018/D047 case limit); show them capitalized.
+  function cap1(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }
+
   function renderSections(data) {
     sectionsDiv.innerHTML = "";
     var b = data.build;
     if (b && typeof b === "object") {
       var bl = [];
-      bl.push("Class: " + (b.class || "none") + (b.pole ? "  (" + b.pole + ")" : ""));
+      bl.push("Class: " + (b.class || "none") + (b.poleLabel ? "  (" + cap1(b.poleLabel) + ")" : ""));
       if (b.why) bl.push("Picks: " + b.why);
       if (Array.isArray(b.perks)) {
         for (var i = 0; i < b.perks.length; i++) {
