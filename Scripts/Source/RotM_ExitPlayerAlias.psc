@@ -74,8 +74,9 @@ EndEvent
 ; the Dialogue Menu to close, then open the panel; a second request while one is waiting is
 ; dropped.
 bool openingForDialogue = false
+; Receiver signature = exactly what RequestOpenForDialogue pushes (one Form), per ModEvent.psc.
 
-Event OnOpenForDialogue(string eventName, string strArg, float numArg, Form sender)
+Event OnOpenForDialogue(Form akSpeaker)
     if openingForDialogue
         Debug.Trace("RotM_Panel: OnOpenForDialogue dropped, one already waiting")
         return
@@ -87,7 +88,7 @@ Event OnOpenForDialogue(string eventName, string strArg, float numArg, Form send
         waited += 1
     endwhile
     Debug.Trace("RotM_Panel: OnOpenForDialogue menu closed after waits=" + waited)
-    RotM_Panel.TryOpenForDialogue(sender as Actor)
+    RotM_Panel.TryOpenForDialogue(akSpeaker as Actor)
     openingForDialogue = false
 EndEvent
 
