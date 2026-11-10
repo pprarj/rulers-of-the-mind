@@ -818,13 +818,15 @@ Function Rearm(Alias akAlias, string asEvent) global
             sleepArmed = ArmSleepHook(q as Form)
         endif
     else
-        DisarmMealAbility()
+        ; 5b E3 (D063): the ability stays on the player without survival - its effect carries the
+        ; shop trigger; the meal rule itself stays gated by IsEnabledCached (HandleMagicEffect).
         if q != None
             q.UnregisterForSleep()
         endif
     endif
     bool kill = RotM_Exit.ArmKillHook(akAlias)
     RotM_Craft.ArmCraftHook(akAlias)
+    RotM_Shop.Arm(q, asEvent)
     Debug.Trace("RotM_Needs: rearm survival" + RotM_Panel.LogBool(survival) + " meal" + RotM_Panel.LogBool(meal) + " sleep" + RotM_Panel.LogBool(sleepArmed) + " kill" + RotM_Panel.LogBool(kill) + " event=" + asEvent)
     RotM_Exit.TraceAliasFill()
 EndFunction

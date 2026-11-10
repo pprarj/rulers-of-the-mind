@@ -7,8 +7,9 @@ Scriptname RotM_Wallet Hidden
 ; E2: autonomous looting - when ShouldActAutonomously authorizes (Phase 4 E3 housecarl PlayerHousecarlFaction 0xA2C8D + approval<=-50, D012)
 ;     loot goes to earned, per event with no polling (function called by an event, no loop). Loyal blocks it.
 ;     Log RotM_Wallet: loot <stableId> earned+<n> total=<t>
-; E3: in-person buy/sell + refusal/protection (D-7/D-8/D-9) - only same cell/short distance and hours
-;     8-20 via GetCurrentGameTime + IsInFaction MerchantFaction 0x51596. Outside -> refusal vendor_closed|too_far
+; E3: in-person buy/sell + refusal/protection (D-7/D-8/D-9) - only same cell/short distance and the
+;     vendor's own working hours (Phase 5b E3, D060: read from the vendor faction, no fixed 8-20).
+;     Outside -> refusal vendor_closed|too_far
 ;     wallet untouched. Debits/credits earned first. D-8: ShouldTrade/IsProtectedItem (equipped/keyword)
 ;     as a flag; if the A-1/A-2 surface is negative (measured: EquipVeto only equips, Barter/ContainerMenu have no veto),
 ;     it delivers a flag without faking a block (pure counter + recorded pending item).
@@ -457,8 +458,13 @@ EndFunction
 ; E3 - in-person buy/sell + refusal/protection (D-7/D-8/D-9)
 ; ============================================================
 ; D-9: in person only, vendor during working hours, never through an abstracted script.
-; Documented heuristic: same cell OR distance < 1024, hours 8-20 via
-; Utility.GetCurrentGameTime (days *24), and vendor IsInFaction JobMerchantFaction 0x51596.
+; Documented heuristic: same cell OR distance < 1024.
+; Phase 5b E3 (D060), from the fase5b-sonda measurement:
+;   is a vendor  = member of JobMerchantFaction 0x51596 OR PO3 GetVendorFaction(v) != None.
+;                  Faction.IsVendor() is NOT used: it answered False with the Vendor flag set.
+;   open now     = GetVendorFaction(v) != None (it turns None when the vendor is off duty) AND the
+;                  game hour inside GetVendorStartHour..GetVendorEndHour of that faction, wrapping
+;                  past midnight; start == end counts as closed and leaves a log line.
 ; Outside -> refusal vendor_closed|too_far|no_vendor, wallet untouched.
 ; D-8: ShouldTrade (flag) and IsProtectedItem (equipped/keyword) - if the A-1/A-2 surface is negative,
 ; it delivers a flag without faking a block (the consumer decides). A-1/A-2 measurement: EquipVeto only equips
@@ -470,25 +476,65 @@ Faction Function GetMerchantFaction() global
     return f as Faction
 EndFunction
 
+; PO3 GetVendorFaction (PO3_SKSEFunctions.psc l. 91). None when PO3 is absent.
+Faction Function GetVendorFactionOf(Actor akVendor) global
+    if akVendor == None || !RotM_Exit.IsPo3Present()
+        return None
+    endif
+    return PO3_SKSEFunctions.GetVendorFaction(akVendor)
+EndFunction
+
 bool Function IsVendor(Actor akVendor) global
     if akVendor == None
         return false
     endif
     Faction mf = GetMerchantFaction()
-    if mf == None
-        return false
-    endif
-    return akVendor.IsInFaction(mf)
-EndFunction
-
-bool Function IsVendorOpenHours() global
-    float gt = Utility.GetCurrentGameTime()
-    float dayFrac = gt - Math.Floor(gt)
-    float hour = dayFrac * 24.0
-    if hour >= 8.0 && hour < 20.0
+    if mf != None && akVendor.IsInFaction(mf)
         return true
     endif
-    return false
+    return GetVendorFactionOf(akVendor) != None
+EndFunction
+
+float Function GetGameHour() global
+    float gt = Utility.GetCurrentGameTime()
+    return (gt - Math.Floor(gt)) * 24.0
+EndFunction
+
+; Hour window of a vendor faction; it may wrap past midnight (start > end).
+bool Function IsHourInWindow(float hour, int startH, int endH) global
+    if startH == endH
+        return false
+    endif
+    if startH < endH
+        return hour >= startH && hour < endH
+    endif
+    return hour >= startH || hour < endH
+EndFunction
+
+; F2 (D060): the vendor faction is present only while the vendor works (measured: Belethor at 21h
+; answers None and walks the street), and the hours come from that faction (Elrindir 0-24).
+bool Function IsVendorOpenNow(Actor akVendor) global
+    Faction vf = GetVendorFactionOf(akVendor)
+    if vf == None
+        return false
+    endif
+    int sh = vf.GetVendorStartHour()
+    int eh = vf.GetVendorEndHour()
+    if sh == eh
+        Debug.Trace("RotM_Wallet: vendorhours closed reason=start_equals_end vendor=" + akVendor.GetDisplayName() + " start=" + sh + " end=" + eh)
+        return false
+    endif
+    return IsHourInWindow(GetGameHour(), sh, eh)
+EndFunction
+
+; The vendor's merchant chest (SKSE Faction.GetMerchantContainer, Faction.psc l. 124); None when
+; the vendor is off duty or has no chest.
+ObjectReference Function GetVendorChest(Actor akVendor) global
+    Faction vf = GetVendorFactionOf(akVendor)
+    if vf == None
+        return None
+    endif
+    return vf.GetMerchantContainer()
 EndFunction
 
 bool Function IsNearby(Actor akFollower, Actor akVendor) global
@@ -514,7 +560,7 @@ string Function GetTradeRefusalReason(Actor akFollower, Actor akVendor) global
     if !IsVendor(akVendor)
         return "no_vendor"
     endif
-    if !IsVendorOpenHours()
+    if !IsVendorOpenNow(akVendor)
         return "vendor_closed"
     endif
     if !IsNearby(akFollower, akVendor)

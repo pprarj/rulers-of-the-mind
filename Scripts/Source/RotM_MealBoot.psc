@@ -12,7 +12,8 @@ Scriptname RotM_MealBoot extends Quest Hidden
 ; C1: the boot left here. What arms the ability is this quest's RegisterForSleep and the
 ; single re-arm RotM_Needs.Rearm, called by OnInit and by OnPlayerLoadGame of the player's alias
 ; (RotM_ExitPlayerAlias) - a quest OnInit also arming would be a duplicate arm, and
-; the quest has no load event. This script only receives the quest form's sleep events.
+; the quest has no load event. This script receives the quest form's sleep events and, since
+; 5b E3, the shop trip's tick and walk event (end of file).
 
 ; D041 - sleep reaches the script of the registered FORM (`Form.psc` l. 101/105), and the
 ; registered form is this quest (`RotM_Needs.ArmSleepHook(Self)`). These two events
@@ -24,4 +25,25 @@ EndEvent
 
 Event OnSleepStop(bool abInterrupted)
     RotM_Needs.HandleSleepStop()
+EndEvent
+
+; Phase 5b E3 (D061) - the shop trip. RotM_Shop registers this quest form for a single update
+; while a request or a trip waits, walks or is pending (bounded: each ends by itself, by giveup or
+; by its ceiling). 5b E10 (D082): the walk is a scene of the plugin, watched by this tick; the
+; walk mod event of D074 is gone, and RotM_Shop.Arm unregisters it from older saves.
+Event OnUpdate()
+    RotM_Shop.Tick()
+EndEvent
+
+; 5b E7 (D077): a worker of the vendor scan - strArg the scan id, numArg the slice. The call goes
+; straight to a global function of another script, so this quest's lock is not held while it runs
+; and the workers run side by side.
+Event OnShopScan(string eventName, string strArg, float numArg, Form sender)
+    RotM_Shop.ScanWorker(strArg as int, numArg as int)
+EndEvent
+
+; 5b E11 (D085): the "scene after" line of a trip - strArg the trip. It waits on its own thread, a
+; global function of another script, so this quest's lock is not held while it waits.
+Event OnShopAfter(string eventName, string strArg, float numArg, Form sender)
+    RotM_Shop.SceneAfter(strArg as int)
 EndEvent
