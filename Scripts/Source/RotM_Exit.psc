@@ -719,6 +719,7 @@ Function EndBond(Actor akActor) global
         endif
     endif
     RotM_Wallet.DisarmLootAbility(akActor)
+    RotM_Study.Abandon(akActor, "left")
     Debug.Trace("RotM_Exit: bond ended sid=" + sid + " via=" + via + " stillfollower" + RotM_Panel.LogBool(RotM_Follower.IsFollower(akActor)))
     RotM_Needs.SyncRoster(RotM_Follower.GetFollowers())
 EndFunction
@@ -859,6 +860,7 @@ Function OnFollowerDeath(Actor akActor, Actor akKiller) global
     string sid = RotM_Derive.GetStableIdentity(akActor)
     int keptAll = CountInventoryStacks(akActor)
     Debug.Trace("RotM_Exit: " + sid + " mode=" + GetModeDeath() + " returned=0 gold=0 kept=" + keptAll)
+    RotM_Study.Abandon(akActor, "left")
     MaterializeOnDeath(akActor)
 EndFunction
 

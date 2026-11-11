@@ -21,10 +21,22 @@ Scriptname RotM_MealBoot extends Quest Hidden
 ; `HandleSleepStop` applies the hours slept to the followers' sleep.
 Event OnSleepStart(float afSleepStartTime, float afDesiredSleepEndTime)
     RotM_Needs.HandleSleepStart(afSleepStartTime)
+    RotM_Study.SleepStart(afSleepStartTime)
 EndEvent
 
 Event OnSleepStop(bool abInterrupted)
     RotM_Needs.HandleSleepStop()
+    RotM_Study.SleepStop()
+EndEvent
+
+; Phase 9 E1 (D086): the Estudioso study. One game-time update (1 game hour), re-armed only while there
+; is a follower with the pole or an open study; and the IM mod event that ends a study.
+Event OnUpdateGameTime()
+    RotM_Study.Tick()
+EndEvent
+
+Event OnImStudied(Form akActor, Form akSpell, int aiHours)
+    RotM_Study.HandleLearned(akActor, akSpell, aiHours)
 EndEvent
 
 ; Phase 5b E3 (D061) - the shop trip. RotM_Shop registers this quest form for a single update

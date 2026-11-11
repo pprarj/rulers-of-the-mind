@@ -339,6 +339,16 @@
       }
       addSection("Exit", xl);
     }
+    var st = data.study;
+    if (st && typeof st === "object" && st.active === true) {
+      var sl = ["Studying: " + (st.spell || "?")];
+      if (st.mode === "im") {
+        sl.push("Hours left: " + (st.left || 0) + " of " + (st.total || 0));
+      } else {
+        sl.push("Learns at the next quiet moment");
+      }
+      addSection("Study", sl);
+    }
     var n = data.needs;
     if (n && typeof n === "object") {
       if (n.enabled === true) {

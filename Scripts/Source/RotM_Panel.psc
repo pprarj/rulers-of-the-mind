@@ -646,9 +646,11 @@ string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string sub
     ; Phase 8 E4 (D-13/D008): needs. Without survival the section comes out {"enabled":false} and
     ; no hunger/thirst/sleep number is computed (the module is inert).
     string needsFrag = RotM_Needs.BuildNeedsSectionJson(akActor)
+    ; Phase 9 E1: the study section ({"active":false} when there is none)
+    string studyFrag = RotM_Study.BuildStudySectionJson(akActor)
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
-    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + "}"
+    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + ",\"study\":" + studyFrag + "}"
     LogMsg("BuildPanelJsonE4 jsonLen=" + StringUtil.GetLength(ext))
     return ext
 EndFunction
