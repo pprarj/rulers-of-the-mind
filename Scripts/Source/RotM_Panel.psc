@@ -95,8 +95,10 @@ string Function GetSeedKey() global
     return "RotM_seed"
 EndFunction
 
+; Version written once with the seed. 1 = saves from before Phase 10b (no profiles);
+; 2 = profiles with since <= 2 apply (D102: an old save never sees a new profile).
 int Function GetDefaultTraitsVersion() global
-    return 1
+    return 2
 EndFunction
 
 int Function GetTraitsVersion() global
@@ -373,15 +375,144 @@ string Function BuildTraitsJson(string[] poles) global
     return out
 EndFunction
 
-; Resolves allowed/forbidden from RotM_Profiles.json v1 (0 profiles today - empty fallback)
-; Future read: JsonUtil PathMembers on a RulersOfTheMind_Profiles file if it exists
-; "No filter" is ONE element "" (RotM_Derive.FilterNone), never a size-0 array (D017).
+; ---- Phase 10b E1 - profiles per follower (D-3) ----
+; Data file: Data/SKSE/Plugins/StorageUtilData/RotM_Profiles.json, read with JsonUtil (PapyrusUtil).
+; JsonUtil parses the file once and keeps it in memory; each lookup walks "profiles" and stops
+; at the first stableId match. A missing or unparsable file, an unknown pole id, or a filter that
+; leaves fewer than 2 axes: the profile is ignored and the actor falls back to the general case
+; (no filter), never an error. "No filter" is ONE element "" (RotM_Derive.FilterNone, D017).
+string Function GetProfilesFile() global
+    return "RotM_Profiles"
+EndFunction
+
+string Function GetProfilesSource() global
+    return "RotM_Profiles.json"
+EndFunction
+
+; Elements of a string array at a JSON path; size 0 when the path is absent or not an array.
+string[] Function ReadProfileList(string asFile, int aiIndex, string asKey) global
+    string path = ".profiles[" + aiIndex + "]." + asKey
+    if !JsonUtil.CanResolvePath(asFile, path)
+        return Utility.CreateStringArray(0)
+    endif
+    if !JsonUtil.IsPathArray(asFile, path)
+        return Utility.CreateStringArray(0)
+    endif
+    if JsonUtil.PathCount(asFile, path) <= 0
+        return Utility.CreateStringArray(0)
+    endif
+    return JsonUtil.PathStringElements(asFile, path, "")
+EndFunction
+
+; Same list, but size 0 becomes the "no filter" array.
+string[] Function ListOrNone(string[] list) global
+    if list.Length == 0
+        return RotM_Derive.FilterNone()
+    endif
+    return list
+EndFunction
+
+; true when every element is a known pole id.
+bool Function AllPoleIds(string[] list) global
+    int i = 0
+    while i < list.Length
+        if !RotM_Derive.IsPoleId(list[i])
+            return false
+        endif
+        i += 1
+    endWhile
+    return true
+EndFunction
+
+; Index of the VALID profile of stableId inside "profiles"; -1 when there is none or it is ignored.
+; abLog writes the observable line (one per resolution; GetPolesForActor passes true).
+int Function ResolveProfileIndex(string asStableId, bool abLog) global
+    if asStableId == ""
+        return -1
+    endif
+    string f = GetProfilesFile()
+    if !JsonUtil.JsonExists(f)
+        if abLog
+            Debug.Trace("RotM_Derive: profile none " + asStableId)
+        endif
+        return -1
+    endif
+    if !JsonUtil.IsGood(f)
+        if abLog
+            Debug.Trace("RotM_Derive: profile file invalid source=" + GetProfilesSource() + " errors=" + JsonUtil.GetErrors(f))
+            Debug.Trace("RotM_Derive: profile none " + asStableId)
+        endif
+        return -1
+    endif
+    int n = JsonUtil.PathCount(f, ".profiles")
+    int idx = -1
+    int i = 0
+    while i < n && idx < 0
+        if JsonUtil.GetPathStringValue(f, ".profiles[" + i + "].stableId", "") == asStableId
+            idx = i
+        endif
+        i += 1
+    endWhile
+    if idx < 0
+        if abLog
+            Debug.Trace("RotM_Derive: profile none " + asStableId)
+        endif
+        return -1
+    endif
+    ; D102: a profile only applies to a save whose traits version is >= its "since"
+    ; (absent = 1). An older save keeps the draw it had before the profile existed.
+    int since = JsonUtil.GetPathIntValue(f, ".profiles[" + idx + "].since", 1)
+    int saveVer = GetTraitsVersion()
+    if saveVer < since
+        if abLog
+            Debug.Trace("RotM_Derive: profile skipped " + asStableId + " since=" + since + " save=" + saveVer)
+        endif
+        return -1
+    endif
+    string[] allowed = ReadProfileList(f, idx, "allowed")
+    string[] forbidden = ReadProfileList(f, idx, "forbidden")
+    if !AllPoleIds(allowed) || !AllPoleIds(forbidden)
+        if abLog
+            Debug.Trace("RotM_Derive: profile ignored " + asStableId + " reason=unknown_pole source=" + GetProfilesSource())
+            Debug.Trace("RotM_Derive: profile none " + asStableId)
+        endif
+        return -1
+    endif
+    int axes = RotM_Derive.CountAvailableAxes(ListOrNone(allowed), ListOrNone(forbidden))
+    if axes < 2
+        if abLog
+            Debug.Trace("RotM_Derive: profile ignored " + asStableId + " reason=few_axes axes=" + axes + " source=" + GetProfilesSource())
+            Debug.Trace("RotM_Derive: profile none " + asStableId)
+        endif
+        return -1
+    endif
+    if abLog
+        Debug.Trace("RotM_Derive: profile " + asStableId + " allowed=" + allowed.Length + " forbidden=" + forbidden.Length + " source=" + GetProfilesSource())
+    endif
+    return idx
+EndFunction
+
+string[] Function GetAllowedAt(int aiIndex) global
+    if aiIndex < 0
+        return RotM_Derive.FilterNone()
+    endif
+    return ListOrNone(ReadProfileList(GetProfilesFile(), aiIndex, "allowed"))
+EndFunction
+
+string[] Function GetForbiddenAt(int aiIndex) global
+    if aiIndex < 0
+        return RotM_Derive.FilterNone()
+    endif
+    return ListOrNone(ReadProfileList(GetProfilesFile(), aiIndex, "forbidden"))
+EndFunction
+
+; Quiet lookups by stableId (no log line). GetPolesForActor resolves the index once instead.
 string[] Function GetAllowedFor(string stableId) global
-    return RotM_Derive.FilterNone()
+    return GetAllowedAt(ResolveProfileIndex(stableId, false))
 EndFunction
 
 string[] Function GetForbiddenFor(string stableId) global
-    return RotM_Derive.FilterNone()
+    return GetForbiddenAt(ResolveProfileIndex(stableId, false))
 EndFunction
 
 ; Derives poles for an actor using RotM_Derive + seed + version + housecarl + keyword
@@ -397,8 +528,9 @@ string[] Function GetPolesForActor(Actor akActor) global
     int ver = GetTraitsVersion()
     bool isH = IsHousecarl(akActor)
     string sid = RotM_Derive.GetStableIdentity(akActor)
-    string[] allowed = GetAllowedFor(sid)
-    string[] forbidden = GetForbiddenFor(sid)
+    int profileIdx = ResolveProfileIndex(sid, true)
+    string[] allowed = GetAllowedAt(profileIdx)
+    string[] forbidden = GetForbiddenAt(profileIdx)
     return RotM_Derive.DeriveForActor(akActor, seed, ver, isH, allowed, forbidden)
 EndFunction
 

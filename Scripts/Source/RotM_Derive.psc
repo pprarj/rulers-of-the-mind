@@ -249,6 +249,95 @@ string[] Function FilterNone() global
     return t
 EndFunction
 
+; ---- Phase 10b E1 - profile guard (D-3) ----
+; The 20 pole ids in table order (same order as DeriveTraits; the Python parity script checks it).
+string[] Function GetPoleIds() global
+    string[] t = new string[20]
+    t[0] = "Ganancioso"
+    t[1] = "Desapegado"
+    t[2] = "Honrado"
+    t[3] = "Oportunista"
+    t[4] = "Cauteloso"
+    t[5] = "Temerario"
+    t[6] = "Orgulhoso"
+    t[7] = "Humilde"
+    t[8] = "Leal"
+    t[9] = "Voluvel"
+    t[10] = "Estudioso"
+    t[11] = "Pratico"
+    t[12] = "Sociavel"
+    t[13] = "Arisco"
+    t[14] = "Glutao"
+    t[15] = "Frugal"
+    t[16] = "Exigente"
+    t[17] = "Flexivel"
+    t[18] = "Corajoso"
+    t[19] = "Covarde"
+    return t
+EndFunction
+
+; true when asPole is one of the 20 pole ids (Papyrus string compare is case-insensitive).
+bool Function IsPoleId(string asPole) global
+    string[] ids = GetPoleIds()
+    int i = 0
+    while i < ids.Length
+        if ids[i] == asPole
+            return true
+        endif
+        i += 1
+    endWhile
+    return false
+EndFunction
+
+; Number of axes (0..10) that still have at least one pole after the filter. DeriveTraits draws
+; one pole per axis, so fewer than 2 axes means fewer than 2 traits. "No filter" is [""] (D017).
+; Mirror: RotM_Derive.py count_available_axes.
+int Function CountAvailableAxes(string[] allowed, string[] forbidden) global
+    string[] ids = GetPoleIds()
+    bool hasAllow = false
+    if allowed.Length > 0
+        if allowed[0] != ""
+            hasAllow = true
+        endif
+    endif
+    bool hasForbid = false
+    if forbidden.Length > 0
+        if forbidden[0] != ""
+            hasForbid = true
+        endif
+    endif
+    int axes = 0
+    int ax = 0
+    while ax < 10
+        bool ok = false
+        int p = 0
+        while p < 2
+            string pole = ids[ax * 2 + p]
+            bool inAllow = !hasAllow
+            if hasAllow
+                if allowed.Find(pole) >= 0
+                    inAllow = true
+                endif
+            endif
+            bool inForbid = false
+            if hasForbid
+                if forbidden.Find(pole) >= 0
+                    inForbid = true
+                endif
+            endif
+            if inAllow && !inForbid
+                ok = true
+            endif
+            p += 1
+        endWhile
+        if ok
+            axes += 1
+        endif
+        ax += 1
+    endWhile
+    return axes
+EndFunction
+
 ; Poles separated by "|" for the log line.
 string Function JoinPoles(string[] poles) global
     string s = ""

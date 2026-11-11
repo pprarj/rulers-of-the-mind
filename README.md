@@ -15,6 +15,7 @@ contribution is accepted.
 ```
 Scripts/Source/     Papyrus source (.psc)
 Config/             versioned data the scripts mirror (traits, build, craft recipes)
+SKSE/Plugins/StorageUtilData/   data the game reads at run time (RotM_Profiles.json)
 plugin-skse/        SKSE plugin source (C++), when the project has one
 ```
 
@@ -24,7 +25,10 @@ development tool that lives in the private repository, so data and code cannot
 disagree silently. `RotM_Traits.json` holds the 20 trait poles,
 `RotM_Build.json` the class-to-perk table and the per-pole criterion (the trait
 decides **how** to choose, the NPC record decides the class), and
-`RotM_Craft.json` the smelt/breakdown/temper recipes.
+`RotM_Craft.json` the smelt/breakdown/temper recipes. `RotM_Profiles.json` is not a
+mirror: the game reads it (through PapyrusUtil `JsonUtil`) and it lists, per
+follower, the poles that follower may or may not draw. Anyone can add an object
+to its `profiles` array for a follower of their own.
 
 **This repository holds the source of what players receive.** The development
 records - design notes, phase logs, decision history - and the development

@@ -1,0 +1,538 @@
+{
+  "version": 2,
+  "description": "Perfis de traco por follower de Rulers of the Mind (D-3): autorais e vanilla. O jogo le este arquivo (JsonUtil, Data/SKSE/Plugins/StorageUtilData/RotM_Profiles.json). Cada entrada restringe o sorteio a allowed/forbidden por background, variando de jogo para jogo. Extensivel por terceiros: basta acrescentar objeto ao array profiles. Housecarl recebe Leal forcado em codigo (D-22, RotM_Derive.psc DeriveForHousecarl) e nao por perfil. Ator sem perfil cai no caso geral (DeriveTraits sem filtro). Nao escreva perfil para follower que voce nao conhece - lista vazia e melhor que lista inventada.",
+  "_schema": {
+    "profile": {
+      "stableId": "pluginName:localID - identidade estavel do ActorBase (ex. Skyrim.esm:12345 ou ExampleLight.esp:42). Preferir stableId a EditorID para sobreviver a reordenacao.",
+      "editorID": "alternativa humana quando stableId ainda nao e conhecido; o codigo resolve por lookup, mas stableId e canonico",
+      "allowed": "array de ids de polos permitidos (subset dos 20). Vazio ou ausente = todos permitidos.",
+      "forbidden": "array de ids de polos proibidos. Vazio ou ausente = nenhum proibido.",
+      "note": "texto livre nao lido pelo codigo",
+      "since": "RotM_traitsVersion minima do save para o perfil valer (D102). Ausente = 1. Save anterior a Fase 10b guarda 1 e nao ve perfil com since 2.",
+      "name": "nome no jogo, ajuda humana; o codigo nao le"
+    }
+  },
+  "profiles": [
+    {
+      "stableId": "Skyrim.esm:760194",
+      "editorID": "HirelingJenassa",
+      "name": "Jenassa",
+      "since": 2,
+      "forbidden": [
+        "Leal",
+        "Honrado"
+      ],
+      "note": "Mercenaria com gosto por matar, nao interfere em crime do empregador; o exemplo do autor. Fonte: https://elderscrolls.fandom.com/wiki/Jenassa"
+    },
+    {
+      "stableId": "Skyrim.esm:415319",
+      "editorID": "HirelingErikTheSlayer",
+      "name": "Erik the Slayer",
+      "since": 2,
+      "forbidden": [
+        "Covarde",
+        "Arisco"
+      ],
+      "note": "Aspirante a aventureiro que compensa a inexperiencia com coragem; companheiro muito falante. Fonte: https://elderscrolls.fandom.com/wiki/Erik_the_Slayer_(Character)"
+    },
+    {
+      "stableId": "Skyrim.esm:298031",
+      "editorID": "dunDarklightIllia",
+      "name": "Illia",
+      "since": 2,
+      "forbidden": [
+        "Oportunista",
+        "Covarde"
+      ],
+      "note": "Recusou-se a entregar um inocente ao sacrificio e sobe a torre para deter a propria mae. Fonte: https://elderscrolls.fandom.com/wiki/Illia"
+    },
+    {
+      "stableId": "Skyrim.esm:760193",
+      "editorID": "HirelingBelrand",
+      "name": "Belrand",
+      "since": 2,
+      "forbidden": [
+        "Oportunista",
+        "Arisco"
+      ],
+      "note": "Sugere deixar tesouro nas tumbas nordicas por respeito; comenta quase todo lugar. Fonte: https://elderscrolls.fandom.com/wiki/Belrand"
+    },
+    {
+      "stableId": "Skyrim.esm:760192",
+      "editorID": "HirelingMarcurio",
+      "name": "Marcurio",
+      "since": 2,
+      "forbidden": [
+        "Pratico",
+        "Arisco"
+      ],
+      "note": "Mago atrevido e falante, curioso de cultura Dwemer e historia nordica. Fonte: https://elderscrolls.fandom.com/wiki/Marcurio"
+    },
+    {
+      "stableId": "Skyrim.esm:760191",
+      "editorID": "HirelingVorstag",
+      "name": "Vorstag",
+      "since": 2,
+      "forbidden": [
+        "Desapegado",
+        "Covarde"
+      ],
+      "note": "Soldado de fortuna ('faca uma oferta'), ansioso por entrar em caverna. Fonte: https://elderscrolls.fandom.com/wiki/Vorstag"
+    },
+    {
+      "stableId": "Skyrim.esm:596194",
+      "editorID": "Uthgerd",
+      "name": "Uthgerd the Unbroken",
+      "since": 2,
+      "forbidden": [
+        "Oportunista",
+        "Covarde"
+      ],
+      "note": "Nao rouba pelo Dragonborn e ataca se um civil e morto; briguenta. Fonte: https://elderscrolls.fandom.com/wiki/Uthgerd_the_Unbroken"
+    },
+    {
+      "stableId": "Skyrim.esm:148093",
+      "editorID": "Erandur",
+      "name": "Erandur",
+      "since": 2,
+      "forbidden": [
+        "Oportunista",
+        "Ganancioso",
+        "Pratico"
+      ],
+      "note": "Ex-sacerdote de Vaermina que dedicou a vida a Mara; curandeiro e erudito. Fonte: https://elderscrolls.fandom.com/wiki/Erandur"
+    },
+    {
+      "stableId": "Skyrim.esm:106472",
+      "editorID": "Golldir",
+      "name": "Golldir",
+      "since": 2,
+      "forbidden": [
+        "Oportunista",
+        "Covarde"
+      ],
+      "note": "Venera os ancestrais, se incomoda com tesouro tirado da tumba; enfrenta o necromante. Fonte: https://elderscrolls.fandom.com/wiki/Golldir"
+    },
+    {
+      "stableId": "Skyrim.esm:166608",
+      "editorID": "DA01Aranea",
+      "name": "Aranea Ienith",
+      "since": 2,
+      "forbidden": [
+        "Oportunista",
+        "Pratico"
+      ],
+      "note": "Devota de Azura que nunca tolera crime; maga ofensiva. Fonte: https://elderscrolls.fandom.com/wiki/Aranea_Ienith"
+    },
+    {
+      "stableId": "Skyrim.esm:115094",
+      "editorID": "BrelynaMaryon",
+      "name": "Brelyna Maryon",
+      "since": 2,
+      "forbidden": [
+        "Pratico",
+        "Sociavel"
+      ],
+      "note": "Estudante diligente, introvertida e timida. Fonte: https://elderscrolls.fandom.com/wiki/Brelyna_Maryon"
+    },
+    {
+      "stableId": "Skyrim.esm:115093",
+      "editorID": "Jzargo",
+      "name": "J'zargo",
+      "since": 2,
+      "forbidden": [
+        "Humilde",
+        "Pratico",
+        "Cauteloso"
+      ],
+      "note": "Confiante ate a arrogancia, competitivo, experimenta de forma temeraria. Fonte: https://elderscrolls.fandom.com/wiki/J'zargo_(Skyrim)"
+    },
+    {
+      "stableId": "Skyrim.esm:115092",
+      "editorID": "Onmund",
+      "name": "Onmund",
+      "since": 2,
+      "forbidden": [
+        "Pratico"
+      ],
+      "note": "Nord que insistiu anos contra a familia para estudar magia; avido por avancar. Fonte: https://elderscrolls.fandom.com/wiki/Onmund"
+    },
+    {
+      "stableId": "Skyrim.esm:111058",
+      "editorID": "Kharjo",
+      "name": "Kharjo",
+      "since": 2,
+      "forbidden": [
+        "Voluvel"
+      ],
+      "note": "Guarda a caravana para pagar a divida com quem o libertou, mesmo achando a tarefa ingrata. Fonte: https://elderscrolls.fandom.com/wiki/Kharjo"
+    },
+    {
+      "stableId": "Skyrim.esm:108251",
+      "editorID": "Torvar",
+      "name": "Torvar",
+      "since": 2,
+      "forbidden": [
+        "Frugal",
+        "Estudioso",
+        "Humilde"
+      ],
+      "note": "Bebado endividado, 'nao serve para estudo', fica azedo e ciumento com a promocao do Dragonborn. Fonte: https://elderscrolls.fandom.com/wiki/Torvar"
+    },
+    {
+      "stableId": "Skyrim.esm:108249",
+      "editorID": "NjadaStonearm",
+      "name": "Njada Stonearm",
+      "since": 2,
+      "forbidden": [
+        "Sociavel",
+        "Humilde"
+      ],
+      "note": "Desagradavel, poucos amigos por escolha, ressente a promocao do Dragonborn. Fonte: https://elderscrolls.fandom.com/wiki/Njada_Stonearm"
+    },
+    {
+      "stableId": "Skyrim.esm:108247",
+      "editorID": "Ria",
+      "name": "Ria",
+      "since": 2,
+      "forbidden": [
+        "Covarde",
+        "Voluvel"
+      ],
+      "note": "Sonhava ser Companion desde crianca; quer lutar e morrer ao lado dos irmaos de escudo. Fonte: https://elderscrolls.fandom.com/wiki/Ria"
+    },
+    {
+      "stableId": "Skyrim.esm:108245",
+      "editorID": "Athis",
+      "name": "Athis",
+      "since": 2,
+      "forbidden": [
+        "Sociavel",
+        "Voluvel",
+        "Temerario"
+      ],
+      "note": "Calado, civil e leal, nunca na frente da batalha. Fonte: https://elderscrolls.fandom.com/wiki/Athis"
+    },
+    {
+      "stableId": "Skyrim.esm:108182",
+      "editorID": "AelaTheHuntress",
+      "name": "Aela the Huntress",
+      "since": 2,
+      "forbidden": [
+        "Covarde",
+        "Exigente"
+      ],
+      "note": "Cacadora criada no mato com o pai; luta para honrar as Companions da familia. Fonte: https://elderscrolls.fandom.com/wiki/Aela_the_Huntress_(Skyrim)"
+    },
+    {
+      "stableId": "Skyrim.esm:108180",
+      "editorID": "Vilkas",
+      "name": "Vilkas",
+      "since": 2,
+      "forbidden": [
+        "Covarde"
+      ],
+      "note": "Mestre de armas dos Companions e do Circulo. Fonte: https://elderscrolls.fandom.com/wiki/Vilkas"
+    },
+    {
+      "stableId": "Skyrim.esm:108178",
+      "editorID": "Farkas",
+      "name": "Farkas",
+      "since": 2,
+      "forbidden": [
+        "Estudioso",
+        "Arisco",
+        "Covarde"
+      ],
+      "note": "Forte e bondoso, o menos esperto dos gemeos, o primeiro a acolher o Dragonborn. Fonte: https://elderscrolls.fandom.com/wiki/Farkas"
+    },
+    {
+      "stableId": "Skyrim.esm:106010",
+      "editorID": "Ugor",
+      "name": "Ugor",
+      "since": 2,
+      "forbidden": [
+        "Temerario",
+        "Orgulhoso"
+      ],
+      "note": "De bom temperamento, admite que nao confia na propria habilidade de guerreira. Fonte: https://elderscrolls.fandom.com/wiki/Ugor"
+    },
+    {
+      "stableId": "Skyrim.esm:104793",
+      "editorID": "Borgakh",
+      "name": "Borgakh the Steel Heart",
+      "since": 2,
+      "forbidden": [
+        "Covarde"
+      ],
+      "note": "Treina para levar a propria forca a outra tribo; nao quer envergonhar os ancestrais. Fonte: https://elderscrolls.fandom.com/wiki/Borgakh_the_Steel_Heart"
+    },
+    {
+      "stableId": "Skyrim.esm:104719",
+      "editorID": "Eola",
+      "name": "Eola",
+      "since": 2,
+      "forbidden": [
+        "Honrado",
+        "Frugal"
+      ],
+      "note": "Cultista canibal de Namira. Fonte: https://elderscrolls.fandom.com/wiki/Eola"
+    },
+    {
+      "stableId": "Skyrim.esm:82205",
+      "editorID": "Adelaisa",
+      "name": "Adelaisa Vendicci",
+      "since": 2,
+      "forbidden": [
+        "Desapegado"
+      ],
+      "note": "Superior da East Empire Company, cobra o ouro perdido sem desculpa. Fonte: https://elderscrolls.fandom.com/wiki/Adelaisa_Vendicci"
+    },
+    {
+      "stableId": "Skyrim.esm:81983",
+      "editorID": "Roggi",
+      "name": "Roggi Knot-Beard",
+      "since": 2,
+      "forbidden": [
+        "Frugal",
+        "Humilde"
+      ],
+      "note": "Apaixonado por hidromel, endividado, orgulhoso demais para aceitar ajuda. Fonte: https://elderscrolls.fandom.com/wiki/Roggi_Knot-Beard"
+    },
+    {
+      "stableId": "Skyrim.esm:80769",
+      "editorID": "Ghorbash",
+      "name": "Ghorbash the Iron Hand",
+      "since": 2,
+      "forbidden": [
+        "Covarde"
+      ],
+      "note": "Ex-Legiao e aventureiro, fala de 'muitos tipos de bravura'. Fonte: https://elderscrolls.fandom.com/wiki/Ghorbash_the_Iron_Hand"
+    },
+    {
+      "stableId": "Skyrim.esm:79462",
+      "editorID": "Annekke",
+      "name": "Annekke Crag-Jumper",
+      "since": 2,
+      "forbidden": [
+        "Covarde",
+        "Arisco"
+      ],
+      "note": "Ex-aventureira que achou a mina; ainda sai para explorar e quer trocar historias. Fonte: https://elderscrolls.fandom.com/wiki/Annekke_Crag-Jumper"
+    },
+    {
+      "stableId": "Skyrim.esm:79336",
+      "editorID": "Benor",
+      "name": "Benor",
+      "since": 2,
+      "forbidden": [
+        "Humilde",
+        "Covarde"
+      ],
+      "note": "'O melhor guerreiro de Morthal, e nao e bravata'; briguento. Fonte: https://elderscrolls.fandom.com/wiki/Benor"
+    },
+    {
+      "stableId": "Skyrim.esm:78975",
+      "editorID": "Sven",
+      "name": "Sven",
+      "since": 2,
+      "forbidden": [
+        "Arisco"
+      ],
+      "note": "Bardo formado no Bards College, canta na estalagem. Fonte: https://elderscrolls.fandom.com/wiki/Sven"
+    },
+    {
+      "stableId": "Skyrim.esm:78736",
+      "editorID": "Cosnach",
+      "name": "Cosnach",
+      "since": 2,
+      "forbidden": [
+        "Frugal",
+        "Covarde"
+      ],
+      "note": "Carregador sem trabalho que passa o dia bebendo e aposta numa briga. Fonte: https://elderscrolls.fandom.com/wiki/Cosnach"
+    },
+    {
+      "stableId": "Skyrim.esm:78699",
+      "editorID": "Mjoll",
+      "name": "Mjoll the Lioness",
+      "since": 2,
+      "forbidden": [
+        "Oportunista",
+        "Ganancioso",
+        "Covarde"
+      ],
+      "note": "Faz o certo pelo prazer de faze-lo, nunca foi mercenaria, odeia a Thieves Guild. Fonte: https://elderscrolls.fandom.com/wiki/Mjoll_the_Lioness"
+    },
+    {
+      "stableId": "Dawnguard.esm:87070",
+      "editorID": "DLC1Celann",
+      "name": "Celann",
+      "since": 2,
+      "forbidden": [
+        "Oportunista"
+      ],
+      "note": "Ex-Vigilante de Stendarr que rompeu com Isran por discordar dos metodos. Fonte: https://elderscrolls.fandom.com/wiki/Celann"
+    },
+    {
+      "stableId": "Dawnguard.esm:87069",
+      "editorID": "DLC1Durak",
+      "name": "Durak",
+      "since": 2,
+      "forbidden": [
+        "Covarde"
+      ],
+      "note": "Entrou na Dawnguard para vingar as duas esposas mortas por vampiros. Fonte: https://elderscrolls.fandom.com/wiki/Durak"
+    },
+    {
+      "stableId": "Dawnguard.esm:87068",
+      "editorID": "DLC1Beleval",
+      "name": "Beleval",
+      "since": 2,
+      "forbidden": [
+        "Covarde"
+      ],
+      "note": "Ve como dever proteger Skyrim dos vampiros, mesmo sem gostar de Isran. Fonte: https://elderscrolls.fandom.com/wiki/Beleval"
+    },
+    {
+      "stableId": "Dawnguard.esm:87067",
+      "editorID": "DLC1Ingjard",
+      "name": "Ingjard",
+      "since": 2,
+      "forbidden": [
+        "Voluvel"
+      ],
+      "note": "'Amigos como voce sao dificeis de achar e valiosos para mim.' Fonte: https://elderscrolls.fandom.com/wiki/Ingjard"
+    },
+    {
+      "stableId": "Dawnguard.esm:13166",
+      "editorID": "DLC1Agmaer",
+      "name": "Agmaer",
+      "since": 2,
+      "forbidden": [
+        "Orgulhoso",
+        "Exigente"
+      ],
+      "note": "Rapaz de fazenda nervoso e inexperiente, luta com o machado do pai. Fonte: https://elderscrolls.fandom.com/wiki/Agmaer"
+    },
+    {
+      "stableId": "Dawnguard.esm:11116",
+      "editorID": "DLC1Serana",
+      "name": "Serana",
+      "since": 2,
+      "forbidden": [
+        "Pratico"
+      ],
+      "note": "Maga e necromante, curiosa do mundo novo. Caminho: quest da Dawnguard, nao a PotentialFollowerFaction. Fonte: https://elderscrolls.fandom.com/wiki/Serana"
+    },
+    {
+      "stableId": "Dragonborn.esm:230752",
+      "editorID": "DLC2RRTeldrynSero",
+      "name": "Teldryn Sero",
+      "since": 2,
+      "forbidden": [
+        "Desapegado",
+        "Temerario"
+      ],
+      "note": "Mercenario que trabalha por quem paga bem, mas largou o patrao quando a morte era certa. Fonte: https://elderscrolls.fandom.com/wiki/Teldryn_Sero"
+    },
+    {
+      "stableId": "Dragonborn.esm:96711",
+      "editorID": "DLC2dunKolbjornRalis",
+      "name": "Ralis Sedarys",
+      "since": 2,
+      "forbidden": [
+        "Desapegado",
+        "Pratico"
+      ],
+      "note": "Arqueologo obcecado que cobra 11000 de financiamento para a escavacao. Fonte: https://elderscrolls.fandom.com/wiki/Ralis_Sedarys"
+    },
+    {
+      "stableId": "Dragonborn.esm:96564",
+      "editorID": "DLC2Frea",
+      "name": "Frea",
+      "since": 2,
+      "forbidden": [
+        "Covarde",
+        "Exigente"
+      ],
+      "note": "Skaal criada para a batalha, aceita o dever de xama que nao escolheu. Fonte: https://elderscrolls.fandom.com/wiki/Frea"
+    },
+    {
+      "stableId": "Dragonborn.esm:96119",
+      "editorID": "DLC2Talvas",
+      "name": "Talvas Fathryon",
+      "since": 2,
+      "forbidden": [
+        "Pratico",
+        "Cauteloso"
+      ],
+      "note": "Aprendiz ambicioso que tenta feitico acima da propria habilidade. Fonte: https://elderscrolls.fandom.com/wiki/Talvas_Fathryon"
+    },
+    {
+      "stableId": "Skyrim.esm:114097",
+      "editorID": "Cicero",
+      "name": "Cicero",
+      "since": 2,
+      "forbidden": [
+        "Honrado",
+        "Arisco",
+        "Voluvel"
+      ],
+      "note": "Bobo assassino, Guardiao devoto da Night Mother. Caminho: quest da Dark Brotherhood, nao a PotentialFollowerFaction. Fonte: https://elderscrolls.fandom.com/wiki/Cicero"
+    },
+    {
+      "stableId": "Skyrim.esm:348400",
+      "editorID": "CiceroRoad",
+      "name": "Cicero",
+      "since": 2,
+      "forbidden": [
+        "Honrado",
+        "Arisco",
+        "Voluvel"
+      ],
+      "note": "Bobo assassino, Guardiao devoto da Night Mother. Caminho: quest da Dark Brotherhood, nao a PotentialFollowerFaction. Fonte: https://elderscrolls.fandom.com/wiki/Cicero"
+    },
+    {
+      "stableId": "Skyrim.esm:638127",
+      "editorID": "CiceroDawnstar",
+      "name": "Cicero",
+      "since": 2,
+      "forbidden": [
+        "Honrado",
+        "Arisco",
+        "Voluvel"
+      ],
+      "note": "Bobo assassino, Guardiao devoto da Night Mother. Caminho: quest da Dark Brotherhood, nao a PotentialFollowerFaction. Fonte: https://elderscrolls.fandom.com/wiki/Cicero"
+    }
+  ],
+  "_examples_nao_contados": [
+    {
+      "stableId": "Skyrim.esm:4531",
+      "editorID": "ExemploHousecarlLydia",
+      "allowed": [],
+      "forbidden": [
+        "Oportunista",
+        "Voluvel"
+      ],
+      "note": "EXEMPLO nao contado como perfil. Housecarl real nao precisa estar aqui: Leal e forcado por DeriveForHousecarl (D-22) mesmo sem entrada. Se listar housecarl aqui, Leal continua forcado e Voluvel e excluido do resto; nunca force Corajoso."
+    },
+    {
+      "editorID": "ExemploInigo",
+      "stableId": "Inigo.esp:1234",
+      "allowed": [
+        "Leal",
+        "Cauteloso",
+        "Sociavel",
+        "Estudioso",
+        "Honrado",
+        "Flexivel"
+      ],
+      "forbidden": [
+        "Oportunista",
+        "Ganancioso"
+      ],
+      "note": "EXEMPLO nao contado. Demonstra allowed/forbidden por background; valores ilustrativos apenas."
+    }
+  ]
+}
