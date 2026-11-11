@@ -22,6 +22,8 @@ Scriptname RotM_MealBoot extends Quest Hidden
 Event OnSleepStart(float afSleepStartTime, float afDesiredSleepEndTime)
     RotM_Needs.HandleSleepStart(afSleepStartTime)
     RotM_Study.SleepStart(afSleepStartTime)
+    ; Phase 10 E2b (D098): the source of rest_start (armed only with the sleep hook).
+    RotM_Talk.HandleRestStart()
 EndEvent
 
 Event OnSleepStop(bool abInterrupted)

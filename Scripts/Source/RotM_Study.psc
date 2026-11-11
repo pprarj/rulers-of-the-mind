@@ -303,6 +303,8 @@ Function Finish(Actor akActor, Spell akSpell, string asReason, int aiHoursDone) 
     string tome = "none"
     if asReason == "learned"
         akActor.AddSpell(akSpell, false)
+        RotM_Taste.HandleSpellLearned(akActor)
+        RotM_Talk.Request("study_done", akActor)
         if b != None
             if RotM_Exit.IsGreedy(akActor)
                 tome = "kept"

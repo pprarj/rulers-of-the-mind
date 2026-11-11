@@ -405,7 +405,11 @@ bool Function TryAutoLootGold(Actor akFollower, int amount) global
     ; value ShouldActAutonomously reads, not the stored one.
     int ap = RotM_Approval.GetApproval(akFollower)
     int eff = RotM_Approval.GetEffectiveApprovalByStableId(sid, ap, RotM_Approval.GetNeedsShift(akFollower))
-    return TryAutoLootGoldByStableId(sid, isH, eff, amount)
+    bool looted = TryAutoLootGoldByStableId(sid, isH, eff, amount)
+    if looted
+        RotM_Talk.Request(RotM_Talk.ChildLoot(amount), akFollower)
+    endif
+    return looted
 EndFunction
 
 ; ---- C3 E3 (D054): the game trigger of the loot ----
@@ -676,6 +680,7 @@ bool Function TryPurchase(Actor akFollower, Actor akVendor, int price) global
         int e = GetGoldEarnedByStableId(sid)
         int t = r + e
         Debug.Trace("RotM_Wallet: barter " + sid + " vendor=" + vendorId + " ok=0 reason=" + reason + " price=" + price + " total=" + t)
+        RotM_Talk.Request("refuse_trade", akFollower)
         return false
     endif
     bool ok = SpendGoldByStableId(sid, price)
@@ -687,6 +692,9 @@ bool Function TryPurchase(Actor akFollower, Actor akVendor, int price) global
         okStr = "1"
     endif
     Debug.Trace("RotM_Wallet: barter " + sid + " vendor=" + vendorId + " ok=" + okStr + " total=" + t2 + " price=" + price)
+    if ok
+        RotM_Talk.Request(RotM_Talk.ChildBuy(price, RotM_Talk.IsInnkeeper(akVendor)), akFollower)
+    endif
     return ok
 EndFunction
 
@@ -747,6 +755,7 @@ bool Function TrySale(Actor akFollower, Actor akVendor, int price) global
         int e = GetGoldEarnedByStableId(sid)
         int t = r + e
         Debug.Trace("RotM_Wallet: barter " + sid + " vendor=" + vendorId + " ok=0 reason=" + reason + " sale=" + price + " total=" + t)
+        RotM_Talk.Request("refuse_trade", akFollower)
         return false
     endif
     AddEarnedGoldByStableId(sid, price)
@@ -754,6 +763,7 @@ bool Function TrySale(Actor akFollower, Actor akVendor, int price) global
     int e2 = GetGoldEarnedByStableId(sid)
     int t2 = r2 + e2
     Debug.Trace("RotM_Wallet: barter " + sid + " vendor=" + vendorId + " ok=1 total=" + t2 + " sale=" + price)
+    RotM_Talk.Request(RotM_Talk.ChildSell(price), akFollower)
     return true
 EndFunction
 

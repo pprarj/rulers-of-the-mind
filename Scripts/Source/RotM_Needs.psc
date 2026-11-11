@@ -829,6 +829,7 @@ Function Rearm(Alias akAlias, string asEvent) global
     RotM_Shop.Arm(q, asEvent)
     RotM_Study.Arm(q, asEvent)
     Debug.Trace("RotM_Needs: rearm survival" + RotM_Panel.LogBool(survival) + " meal" + RotM_Panel.LogBool(meal) + " sleep" + RotM_Panel.LogBool(sleepArmed) + " kill" + RotM_Panel.LogBool(kill) + " event=" + asEvent)
+    RotM_Talk.TraceSources(sleepArmed)
     RotM_Exit.TraceAliasFill()
 EndFunction
 
@@ -866,6 +867,7 @@ Function HandleMagicEffect(MagicEffect akEffect) global
     if kind == "drink"
         ApplyDrinkToFollowers()
         TraceAllFollowers("drink")
+        RotM_Taste.HandleDrink()
     endif
 EndFunction
 

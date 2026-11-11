@@ -62,6 +62,10 @@ EndEvent
 ; ActiveMagicEffect.psc l. 110. Marks the instance dead before any late event reaches it.
 Event OnEffectFinish(Actor akTarget, Actor akCaster)
     finished = true
+    ; Phase 10 E1 (D-42): never leave a follower with the lowered Confidence of a phobia.
+    if akTarget != None && akTarget != Game.GetPlayer()
+        RotM_Taste.PhobiaOff(akTarget)
+    endif
 EndEvent
 
 ; True when this instance is alive and attached to the player.
@@ -90,6 +94,8 @@ Event OnLocationChange(Location akOldLoc, Location akNewLoc)
         return
     endif
     RotM_Shop.HandlePlayerLocationChange(akOldLoc, akNewLoc)
+    ; Phase 10 E2b (D098): the source of city_enter / city_enter_night.
+    RotM_Talk.HandleLocationChange(akNewLoc)
 EndEvent
 
 ; The event the engine delivers to the active effect when ANY spell is applied
@@ -100,4 +106,16 @@ Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
         return
     endif
     RotM_Needs.HandleMagicEffect(akEffect)
+EndEvent
+
+; Phase 10 E1 (D-42): ActiveMagicEffect.psc l. 288, received from the actor the effect is on.
+; Only followers (the ability rides on them, D054); the player's instance is ignored.
+Event OnCombatStateChanged(Actor akTarget, int aeCombatState)
+    Actor t = target
+    if finished || t == None || t == Game.GetPlayer()
+        return
+    endif
+    RotM_Taste.HandleCombat(t, akTarget, aeCombatState)
+    ; Phase 10 E2b (D098): the combat start is the source of combat_start / dragon_seen.
+    RotM_Talk.HandleCombatStart(t, akTarget, aeCombatState)
 EndEvent

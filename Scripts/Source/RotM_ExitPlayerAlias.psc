@@ -103,6 +103,8 @@ Event OnActorKilled(Actor akVictim, Actor akKiller)
     ; log and could not tell which of the two it was.
     RotM_Exit.TraceKilledIn(akVictim, akKiller)
     RotM_Exit.HandleActorKilled(akVictim, akKiller)
+    ; Phase 10 E1 (D-40): taste/aversion on a kill by the player or a follower; approval only.
+    RotM_Taste.HandleKill(akVictim, akKiller)
 EndEvent
 
 ; ---- Phase 8: game time that advances without a need event ----

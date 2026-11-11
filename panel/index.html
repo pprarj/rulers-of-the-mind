@@ -349,6 +349,16 @@
       }
       addSection("Study", sl);
     }
+    var ta = data.taste;
+    if (ta && typeof ta === "object" && ta.enabled === true) {
+      var tl = ["Likes: " + (ta.tasteLabel || "?"), "Dislikes: " + (ta.aversionLabel || "?")];
+      if (ta.phobia === true) {
+        tl.push("Afraid of " + (ta.aversionLabel || "?") + " right now");
+      } else if (ta.phobiaPossible === true) {
+        tl.push("Fights worse against " + (ta.aversionLabel || "?"));
+      }
+      addSection("Tastes", tl);
+    }
     var n = data.needs;
     if (n && typeof n === "object") {
       if (n.enabled === true) {

@@ -690,12 +690,13 @@ EndFunction
 ; only the message), which clears the teammate, clears CurrentHireling and clears the alias.
 ; Outside the vanilla alias (NFF extra slot, animal): teammate off and rank -1 in both
 ; factions, the NFF convention that RotM_Follower.IsFollower already reads.
-Function EndBond(Actor akActor) global
+Function EndBond(Actor akActor, string asTalkTrigger = "leave") global
     if akActor == None || akActor == Game.GetPlayer()
         return
     endif
     string sid = RotM_Derive.GetStableIdentity(akActor)
     string via = "fallback"
+    RotM_Talk.Request(asTalkTrigger, akActor)
     Quest q = RotM_Follower.GetDialogueFollowerQuest()
     DialogueFollowerScript dfs = None
     if q != None
@@ -736,7 +737,7 @@ int Function ExitByApproval(Actor akActor, string asReason) global
     endif
     Debug.Trace("RotM_Exit: approval-exit sid=" + RotM_Derive.GetStableIdentity(akActor) + " cause=" + asReason + " mode=" + mode)
     int returned = DoExit(akActor, mode)
-    EndBond(akActor)
+    EndBond(akActor, RotM_Talk.ChildLeave(asReason))
     return returned
 EndFunction
 

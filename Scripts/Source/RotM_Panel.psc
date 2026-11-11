@@ -648,9 +648,11 @@ string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string sub
     string needsFrag = RotM_Needs.BuildNeedsSectionJson(akActor)
     ; Phase 9 E1: the study section ({"active":false} when there is none)
     string studyFrag = RotM_Study.BuildStudySectionJson(akActor)
+    ; Phase 10 E1 (D-40): taste and aversion, shown before and after recruiting (D-2)
+    string tasteFrag = RotM_Taste.BuildTasteSectionJson(akActor)
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
-    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + ",\"study\":" + studyFrag + "}"
+    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + ",\"study\":" + studyFrag + ",\"taste\":" + tasteFrag + "}"
     LogMsg("BuildPanelJsonE4 jsonLen=" + StringUtil.GetLength(ext))
     return ext
 EndFunction

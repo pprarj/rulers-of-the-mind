@@ -428,3 +428,55 @@ string[] Function DeriveForActor(Actor akActor, int seed, int version, bool isHo
         return DeriveTraits(sid, seed, version, allowed, forbidden)
     endif
 EndFunction
+
+; ---- Phase 10 E1 - tastes and aversions (D-40) ----
+; Eight topics, fixed order (the order is part of what the hash indexes, like the poles, D-37).
+string[] Function GetTopicIds() global
+    string[] t = new string[8]
+    t[0] = "magia"
+    t[1] = "mortosvivos"
+    t[2] = "daedra"
+    t[3] = "dragoes"
+    t[4] = "thalmor"
+    t[5] = "nobreza"
+    t[6] = "bebida"
+    t[7] = "animais"
+    return t
+EndFunction
+
+int Function GetTopicCount() global
+    return 8
+EndFunction
+
+int Function NextLcg(int cur) global
+    return Math.LogicalAnd(cur * 1664525 + 1013904223, 0x7FFFFFFF)
+EndFunction
+
+; Taste index 0..7 and aversion index 0..7, always different. Same hash as the poles, with the
+; salt 0x2F6B1D so the topic stream is not the trait stream. Mirror: RotM_Derive.py derive_topics.
+int Function DeriveTasteIndex(string stableId, int seed, int version) global
+    int h = HashIdentity(stableId, seed, version)
+    int cur = NextLcg(Math.LogicalXor(h, 0x2F6B1D))
+    return Math.RightShift(cur, 8) % 8
+EndFunction
+
+int Function DeriveAversionIndex(string stableId, int seed, int version) global
+    int h = HashIdentity(stableId, seed, version)
+    int cur = NextLcg(Math.LogicalXor(h, 0x2F6B1D))
+    int taste = Math.RightShift(cur, 8) % 8
+    cur = NextLcg(cur)
+    int off = Math.RightShift(cur, 8) % 7
+    return (taste + 1 + off) % 8
+EndFunction
+
+; [taste, aversion] topic ids; size 0 when the identity is empty.
+string[] Function DeriveTopics(string stableId, int seed, int version) global
+    if stableId == ""
+        return Utility.CreateStringArray(0)
+    endif
+    string[] ids = GetTopicIds()
+    string[] r = Utility.CreateStringArray(2)
+    r[0] = ids[DeriveTasteIndex(stableId, seed, version)]
+    r[1] = ids[DeriveAversionIndex(stableId, seed, version)]
+    return r
+EndFunction
