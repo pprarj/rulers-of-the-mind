@@ -282,7 +282,8 @@ bool Function IsBethesdaSurvivalOn() global
 EndFunction
 
 bool Function IsEnabled() global
-    return GetSurvivalTag() != ""
+    ; Phase 12 E2 (D128): a survival mod AND the player's option (default on).
+    return GetSurvivalTag() != "" && RotM_Config.IsNeedsOn()
 EndFunction
 
 ; Cold path value stored by Rearm (OnInit / OnPlayerLoadGame): the hot path (an effect applied
@@ -293,7 +294,7 @@ string Function GetKeySurvivalOn() global
 EndFunction
 
 bool Function IsEnabledCached() global
-    return StorageUtil.GetIntValue(None, GetKeySurvivalOn(), 0) == 1
+    return StorageUtil.GetIntValue(None, GetKeySurvivalOn(), 0) == 1 && RotM_Config.IsNeedsOn()
 EndFunction
 
 string Function GetSurvivalTagOrNone() global
@@ -831,6 +832,33 @@ Function Rearm(Alias akAlias, string asEvent) global
     Debug.Trace("RotM_Needs: rearm survival" + RotM_Panel.LogBool(survival) + " meal" + RotM_Panel.LogBool(meal) + " sleep" + RotM_Panel.LogBool(sleepArmed) + " kill" + RotM_Panel.LogBool(kill) + " event=" + asEvent)
     RotM_Talk.TraceSources(sleepArmed)
     RotM_Exit.TraceAliasFill()
+EndFunction
+
+; Phase 12 E2 (D128): the MCM switched the needs option. Arms or disarms the two things Rearm arms
+; for survival (the meal ability and the sleep hook) at once, without waiting for a load, and
+; refreshes the cold-path flag. Idempotent. The host of the sleep hook is the quest 0x801, as in Rearm.
+Function ApplyNeedsOption() global
+    bool on = IsEnabled()
+    if on
+        StorageUtil.SetIntValue(None, GetKeySurvivalOn(), 1)
+    else
+        StorageUtil.SetIntValue(None, GetKeySurvivalOn(), 0)
+    endif
+    Quest q = None
+    if RotM_Derive.IsPluginPresent(RotM_Exit.GetPluginFile())
+        q = Game.GetFormFromFile(RotM_Exit.GetExitQuestFormId(), RotM_Exit.GetPluginFile()) as Quest
+    endif
+    bool meal = false
+    bool sleepArmed = false
+    if on
+        meal = ArmMealAbility()
+        if q != None
+            sleepArmed = ArmSleepHook(q as Form)
+        endif
+    elseif q != None
+        q.UnregisterForSleep()
+    endif
+    Debug.Trace("RotM_Needs: option applied enabled" + RotM_Panel.LogBool(on) + " meal" + RotM_Panel.LogBool(meal) + " sleep" + RotM_Panel.LogBool(sleepArmed))
 EndFunction
 
 ; Eat/drink: the effect applied to the player says what was ingested (see header).

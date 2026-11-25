@@ -246,11 +246,21 @@ EndFunction
 ; ---- deltas ----
 
 int Function GetFavorDelta() global
-    return 10
+    return ScaleDelta(10)
 EndFunction
 
 int Function GetCrimeDelta() global
-    return -15
+    return ScaleDelta(-15)
+EndFunction
+
+; Phase 12 E2 (D128): the MCM scales the two deltas in percent; 100 (the default) is the literal.
+; Rounds to the nearest whole point (a half rounds up).
+int Function ScaleDelta(int aiBase) global
+    int pct = RotM_Config.GetApprovalPct()
+    if pct == 100
+        return aiBase
+    endif
+    return Math.Floor((aiBase as float) * (pct as float) / 100.0 + 0.5)
 EndFunction
 
 string Function GetFavorReason() global

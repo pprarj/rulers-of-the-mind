@@ -92,6 +92,9 @@ string Function GetSleepKey() global
 EndFunction
 
 Function Log(string asLine) global
+    if !RotM_Config.IsLogOn()
+        return
+    endif
     Debug.Trace("RotM_Study: study " + asLine)
 EndFunction
 
@@ -206,6 +209,10 @@ EndFunction
 ; autonomy gate (D-24) lets it act. Returns true if one opened.
 bool Function TryOpen(Actor akActor) global
     if akActor == None
+        return false
+    endif
+    if !RotM_Config.IsStudyOn()
+        Debug.Trace("RotM_Study: study skip reason=option_off")
         return false
     endif
     string sid = RotM_Derive.GetStableIdentity(akActor)

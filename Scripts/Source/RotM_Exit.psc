@@ -671,7 +671,9 @@ EndFunction
 ; before; they may be replaced). The exit is A (friendly) when the cause of the drop is not
 ; hostile and B (disagreement) when it is crime or bleedout. Housecarl (Leal) never leaves.
 int Function GetExitThreshold() global
-    return -80
+    ; Phase 12 E2 (D128): the MCM option; the default is the literal -80. Read at each check, so a new
+    ; value counts from the next drop in approval (nobody is re-checked when it is set).
+    return RotM_Config.GetExitThresholdValue()
 EndFunction
 
 int Function GetBleedoutDelta() global

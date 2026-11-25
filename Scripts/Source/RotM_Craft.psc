@@ -795,6 +795,10 @@ Function HandleStationUse(ObjectReference akFurniture) global
     if !isStation
         return
     endif
+    if !RotM_Config.IsCraftOn()
+        Debug.Trace("RotM_Craft: stationuse skip reason=option_off")
+        return
+    endif
     Actor[] fs = RotM_Follower.GetFollowers()
     int i = 0
     while i < fs.Length

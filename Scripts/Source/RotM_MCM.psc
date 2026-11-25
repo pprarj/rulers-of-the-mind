@@ -1,0 +1,356 @@
+Scriptname RotM_MCM extends SKI_ConfigBase
+; Rulers of the Mind - the SkyUI menu (Phase 12 E2, D128). Plain SkyUI, no MCM Helper.
+;
+; The script of the quest RotM_MCMQuest (Start Game Enabled, no alias, one script, the same shape
+; of the other SkyUI menus of the tree). It keeps NO copy of any option: every option is read from
+; RotM_Config (StorageUtil) when the page is drawn and written back at once, so the menu cannot
+; disagree with the mod, a save carries the choices, and a new game starts at the defaults.
+; Pages are plain strings (no $ keys, no translation file), so the page dispatch by == is safe.
+;
+; WHAT IS NOT HERE, on purpose (D-37): trait seed, table version, profile, perks, the shop's
+; engineering constants. They change who a follower is, and a menu must not.
+;
+; Observable: every change logs "RotM_Config: set <name>=<v> by=mcm" (RotM_Config); the Debug page
+; has a button that writes the whole state in one line.
+
+string Function PageGeneral() global
+    return "General"
+EndFunction
+
+string Function PageAutonomy() global
+    return "Autonomy"
+EndFunction
+
+string Function PageApproval() global
+    return "Approval"
+EndFunction
+
+string Function PageInfo() global
+    return "Information"
+EndFunction
+
+string Function PageDebug() global
+    return "Debug"
+EndFunction
+
+int Function GetVersion()
+    return 1
+EndFunction
+
+Event OnConfigInit()
+    ModName = "Rulers of the Mind"
+    Pages = new string[5]
+    Pages[0] = PageGeneral()
+    Pages[1] = PageAutonomy()
+    Pages[2] = PageApproval()
+    Pages[3] = PageInfo()
+    Pages[4] = PageDebug()
+    Debug.Trace("RotM_MCM: config init pages=" + Pages.Length)
+EndEvent
+
+; A save made before the menu existed (or with the pages lost) gets the page list again.
+Event OnVersionUpdate(int aVersion)
+    OnConfigInit()
+EndEvent
+
+Event OnConfigOpen()
+    Debug.Trace("RotM_MCM: config open")
+EndEvent
+
+Event OnPageReset(string a_page)
+    ; The page is read from the options, never from a copy of this script (INDICE.md:341).
+    SetCursorFillMode(LEFT_TO_RIGHT)
+    if a_page == "" || a_page == PageGeneral()
+        DrawGeneral()
+    elseif a_page == PageAutonomy()
+        DrawAutonomy()
+    elseif a_page == PageApproval()
+        DrawApproval()
+    elseif a_page == PageInfo()
+        DrawInfo()
+    elseif a_page == PageDebug()
+        DrawDebug()
+    endif
+EndEvent
+
+Function DrawGeneral()
+    AddHeaderOption("Talk")
+    AddHeaderOption("")
+    AddToggleOptionST("TalkOn", "Followers talk on their own", RotM_Config.IsTalkOn())
+    AddToggleOptionST("VoiceOn", "Play the voiced line", RotM_Config.IsVoiceOn())
+    AddSliderOptionST("Cooldown", "Pause between lines", RotM_Config.GetCooldownPct() as float, "{0}%")
+    AddEmptyOption()
+    AddHeaderOption("Log")
+    AddHeaderOption("")
+    AddToggleOptionST("LogOn", "Detailed log", RotM_Config.IsLogOn())
+EndFunction
+
+Function DrawAutonomy()
+    AddHeaderOption("What a follower may do on its own")
+    AddHeaderOption("")
+    AddToggleOptionST("ShopOn", "Go shopping", RotM_Config.IsShopOn())
+    AddToggleOptionST("CraftOn", "Craft at a station", RotM_Config.IsCraftOn())
+    AddToggleOptionST("StudyOn", "Study spell tomes", RotM_Config.IsStudyOn())
+    int needsFlag = OPTION_FLAG_NONE
+    string tag = RotM_Needs.GetSurvivalTagOrNone()
+    if tag == "none"
+        needsFlag = OPTION_FLAG_DISABLED
+    endif
+    AddToggleOptionST("NeedsOn", "Hunger, thirst and sleep", RotM_Config.IsNeedsOn(), needsFlag)
+EndFunction
+
+Function DrawApproval()
+    AddHeaderOption("Approval")
+    AddHeaderOption("")
+    AddSliderOptionST("ApprovalScale", "Size of favor and crime changes", RotM_Config.GetApprovalPct() as float, "{0}%")
+    AddSliderOptionST("ExitThreshold", "A follower leaves at or below", RotM_Config.GetExitThresholdValue() as float, "{0}")
+EndFunction
+
+Function DrawInfo()
+    AddHeaderOption("Rulers of the Mind")
+    AddHeaderOption("")
+    AddTextOption("Version", RotM_Config.GetModVersion(), OPTION_FLAG_DISABLED)
+    AddTextOption("Public API version", "" + RotM_API.GetApiVersion(), OPTION_FLAG_DISABLED)
+    AddHeaderOption("Found in this game")
+    AddHeaderOption("")
+    AddTextOption("PapyrusUtil", YesNo(PapyrusUtil.GetVersion() > 0), OPTION_FLAG_DISABLED)
+    AddTextOption("powerofthree's Papyrus Extender", YesNo(RotM_Exit.IsPo3Present()), OPTION_FLAG_DISABLED)
+    int lv = Lodestone.GetVersion()
+    string lodeText = "not found"
+    if lv > 0
+        lodeText = Lodestone.GetVersionString()
+        if lv < RotM_Panel.GetMinLodestoneVersion()
+            lodeText = lodeText + " (too old)"
+        endif
+    endif
+    AddTextOption("Lodestone", lodeText, OPTION_FLAG_DISABLED)
+    string backend = "none"
+    if lv > 0
+        backend = Lodestone.WebUIGetBackend()
+        if backend == ""
+            backend = "none"
+        endif
+    endif
+    AddTextOption("Panel backend", backend, OPTION_FLAG_DISABLED)
+    AddTextOption("Intelligence Matters spell learning", YesNo(RotM_Study.IsImModuleOn()), OPTION_FLAG_DISABLED)
+    AddTextOption("Survival mod", RotM_Needs.GetSurvivalTagOrNone(), OPTION_FLAG_DISABLED)
+    AddTextOption("Follower Stats", YesNo(RotM_Panel.HasFollowerStats()), OPTION_FLAG_DISABLED)
+    AddHeaderOption("Voice")
+    AddHeaderOption("")
+    string who = "the mod"
+    if RotM_Talk.IsVoiceDelegated()
+        who = RotM_Talk.GetVoiceDelegateOwner()
+    endif
+    AddTextOption("Spoken by", who, OPTION_FLAG_DISABLED)
+EndFunction
+
+Function DrawDebug()
+    AddHeaderOption("Debug")
+    AddHeaderOption("")
+    AddTextOptionST("DumpState", "Write the options to the log", "")
+    AddTextOptionST("ResetAll", "Restore every option", "")
+EndFunction
+
+string Function YesNo(bool abValue)
+    if abValue
+        return "yes"
+    endif
+    return "no"
+EndFunction
+
+; ---- General ----
+
+State TalkOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsTalkOn()
+        RotM_Config.SetFlag("talk", v)
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("talk", true)
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Off: followers stop commenting on their own (loot, shops, cities, fights). The panel and the dialogue menu still work.")
+    EndEvent
+EndState
+
+State VoiceOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsVoiceOn()
+        RotM_Config.SetFlag("voice", v)
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("voice", true)
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Off: the mod does not play its lines at all, so there is no voice and no subtitle either. It still decides who would speak and sends the event other mods listen to.")
+    EndEvent
+EndState
+
+State Cooldown
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetCooldownPct() as float)
+        SetSliderDialogDefaultValue(100.0)
+        SetSliderDialogRange(25.0, 400.0)
+        SetSliderDialogInterval(25.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("cooldown", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}%")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("cooldown", 100)
+        SetSliderOptionValueST(100.0, "{0}%")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("How long the group stays quiet after a line, in percent of the default (about 12 game minutes). Higher is quieter.")
+    EndEvent
+EndState
+
+State LogOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsLogOn()
+        RotM_Config.SetFlag("log", v)
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("log", true)
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("The shop, study and panel lines in Papyrus.0.log. Off keeps the log small; errors and the other lines are not affected.")
+    EndEvent
+EndState
+
+; ---- Autonomy ----
+
+State ShopOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsShopOn()
+        RotM_Config.SetFlag("shop", v)
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("shop", true)
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Off: followers do not ask to go shopping when you reach a city. A trip already under way finishes.")
+    EndEvent
+EndState
+
+State CraftOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsCraftOn()
+        RotM_Config.SetFlag("craft", v)
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("craft", true)
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Off: followers do not craft when you use a forge, smelter, workbench, tanning rack or grindstone.")
+    EndEvent
+EndState
+
+State StudyOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsStudyOn()
+        RotM_Config.SetFlag("study", v)
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("study", true)
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Off: no follower starts a new study. A study already open finishes.")
+    EndEvent
+EndState
+
+State NeedsOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsNeedsOn()
+        RotM_Config.SetFlag("needs", v)
+        RotM_Needs.ApplyNeedsOption()
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("needs", true)
+        RotM_Needs.ApplyNeedsOption()
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Needs a survival mod (SunHelm, Frostfall, iNeed, Last Seed or the Survival mode). Off: followers stop tracking hunger, thirst and sleep, and need no longer lowers approval.")
+    EndEvent
+EndState
+
+; ---- Approval ----
+
+State ApprovalScale
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetApprovalPct() as float)
+        SetSliderDialogDefaultValue(100.0)
+        SetSliderDialogRange(25.0, 300.0)
+        SetSliderDialogInterval(25.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("approval", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}%")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("approval", 100)
+        SetSliderOptionValueST(100.0, "{0}%")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Scales what a favor adds (+10) and a crime takes away (-15), from the next one on. Approval already earned does not change.")
+    EndEvent
+EndState
+
+State ExitThreshold
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetExitThresholdValue() as float)
+        SetSliderDialogDefaultValue(-80.0)
+        SetSliderDialogRange(-100.0, -10.0)
+        SetSliderDialogInterval(5.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("exit", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("exit", -80)
+        SetSliderOptionValueST(-80.0, "{0}")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Applies from the next drop in approval: nobody is checked at the moment you change it. A higher number (closer to 0) makes followers leave sooner. A housecarl never leaves.")
+    EndEvent
+EndState
+
+; ---- Debug (INDICE.md:295: a debug function needs a trigger in game) ----
+
+State DumpState
+    Event OnSelectST()
+        RotM_Config.TraceState()
+        SetTextOptionValueST("done")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Writes every option in one line of Papyrus.0.log.")
+    EndEvent
+EndState
+
+State ResetAll
+    Event OnSelectST()
+        RotM_Config.ResetAll()
+        RotM_Needs.ApplyNeedsOption()
+        SetTextOptionValueST("done")
+        ForcePageReset()
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Puts every option back to the value the mod had before this menu existed.")
+    EndEvent
+EndState

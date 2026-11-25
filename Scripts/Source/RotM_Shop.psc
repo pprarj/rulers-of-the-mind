@@ -416,6 +416,9 @@ string Function HourText() global
 EndFunction
 
 Function Log(string asLine) global
+    if !RotM_Config.IsLogOn()
+        return
+    endif
     Debug.Trace("RotM_Shop: shop " + asLine)
 EndFunction
 
@@ -2256,6 +2259,10 @@ EndFunction
 ; afT0: real time of the entry (or of the end of the wait outside the walls); the scan line's
 ; elapsed counts from it. A second request while one is still choosing is skipped.
 Function TryAsk(Location akCity, float afT0) global
+    if !RotM_Config.IsShopOn()
+        Debug.Trace("RotM_Shop: shop skip reason=option_off city=" + LocName(akCity))
+        return
+    endif
     float now = Utility.GetCurrentRealTime()
     float busy = StorageUtil.GetFloatValue(None, K("busy"), 0.0)
     if busy > 0.0 && now >= busy && now - busy < GetBusySeconds()

@@ -903,6 +903,9 @@ bool Function IsVisibleGlobal() global
 EndFunction
 
 Function LogMsg(string msg) global
+    if !RotM_Config.IsLogOn()
+        return
+    endif
     string backend = Lodestone.WebUIGetBackend()
     int viewState = Lodestone.WebUIGetViewState(GetViewId())
     bool avail = Lodestone.WebUIAvailable()

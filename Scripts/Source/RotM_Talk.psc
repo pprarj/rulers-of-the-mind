@@ -32,15 +32,28 @@ Scriptname RotM_Talk Hidden
 ;
 ; Observable (Papyrus.0.log):
 ;   RotM_Talk: talk trigger=<g> step=<1-4> pole=<p> follower=<sid> pool=<pool> row=<n>
-;   RotM_Talk: talk skip reason=<cooldown|busy|none> trigger=<g>
+;   RotM_Talk: talk skip reason=<cooldown|busy|none|off> trigger=<g>   (off = the MCM option, D128)
+;   RotM_Talk: talk muted row=<n>   (the MCM voice option is off: no Say, no subtitle, D128)
 ;   RotM_Talk: talk test pool=<pool> trigger=<g> row=<n> follower=<sid>
 ;   RotM_Talk: talk source=<g> from=<event>   (once per load, E2b, RotM_Talk.TraceSources)
+;   RotM_Talk: talk event name=RotM_TalkTrigger trigger=<g> trait=<token> pool=<token> follower=<sid> delegated=<b> sent=<b>
+;   RotM_Talk: talk delegated row=<n> owner=<plugin>
+;   RotM_Talk: voice delegate on=<b> owner=<plugin> ok=<b> reason=<ok|no_owner|held|owner_not_loaded> holder=<plugin>
+;
+; PUBLIC (Phase 12 E1, the contract in RotM_API): every line Speak delivers sends the ModEvent
+; RotM_TalkTrigger (D124), and a mod that delegates the voice (SetVoiceDelegate, D125) keeps
+; the choice of who speaks and when here, but Deliver no longer calls Say: the delegate speaks.
 
 ; ---- tuning (D-15: provisional) ----
 
 ; A-35: group cooldown base, in game days (about 12 game minutes). Sociavel x0.5, Arisco x2.
 float Function GetCooldownBaseDays() global
-    return 0.0083
+    ; Phase 12 E2 (D128): the MCM scales the base in percent; 100 (the default) is the literal.
+    int pct = RotM_Config.GetCooldownPct()
+    if pct == 100
+        return 0.0083
+    endif
+    return 0.0083 * (pct as float) / 100.0
 EndFunction
 
 ; Cap on the wait that counts in the speaker score, in game hours.
@@ -549,14 +562,122 @@ bool Function IsBusy(Actor akSpeaker) global
     return !akSpeaker.Is3DLoaded()
 EndFunction
 
+; ---- Phase 12 E1 - voice delegation (D125) ----
+; One global holder, in StorageUtil (ObjKey None): the FILE NAME of the plugin that delegates.
+; The delegation only counts while that plugin is loaded, so a delegate that is uninstalled can
+; never leave the mod mute: the next read finds the plugin absent and the voice is ours again.
+; Another plugin cannot take or clear a live delegation (reason=held).
+string Function GetKeyVoiceDelegate() global
+    return "RotM_Talk:voiceDelegate"
+EndFunction
+
+string Function GetVoiceDelegateOwner() global
+    return StorageUtil.GetStringValue(None, GetKeyVoiceDelegate(), "")
+EndFunction
+
+bool Function IsVoiceDelegated() global
+    string owner = GetVoiceDelegateOwner()
+    if owner == ""
+        return false
+    endif
+    return RotM_Derive.IsPluginPresent(owner)
+EndFunction
+
+; abOn true: asOwner (a loaded plugin's file name) takes the voice. abOn false: asOwner gives it
+; back. True when the state asked for is the state now; false, with nothing changed, otherwise.
+bool Function SetVoiceDelegate(string asOwner, bool abOn) global
+    string cur = GetVoiceDelegateOwner()
+    string reason = "ok"
+    bool ok = true
+    if asOwner == ""
+        reason = "no_owner"
+        ok = false
+    elseif cur != "" && cur != asOwner && RotM_Derive.IsPluginPresent(cur)
+        reason = "held"
+        ok = false
+    elseif abOn && !RotM_Derive.IsPluginPresent(asOwner)
+        reason = "owner_not_loaded"
+        ok = false
+    elseif abOn
+        StorageUtil.SetStringValue(None, GetKeyVoiceDelegate(), asOwner)
+    else
+        StorageUtil.UnsetStringValue(None, GetKeyVoiceDelegate())
+    endif
+    Debug.Trace("RotM_Talk: voice delegate on" + RotM_Panel.LogBool(abOn) + " owner=" + asOwner + " ok" + RotM_Panel.LogBool(ok) + " reason=" + reason + " holder=" + GetVoiceDelegateOwner())
+    return ok
+EndFunction
+
 ; Plays the row's line as the speaker. False when the row has no Topic in the loaded plugin.
+; With the voice delegated (D125) the line counts as delivered and Say is not called.
 bool Function Deliver(Actor akSpeaker, int aiRow) global
     Topic tp = GetRowTopic(aiRow)
     if tp == None
         return false
     endif
+    if IsVoiceDelegated()
+        Debug.Trace("RotM_Talk: talk delegated row=" + aiRow + " owner=" + GetVoiceDelegateOwner())
+        return true
+    endif
+    if !RotM_Config.IsVoiceOn()
+        Debug.Trace("RotM_Talk: talk muted row=" + aiRow)
+        return true
+    endif
     akSpeaker.Say(tp)
     return true
+EndFunction
+
+; ---- Phase 12 E1 - the public event (D124) ----
+string Function GetTalkTriggerEvent() global
+    return "RotM_TalkTrigger"
+EndFunction
+
+; Public form of the pole that spoke: the pole token, or taste:<topic token>:<+|-> for taste_hit.
+string Function PublicPole(string asPole) global
+    if StringUtil.Find(asPole, "taste:") == 0
+        string rest = StringUtil.Substring(asPole, 6)
+        int colon = StringUtil.Find(rest, ":")
+        if colon <= 0
+            return ""
+        endif
+        return "taste:" + RotM_Derive.TopicToken(StringUtil.Substring(rest, 0, colon)) + StringUtil.Substring(rest, colon)
+    endif
+    return RotM_Derive.PoleToken(asPole)
+EndFunction
+
+; Public form of a pool: p:<pole>, c:<pole>+<pole>, t:<topic>:<+|->, each in tokens.
+string Function PublicPool(string asPool) global
+    string kind = StringUtil.Substring(asPool, 0, 2)
+    string rest = StringUtil.Substring(asPool, 2)
+    if kind == "p:"
+        return "p:" + RotM_Derive.PoleToken(rest)
+    elseif kind == "c:"
+        int plus = StringUtil.Find(rest, "+")
+        if plus <= 0
+            return ""
+        endif
+        return "c:" + RotM_Derive.PoleToken(StringUtil.Substring(rest, 0, plus)) + "+" + RotM_Derive.PoleToken(StringUtil.Substring(rest, plus + 1))
+    elseif kind == "t:"
+        int colon = StringUtil.Find(rest, ":")
+        if colon <= 0
+            return ""
+        endif
+        return "t:" + RotM_Derive.TopicToken(StringUtil.Substring(rest, 0, colon)) + StringUtil.Substring(rest, colon)
+    endif
+    return ""
+EndFunction
+
+; Sends RotM_TalkTrigger: (Form follower, string trigger, string trait, string pool). A receiver
+; declares exactly these four parameters, in this order.
+bool Function SendTalkTrigger(Actor akSpeaker, string asTrigger, string asPole, string asPool) global
+    int handle = ModEvent.Create(GetTalkTriggerEvent())
+    if !handle
+        return false
+    endif
+    ModEvent.PushForm(handle, akSpeaker)
+    ModEvent.PushString(handle, asTrigger)
+    ModEvent.PushString(handle, PublicPole(asPole))
+    ModEvent.PushString(handle, PublicPool(asPool))
+    return ModEvent.Send(handle)
 EndFunction
 
 Function Remember(Actor akSpeaker, string asSid, string asPole, string asTrigger, float afNow) global
@@ -589,6 +710,8 @@ Function Speak(Actor akSpeaker, int aiStep, string asPole, string asPool, string
     string sid = RotM_Derive.GetStableIdentity(akSpeaker)
     Remember(akSpeaker, sid, asPole, asTrigger, afNow)
     Debug.Trace("RotM_Talk: talk trigger=" + asTrigger + " step=" + aiStep + " pole=" + asPole + " follower=" + sid + " pool=" + asPool + " row=" + row)
+    bool sent = SendTalkTrigger(akSpeaker, asTrigger, asPole, asPool)
+    Debug.Trace("RotM_Talk: talk event name=" + GetTalkTriggerEvent() + " trigger=" + asTrigger + " trait=" + PublicPole(asPole) + " pool=" + PublicPool(asPool) + " follower=" + sid + " delegated" + RotM_Panel.LogBool(IsVoiceDelegated()) + " sent" + RotM_Panel.LogBool(sent))
 EndFunction
 
 ; ---- the entry points ----
@@ -596,6 +719,10 @@ EndFunction
 ; An event happened at asTrigger. akActor is the follower that ACTED (loot, buy, ...), None for an
 ; ambient event. One follower speaks, by D-38 and D-39.
 Function Request(string asTrigger, Actor akActor = None) global
+    if !RotM_Config.IsTalkOn()
+        SkipLine("off", asTrigger)
+        return
+    endif
     float now = Utility.GetCurrentGameTime()
     if IsGroupCooling(asTrigger, now)
         SkipLine("cooldown", asTrigger)
@@ -700,6 +827,10 @@ EndFunction
 ; Same cooldown rule as every other trigger (the trigger is taste_hit).
 Function RequestTaste(Actor akFollower, string asTopic, int aiSign) global
     if akFollower == None
+        return
+    endif
+    if !RotM_Config.IsTalkOn()
+        SkipLine("off", "taste_hit")
         return
     endif
     string trig = "taste_hit"

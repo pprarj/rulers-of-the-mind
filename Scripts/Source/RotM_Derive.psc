@@ -537,6 +537,93 @@ int Function GetTopicCount() global
     return 8
 EndFunction
 
+; ---- Phase 12 E1 - public tokens (D123) ----
+; The public contract (RotM_API, the RotM_TalkTrigger event) names a pole and a topic by an
+; English token, index by index with GetPoleIds and GetTopicIds. The internal ids above do not
+; change: they are what the hash and the saved state use (D-37). Only the contract speaks tokens.
+string[] Function GetPoleTokens() global
+    string[] t = new string[20]
+    t[0] = "greedy"
+    t[1] = "detached"
+    t[2] = "honorable"
+    t[3] = "opportunist"
+    t[4] = "cautious"
+    t[5] = "reckless"
+    t[6] = "proud"
+    t[7] = "humble"
+    t[8] = "loyal"
+    t[9] = "fickle"
+    t[10] = "studious"
+    t[11] = "practical"
+    t[12] = "sociable"
+    t[13] = "aloof"
+    t[14] = "gluttonous"
+    t[15] = "frugal"
+    t[16] = "demanding"
+    t[17] = "flexible"
+    t[18] = "brave"
+    t[19] = "cowardly"
+    return t
+EndFunction
+
+string[] Function GetTopicTokens() global
+    string[] t = new string[8]
+    t[0] = "magic"
+    t[1] = "undead"
+    t[2] = "daedra"
+    t[3] = "dragons"
+    t[4] = "thalmor"
+    t[5] = "nobility"
+    t[6] = "drink"
+    t[7] = "animals"
+    return t
+EndFunction
+
+; Index of asValue in asList, -1 when absent (Papyrus string compare is case-insensitive).
+int Function IndexIn(string[] asList, string asValue) global
+    if asValue == ""
+        return -1
+    endif
+    int i = 0
+    while i < asList.Length
+        if asList[i] == asValue
+            return i
+        endif
+        i += 1
+    endWhile
+    return -1
+EndFunction
+
+; Token of an internal pole id; "" when asPole is not one of the 20.
+string Function PoleToken(string asPole) global
+    int i = IndexIn(GetPoleIds(), asPole)
+    if i < 0
+        return ""
+    endif
+    string[] tok = GetPoleTokens()
+    return tok[i]
+EndFunction
+
+; Internal pole id of a public token; "" when asToken is not one of the 20.
+string Function PoleIdFromToken(string asToken) global
+    int i = IndexIn(GetPoleTokens(), asToken)
+    if i < 0
+        return ""
+    endif
+    string[] ids = GetPoleIds()
+    return ids[i]
+EndFunction
+
+; Token of an internal topic id; "" when asTopic is not one of the 8.
+string Function TopicToken(string asTopic) global
+    int i = IndexIn(GetTopicIds(), asTopic)
+    if i < 0
+        return ""
+    endif
+    string[] tok = GetTopicTokens()
+    return tok[i]
+EndFunction
+
 int Function NextLcg(int cur) global
     return Math.LogicalAnd(cur * 1664525 + 1013904223, 0x7FFFFFFF)
 EndFunction
