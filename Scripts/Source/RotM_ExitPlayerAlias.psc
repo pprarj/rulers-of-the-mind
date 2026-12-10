@@ -38,6 +38,7 @@ EndEvent
 
 Event OnPlayerLoadGame()
     RegisterPanelEvents()
+    RotM_Panel.ResetWatchOnLoad(Self)
     RotM_Needs.Rearm(Self, "onplayerloadgame")
 EndEvent
 
@@ -50,6 +51,7 @@ Function RegisterPanelEvents()
     RegisterForModEvent(RotM_Panel.GetCloseEvent(), "OnPanelClose")
     RegisterForModEvent(RotM_Panel.GetLogEvent(), "OnPanelPageLog")
     RegisterForModEvent(RotM_Panel.GetDialogueEvent(), "OnOpenForDialogue")
+    RegisterForModEvent(RotM_Panel.GetBuildEvent(), "OnBuildForDialogue")
 EndFunction
 
 Event OnPanelViewReady(string eventName, string strArg, float numArg, Form sender)
@@ -64,6 +66,13 @@ EndEvent
 
 Event OnPanelClose(string eventName, string strArg, float numArg, Form sender)
     RotM_Panel.ClosePanel()
+EndEvent
+
+; Fase 11c E4 (D151): registered only from ShowPanel to ClosePanel (RotM_Panel.WatchDialogue).
+Event OnMenuOpen(string menuName)
+    if menuName == RotM_Panel.GetDialogueMenu()
+        RotM_Panel.OnDialogueMenuOpened()
+    endif
 EndEvent
 
 Event OnPanelPageLog(string eventName, string strArg, float numArg, Form sender)
@@ -88,8 +97,14 @@ Event OnOpenForDialogue(Form akSpeaker)
         waited += 1
     endwhile
     Debug.Trace("RotM_Panel: OnOpenForDialogue menu closed after waits=" + waited)
-    RotM_Panel.TryOpenForDialogue(akSpeaker as Actor)
+    ; Fase 11c E1 (D140): the JSON is built by OnBuildForDialogue meanwhile; show at once.
+    RotM_Panel.OpenAfterDialogue(akSpeaker as Actor)
     openingForDialogue = false
+EndEvent
+
+; Fase 11c E1 (D140): the builder thread, started together with OnOpenForDialogue.
+Event OnBuildForDialogue(Form akSpeaker)
+    RotM_Panel.BuildForDialogue(akSpeaker as Actor)
 EndEvent
 
 ; C3 E4 (D055): PO3_Events_Alias.psc l. 111-118, the player entering furniture.

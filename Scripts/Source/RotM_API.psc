@@ -20,7 +20,7 @@ Scriptname RotM_API Hidden
 ;   string the trigger (loot, loot_big, sell, sell_big, buy, buy_inn, buy_big, buy_cheap,
 ;          refuse_trade, leave, leave_crime, leave_hurt, study_done, taste_hit, city_enter,
 ;          city_enter_night, city_enter_city, city_enter_town, dragon_seen, combat_start,
-;          combat_start_hurt, combat_start_strong, rest_start)
+;          combat_start_hurt, combat_start_strong, rest_start, gift)
 ;   string the trait that spoke: a trait token, or taste:<topic>:<+|-> on taste_hit
 ;   string the pool of the line: p:<trait>, c:<trait>+<trait> (a conflict), or t:<topic>:<+|->
 ; Receive it with RegisterForModEvent("RotM_TalkTrigger", "<your handler>") on a form of your

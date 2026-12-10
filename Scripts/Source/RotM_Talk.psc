@@ -997,6 +997,8 @@ Function HandleLocationChange(Location akNew) global
     bool isCity = LocHasSkyrimKeyword(akNew, 0x00013168)
     bool isTown = LocHasSkyrimKeyword(akNew, 0x00013166)
     Request(ChildCity(isCity, isTown, GameHourOf(Utility.GetCurrentGameTime())))
+    ; Phase 12c E2 (D155): a city not yet announced is also a gift check.
+    RotM_Gift.CheckGift("city_enter")
 EndFunction
 
 ; A follower's combat state changed (0 out, 1 in combat, 2 searching): only the start counts.
@@ -1015,6 +1017,8 @@ EndFunction
 ; The player started to sleep or rest (the quest form's OnSleepStart).
 Function HandleRestStart() global
     Request("rest_start")
+    ; Phase 12c E2 (D155): the rest is also a gift check.
+    RotM_Gift.CheckGift("rest_start")
 EndFunction
 
 ; Once per load (RotM_Needs.Rearm): what feeds each ambient trigger, and whether the sleep hook is armed.

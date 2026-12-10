@@ -85,6 +85,170 @@ string Function GetKeyOpenSid() global
     return "RotM_panel_sid"
 EndFunction
 
+; ---- Fase 11c E4 (D151): a Dialogue Menu that opens over the panel closes the panel ----
+; D141 keeps the view from APPEARING over an open Dialogue Menu, but nothing covered a dialogue
+; that opens AFTER the show (forcegreet, or E between the show and the focus): the focused view
+; stayed on top and Esc did not reach the Dialogue Menu. From ShowPanel to ClosePanel the player
+; alias is registered for the Dialogue Menu (RegisterForMenu); OnMenuOpen closes the panel by the
+; ClosePanel path (focus released, hide) and writes `close reason=dialogue`. A dialogue that opens
+; BEFORE the show is still D141's (the open waits). 1 = the panel was closed since the last open
+; (ShowPanel resets it to 0): the page's next RotMPanelReady neither shows nor focuses it.
+string Function GetKeyClosed() global
+    return "RotM_panel_closed"
+EndFunction
+
+string Function GetDialogueMenu() global
+    return "Dialogue Menu"
+EndFunction
+
+; The player alias of the plugin quest (alias 0, RotM_ExitPlayerAlias): the only instance that can
+; hold a menu registration. None when the plugin or the quest is missing (D019: presence first).
+ReferenceAlias Function GetPlayerAlias() global
+    if !RotM_Derive.IsPluginPresent(RotM_Exit.GetPluginFile())
+        return None
+    endif
+    Quest q = Game.GetFormFromFile(RotM_Exit.GetExitQuestFormId(), RotM_Exit.GetPluginFile()) as Quest
+    if q == None
+        return None
+    endif
+    return q.GetAlias(RotM_Exit.GetPlayerAliasId()) as ReferenceAlias
+EndFunction
+
+Function WatchDialogue(bool abOn) global
+    ReferenceAlias a = GetPlayerAlias()
+    if a == None
+        LogMsg("dialogue watch on" + LogBool(abOn) + " skipped - no alias")
+        return
+    endif
+    if abOn
+        a.RegisterForMenu(GetDialogueMenu())
+    else
+        a.UnregisterForMenu(GetDialogueMenu())
+    endif
+    LogMsg("dialogue watch on" + LogBool(abOn))
+EndFunction
+
+; OnMenuOpen("Dialogue Menu") of the player alias.
+Function OnDialogueMenuOpened() global
+    if StorageUtil.GetIntValue(None, GetKeyClosed(), 1) == 1
+        LogMsg("dialogue opened - panel already closed, watch off")
+        WatchDialogue(false)
+        return
+    endif
+    bool visible = Lodestone.WebUIIsViewVisible(GetViewId())
+    int result = StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1)
+    if visible || result == 1
+        LogMsg("close reason=dialogue visible" + LogBool(visible) + " result=" + result)
+        ClosePanelFor("dialogue")
+        return
+    endif
+    if result == 0
+        LogMsg("dialogue opened - the open had failed, watch off")
+        StorageUtil.SetIntValue(None, GetKeyClosed(), 1)
+        WatchDialogue(false)
+        return
+    endif
+    ; Open still in progress (-1 or 2): ContinueOpen waits for the menu to close (D141).
+    LogMsg("dialogue opened before show - D141 wait holds result=" + result)
+EndFunction
+
+; OnPlayerLoadGame: no view survives a load, so the registration that the save kept is dropped.
+Function ResetWatchOnLoad(ReferenceAlias akAlias) global
+    StorageUtil.SetIntValue(None, GetKeyClosed(), 1)
+    if akAlias != None
+        akAlias.UnregisterForMenu(GetDialogueMenu())
+    endif
+EndFunction
+
+; ---- Fase 11c E1 (D140, D141): open from dialogue without the wait, and the timing line ----
+; Before: the INFO fragment asked for the panel, the alias waited for the Dialogue Menu to close
+; and only THEN built the JSON (six derivations, ~6 s in the 2026-11-27 round), so the view came
+; up seconds later, over the next conversation. Now the request starts two threads:
+;   RotM_BuildForDialogue  builds the JSON at once, while the menu is still open (BuildForDialogue)
+;   RotM_OpenForDialogue   waits for the menu to close and shows the view at once
+;                          (OpenAfterDialogue): the built JSON if it is ready, else a loading
+;                          payload that BuildForDialogue fills when it finishes (FillLoaded).
+; Order that keeps the two threads from missing each other: the opener marks "loading shown"
+; BEFORE it reads the built JSON; the builder stores the JSON BEFORE it reads the mark. Whatever
+; the interleaving, either the opener sees the JSON or the builder sees the mark (a double fill
+; is harmless: same payload).
+; Timing line, one per open, written when the full content is on screen:
+;   RotM_Panel: timing build=<ms> create=<ms> show=<ms> filled=<ms> wait=<ms> path=<p> loading=<b>
+; build = time to build the JSON; create/show/filled = from the moment the panel may appear (the
+; Dialogue Menu closed, or the direct call) to WebUICreateView, the first WebUIShow and the full
+; content; wait = how long the Dialogue Menu stayed open after the request (dialogue path only).
+
+string Function GetBuildEvent() global
+    return "RotM_BuildForDialogue"
+EndFunction
+
+string Function GetKeyBuiltJson() global
+    return "RotM_panel_built"
+EndFunction
+
+string Function GetKeyLoadingShown() global
+    return "RotM_panel_loading"
+EndFunction
+
+string Function GetKeyT(string asName) global
+    return "RotM_panel_t_" + asName
+EndFunction
+
+Function MarkTime(string asName) global
+    StorageUtil.SetFloatValue(None, GetKeyT(asName), Utility.GetCurrentRealTime())
+EndFunction
+
+int Function MsSince(string asFrom, string asTo) global
+    float a = StorageUtil.GetFloatValue(None, GetKeyT(asFrom), 0.0)
+    float b = StorageUtil.GetFloatValue(None, GetKeyT(asTo), 0.0)
+    if a <= 0.0 || b <= 0.0 || b < a
+        return -1
+    endif
+    return ((b - a) * 1000.0) as int
+EndFunction
+
+; Resets the timestamps of one open. t0 is the moment the panel may appear.
+Function ResetTiming(string asPath) global
+    StorageUtil.SetStringValue(None, GetKeyT("path"), asPath)
+    StorageUtil.SetFloatValue(None, GetKeyT("create"), 0.0)
+    StorageUtil.SetFloatValue(None, GetKeyT("show"), 0.0)
+    StorageUtil.SetFloatValue(None, GetKeyT("filled"), 0.0)
+EndFunction
+
+Function EmitTiming(bool abLoading) global
+    MarkTime("filled")
+    int build = StorageUtil.GetIntValue(None, GetKeyT("buildms"), -1)
+    string path = StorageUtil.GetStringValue(None, GetKeyT("path"), "direct")
+    int wait = -1
+    if path == "dialogue"
+        wait = MsSince("req", "t0")
+    endif
+    LogMsg("timing build=" + build + " create=" + MsSince("t0", "create") + " show=" + MsSince("t0", "show") + " filled=" + MsSince("t0", "filled") + " wait=" + wait + " path=" + path + " loading" + LogBool(abLoading))
+EndFunction
+
+string Function BuildLoadingJson(Actor akActor) global
+    string nm = ""
+    if akActor
+        nm = akActor.GetDisplayName()
+    endif
+    return "{\"title\":\"Rulers of the Mind\",\"subtitle\":\"" + EscapeJson(nm) + "\",\"loading\":true,\"empty\":true}"
+EndFunction
+
+bool Function IsLoadingJson(string asJson) global
+    return StringUtil.Find(asJson, "\"loading\":true") >= 0
+EndFunction
+
+; D141: never show the view over a Dialogue Menu. Waits (bounded, menu mode) for it to close;
+; false when it is still open after the bound.
+bool Function WaitDialogueClosed(int aiMaxWaits) global
+    int n = 0
+    while UI.IsMenuOpen("Dialogue Menu") && n < aiMaxWaits
+        Utility.WaitMenuMode(0.2)
+        n += 1
+    endwhile
+    return !UI.IsMenuOpen("Dialogue Menu")
+EndFunction
+
 ; ---- E2: trait config ----
 
 string Function GetTraitsVersionKey() global
@@ -585,6 +749,8 @@ string Function BuildPanelJson(Actor akActor, string titleOverride, string subti
     string hiddenStr = JsonBool(hasNoPers)
 
     string json = "{\"title\":\"" + titleEsc + "\",\"subtitle\":\"" + subtitleEsc + "\",\"stableId\":\"" + stableEsc + "\",\"fid\":\"" + fidHex + "\",\"isHousecarl\"" + isHStr + ",\"hasNoPersonality\"" + noPersStr + ",\"traitsHidden\"" + hiddenStr + ",\"traitsVersion\":" + ver + ",\"seed\":" + seed + ",\"traits\":" + traitsJson + "}"
+    ; Fase 11c E3 (D149): the page no longer shows ids, versions or seeds; they go to the log
+    LogMsg("panel meta sid=" + stableId + " housecarl" + LogBool(isH) + " noPersonality" + LogBool(hasNoPers) + " traitsVersion=" + ver + " seed=" + seed + " traits=" + poles.Length)
     return json
 EndFunction
 
@@ -782,9 +948,11 @@ string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string sub
     string studyFrag = RotM_Study.BuildStudySectionJson(akActor)
     ; Phase 10 E1 (D-40): taste and aversion, shown before and after recruiting (D-2)
     string tasteFrag = RotM_Taste.BuildTasteSectionJson(akActor)
+    ; Phase 12c E2 (D152, D153): the band and the last 5 causes, never a number
+    string approvalFrag = RotM_Relation.BuildApprovalSectionJson(akActor)
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
-    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + ",\"study\":" + studyFrag + ",\"taste\":" + tasteFrag + "}"
+    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + ",\"study\":" + studyFrag + ",\"taste\":" + tasteFrag + ",\"approval\":" + approvalFrag + "}"
     LogMsg("BuildPanelJsonE4 jsonLen=" + StringUtil.GetLength(ext))
     return ext
 EndFunction
@@ -809,7 +977,11 @@ bool Function TryOpenForActor(Actor akActor) global
         openSid = RotM_Derive.GetStableIdentity(akActor)
     endif
     StorageUtil.SetStringValue(None, GetKeyOpenSid(), openSid)
+    ResetTiming("direct")
+    MarkTime("t0")
     string payload = BuildPanelJsonE4(akActor, "", "")
+    MarkTime("built")
+    StorageUtil.SetIntValue(None, GetKeyT("buildms"), MsSince("t0", "built"))
     bool ok = ShowPanel(payload)
     string okStr = LogBool(ok)
     LogMsg("TryOpenForActor result ok" + okStr + " ak=" + name)
@@ -852,13 +1024,77 @@ Function RequestOpenForDialogue(Actor akSpeaker) global
     if akSpeaker
         name = akSpeaker.GetDisplayName()
     endif
+    ; D140: forget the last open's JSON and mark, then start the builder and the opener.
+    StorageUtil.SetStringValue(None, GetKeyBuiltJson(), "")
+    StorageUtil.SetIntValue(None, GetKeyLoadingShown(), 0)
+    StorageUtil.SetIntValue(None, GetKeyT("buildms"), -1)
+    ResetTiming("dialogue")
+    MarkTime("req")
+    int hb = ModEvent.Create(GetBuildEvent())
+    bool sentBuild = false
+    if hb
+        ModEvent.PushForm(hb, akSpeaker)
+        sentBuild = ModEvent.Send(hb)
+    endif
     int handle = ModEvent.Create(GetDialogueEvent())
     if handle
         ModEvent.PushForm(handle, akSpeaker)
         bool sent = ModEvent.Send(handle)
-        LogMsg("RequestOpenForDialogue speaker=" + name + " sent" + LogBool(sent))
+        LogMsg("RequestOpenForDialogue speaker=" + name + " sent" + LogBool(sent) + " build" + LogBool(sentBuild))
     else
         LogMsg("RequestOpenForDialogue speaker=" + name + " ModEvent.Create failed")
+    endif
+EndFunction
+
+; D140, builder thread (RotM_BuildForDialogue): runs while the Dialogue Menu is still open.
+Function BuildForDialogue(Actor akSpeaker) global
+    float t = Utility.GetCurrentRealTime()
+    if akSpeaker != None
+        StorageUtil.SetStringValue(None, GetKeyOpenSid(), RotM_Derive.GetStableIdentity(akSpeaker))
+    else
+        StorageUtil.SetStringValue(None, GetKeyOpenSid(), "none")
+    endif
+    string json = BuildPanelJsonE4(akSpeaker, "", "")
+    StorageUtil.SetIntValue(None, GetKeyT("buildms"), ((Utility.GetCurrentRealTime() - t) * 1000.0) as int)
+    StorageUtil.SetStringValue(None, GetKeyBuiltJson(), json)
+    bool loading = StorageUtil.GetIntValue(None, GetKeyLoadingShown(), 0) == 1
+    LogMsg("BuildForDialogue done ms=" + StorageUtil.GetIntValue(None, GetKeyT("buildms"), -1) + " loadingShown" + LogBool(loading))
+    if loading
+        FillLoaded(json)
+    endif
+EndFunction
+
+; D140, opener thread (RotM_OpenForDialogue, after the Dialogue Menu closed).
+bool Function OpenAfterDialogue(Actor akSpeaker) global
+    MarkTime("t0")
+    StorageUtil.SetIntValue(None, GetKeyLoadingShown(), 1)
+    string json = StorageUtil.GetStringValue(None, GetKeyBuiltJson(), "")
+    bool loading = (json == "")
+    if loading
+        json = BuildLoadingJson(akSpeaker)
+    else
+        StorageUtil.SetIntValue(None, GetKeyLoadingShown(), 0)
+    endif
+    LogMsg("OpenAfterDialogue loading" + LogBool(loading))
+    return ShowPanel(json)
+EndFunction
+
+; D140: the loading view is up (or on its way); replace its content when the open has finished.
+Function FillLoaded(string asJson) global
+    int n = 0
+    while StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1) != 1 && n < 50
+        Utility.WaitMenuMode(0.1)
+        n += 1
+    endwhile
+    if StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1) != 1
+        LogMsg("FillLoaded gave up - the open did not finish waits=" + n)
+        return
+    endif
+    StorageUtil.SetIntValue(None, GetKeyLoadingShown(), 0)
+    bool called = Lodestone.WebUICall(GetViewId(), "RotMPanelUpdate", asJson)
+    LogMsg("FillLoaded WebUICall ok" + LogBool(called) + " waits=" + n + " jsonLen=" + StringUtil.GetLength(asJson))
+    if called
+        EmitTiming(true)
     endif
 EndFunction
 
@@ -935,7 +1171,11 @@ bool Function ShowPanel(string json) global
     string viewId = GetViewId()
     StorageUtil.SetIntValue(None, GetKeyOpenResult(), -1)
     StorageUtil.SetStringValue(None, GetKeyPendingJson(), json)
+    ; D151: from here to ClosePanel, a Dialogue Menu that opens closes the panel.
+    StorageUtil.SetIntValue(None, GetKeyClosed(), 0)
+    WatchDialogue(true)
     bool created = Lodestone.WebUICreateView(viewId, GetViewPath())
+    MarkTime("create")
     LogMsg("WebUICreateView id=" + viewId + " path=" + GetViewPath() + " accepted" + LogBool(created))
     if !created
         return false
@@ -977,11 +1217,28 @@ bool Function ContinueOpen() global
     LogMsg("WebUIRegisterListener close" + LogBool(regClose) + " ready" + LogBool(regReady) + " log" + LogBool(regLog))
     bool called = Lodestone.WebUICall(viewId, "RotMPanelUpdate", json)
     LogMsg("WebUICall RotMPanelUpdate ok" + LogBool(called) + " jsonLen=" + StringUtil.GetLength(json))
+    ; D141: a Dialogue Menu reopened since the request (the next conversation) keeps the view hidden
+    ; until it closes; still open after ~10 s, the open is dropped.
+    if !WaitDialogueClosed(50)
+        LogMsg("WebUIShow refused - Dialogue Menu open")
+        StorageUtil.SetIntValue(None, GetKeyOpenResult(), 0)
+        return false
+    endif
     bool shown = Lodestone.WebUIShow(viewId)
+    MarkTime("show")
     LogMsg("WebUIShow ok" + LogBool(shown) + " json=" + json)
     bool opened = called && shown
     if opened
         StorageUtil.SetIntValue(None, GetKeyOpenResult(), 1)
+        if !IsLoadingJson(json)
+            EmitTiming(false)
+        endif
+        ; D151: a Dialogue Menu that opened between the wait and the show (its OnMenuOpen saw the
+        ; open still in progress) closes the panel here.
+        if UI.IsMenuOpen(GetDialogueMenu())
+            LogMsg("close reason=dialogue after show")
+            ClosePanelFor("dialogue")
+        endif
     else
         StorageUtil.SetIntValue(None, GetKeyOpenResult(), 0)
     endif
@@ -991,14 +1248,31 @@ EndFunction
 ; The page drew (RotMPanelReady): only now ask for the mouse and keyboard.
 Function OnPageReady() global
     string viewId = GetViewId()
+    ; D151: closed since the open (Close button, or a Dialogue Menu over it): the page signals after
+    ; every update, and that signal must not bring the panel back.
+    if StorageUtil.GetIntValue(None, GetKeyClosed(), 0) == 1
+        LogMsg("page ready after close - no show, no focus")
+        return
+    endif
     if !Lodestone.WebUIIsViewVisible(viewId)
         ; The page signals after its first draw, which can be before ContinueOpen's WebUIShow
-        ; takes effect. The open was asked for, so show it here rather than skip the focus.
+        ; takes effect. The open was asked for, so show it here rather than skip the focus -
+        ; unless a Dialogue Menu is open (D141): ContinueOpen shows it when that closes.
+        if UI.IsMenuOpen("Dialogue Menu")
+            LogMsg("page ready but Dialogue Menu open - no show, no focus")
+            return
+        endif
         bool shownNow = Lodestone.WebUIShow(viewId)
         LogMsg("page ready but view hidden - WebUIShow" + LogBool(shownNow))
         if !shownNow
             return
         endif
+    endif
+    ; D151: a Dialogue Menu opened between the show and the focus (E pressed): close, do not focus.
+    if UI.IsMenuOpen(GetDialogueMenu())
+        LogMsg("close reason=dialogue before focus")
+        ClosePanelFor("dialogue")
+        return
     endif
     bool asked = Lodestone.WebUIFocusView(viewId)
     LogMsg("WebUIFocusView accepted" + LogBool(asked) + " focused" + LogBool(Lodestone.WebUIIsViewFocused(viewId)))
@@ -1006,11 +1280,19 @@ EndFunction
 
 ; The Close button: give the mouse and keyboard back, then hide.
 Function ClosePanel() global
+    ClosePanelFor("button")
+EndFunction
+
+; asReason: button (the page's Close) or dialogue (D151). The line keeps the earlier prefix
+; `close id=<sid> hidden=<b> focusReleased=<b>` and adds the reason at the end.
+Function ClosePanelFor(string asReason) global
     string viewId = GetViewId()
     string sid = StorageUtil.GetStringValue(None, GetKeyOpenSid(), "none")
+    StorageUtil.SetIntValue(None, GetKeyClosed(), 1)
     bool released = Lodestone.WebUIClearFocus(viewId)
     bool hidden = Lodestone.WebUIHide(viewId)
-    LogMsg("close id=" + sid + " hidden" + LogBool(hidden) + " focusReleased" + LogBool(released))
+    LogMsg("close id=" + sid + " hidden" + LogBool(hidden) + " focusReleased" + LogBool(released) + " reason=" + asReason)
+    WatchDialogue(false)
 EndFunction
 
 ; Hide panel without destroying it. Safe to call when no backend or view not visible.

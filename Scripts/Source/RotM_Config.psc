@@ -11,7 +11,7 @@ Scriptname RotM_Config Hidden
 ; Observable (Papyrus.0.log; written with Debug.Trace on purpose, never through the log gate):
 ;   RotM_Config: set <name>=<value> by=<who>
 ;   RotM_Config: state talk=<b> voice=<b> cooldown=<pct> log=<b> shop=<b> craft=<b> study=<b> needs=<b>
-;                approval=<pct> exit=<n>
+;                approval=<pct> exit=<n> gift=<b> giftmin=<n>
 ;   RotM_Config: reset all
 
 string Function GetModVersion() global
@@ -92,8 +92,17 @@ int Function GetExitThresholdValue() global
     return GetInt("exit", -80)
 EndFunction
 
+; Phase 12c E2 (D155): followers give gifts (on by default) and the effective approval they need.
+bool Function IsGiftOn() global
+    return GetFlag("gift")
+EndFunction
+
+int Function GetGiftMinApproval() global
+    return GetInt("giftmin", 50)
+EndFunction
+
 Function ResetAll() global
-    string[] names = Utility.CreateStringArray(10)
+    string[] names = Utility.CreateStringArray(12)
     names[0] = "talk"
     names[1] = "voice"
     names[2] = "log"
@@ -104,6 +113,8 @@ Function ResetAll() global
     names[7] = "cooldown"
     names[8] = "approval"
     names[9] = "exit"
+    names[10] = "gift"
+    names[11] = "giftmin"
     int i = 0
     while i < names.Length
         StorageUtil.UnsetIntValue(None, Key(names[i]))
@@ -113,5 +124,5 @@ Function ResetAll() global
 EndFunction
 
 Function TraceState() global
-    Debug.Trace("RotM_Config: state talk" + RotM_Panel.LogBool(IsTalkOn()) + " voice" + RotM_Panel.LogBool(IsVoiceOn()) + " cooldown=" + GetCooldownPct() + " log" + RotM_Panel.LogBool(IsLogOn()) + " shop" + RotM_Panel.LogBool(IsShopOn()) + " craft" + RotM_Panel.LogBool(IsCraftOn()) + " study" + RotM_Panel.LogBool(IsStudyOn()) + " needs" + RotM_Panel.LogBool(IsNeedsOn()) + " approval=" + GetApprovalPct() + " exit=" + GetExitThresholdValue())
+    Debug.Trace("RotM_Config: state talk" + RotM_Panel.LogBool(IsTalkOn()) + " voice" + RotM_Panel.LogBool(IsVoiceOn()) + " cooldown=" + GetCooldownPct() + " log" + RotM_Panel.LogBool(IsLogOn()) + " shop" + RotM_Panel.LogBool(IsShopOn()) + " craft" + RotM_Panel.LogBool(IsCraftOn()) + " study" + RotM_Panel.LogBool(IsStudyOn()) + " needs" + RotM_Panel.LogBool(IsNeedsOn()) + " approval=" + GetApprovalPct() + " exit=" + GetExitThresholdValue() + " gift" + RotM_Panel.LogBool(IsGiftOn()) + " giftmin=" + GetGiftMinApproval())
 EndFunction

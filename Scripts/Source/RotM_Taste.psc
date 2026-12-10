@@ -150,13 +150,14 @@ bool Function InCooldown(string asSid, string asTopic) global
     return false
 EndFunction
 
-Function ApplyHit(Actor akFollower, string asTopic, string asCause) global
+; True when the hit reached the follower (approval changed), false when it was skipped.
+bool Function ApplyHit(Actor akFollower, string asTopic, string asCause) global
     if akFollower == None
-        return
+        return false
     endif
     string[] topics = GetTopicsFor(akFollower)
     if topics.Length < 2
-        return
+        return false
     endif
     int sign = 0
     string signStr = ""
@@ -168,25 +169,29 @@ Function ApplyHit(Actor akFollower, string asTopic, string asCause) global
         signStr = "-"
     endif
     if sign == 0
-        return
+        return false
     endif
     string sid = RotM_Derive.GetStableIdentity(akFollower)
     if InCooldown(sid, asTopic)
         Debug.Trace("RotM_Taste: taste skip follower=" + sid + " topic=" + asTopic + " reason=cooldown")
-        return
+        return false
     endif
     int delta = GetHitDelta()
-    ; Approval only (D-40 point 3): ModApprovalWithReasonByStableId, never CheckExitByApproval.
-    RotM_Approval.ModApprovalWithReasonByStableId(sid, sign * delta, "taste:" + asTopic)
+    ; Approval only (D-40 point 3): never CheckExitByApproval. Phase 12c E2: through the actor, so a
+    ; taste that moves the band shows the band notice (D154); the taste itself has none.
+    RotM_Approval.ModApprovalWithReason(akFollower, sign * delta, "taste:" + asTopic)
     Debug.Trace("RotM_Taste: taste hit follower=" + sid + " topic=" + asTopic + " sign=" + signStr + " delta=" + delta + " cause=" + asCause)
     RotM_Talk.RequestTaste(akFollower, asTopic, sign)
+    return true
 EndFunction
 
 Function ApplyHitToFollowers(string asTopic, string asCause) global
     Actor[] followers = RotM_Follower.GetFollowers()
     int i = 0
     while i < followers.Length
-        ApplyHit(followers[i], asTopic, asCause)
+        if ApplyHit(followers[i], asTopic, asCause)
+            RotM_PlayerTalk.MarkShared(followers[i], "taste:" + asTopic)
+        endif
         i += 1
     endWhile
 EndFunction

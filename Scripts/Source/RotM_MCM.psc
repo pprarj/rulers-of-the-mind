@@ -104,6 +104,10 @@ Function DrawApproval()
     AddHeaderOption("")
     AddSliderOptionST("ApprovalScale", "Size of favor and crime changes", RotM_Config.GetApprovalPct() as float, "{0}%")
     AddSliderOptionST("ExitThreshold", "A follower leaves at or below", RotM_Config.GetExitThresholdValue() as float, "{0}")
+    AddHeaderOption("Gifts")
+    AddHeaderOption("")
+    AddToggleOptionST("GiftOn", "Followers give gifts", RotM_Config.IsGiftOn())
+    AddSliderOptionST("GiftMin", "Approval needed for a gift", RotM_Config.GetGiftMinApproval() as float, "{0}")
 EndFunction
 
 Function DrawInfo()
@@ -328,6 +332,41 @@ State ExitThreshold
     EndEvent
     Event OnHighlightST()
         SetInfoText("Applies from the next drop in approval: nobody is checked at the moment you change it. A higher number (closer to 0) makes followers leave sooner. A housecarl never leaves.")
+    EndEvent
+EndState
+
+State GiftOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsGiftOn()
+        RotM_Config.SetFlag("gift", v)
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("gift", true)
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("A follower who thinks highly of you sometimes gives you something when you rest or reach a new city, paid from the gold they earned. Only the detached and the studious give.")
+    EndEvent
+EndState
+
+State GiftMin
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetGiftMinApproval() as float)
+        SetSliderDialogDefaultValue(50.0)
+        SetSliderDialogRange(20.0, 100.0)
+        SetSliderDialogInterval(5.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("giftmin", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("giftmin", 50)
+        SetSliderOptionValueST(50.0, "{0}")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("How much a follower must approve of you before giving a gift. 50 is the Devoted band.")
     EndEvent
 EndState
 

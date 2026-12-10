@@ -773,8 +773,132 @@ Function HandleBleedout(Actor akActor) global
     if !prot || !isF
         return
     endif
+    ; Phase 12c E1 (D147): probe of the "help" case B (player in combat and near at the fall).
+    RotM_Relation.LogBleedEnter(akActor)
     int now = RotM_Approval.ModApprovalWithReason(akActor, GetBleedoutDelta(), GetBleedoutReason())
+    ; Phase 12c E2 (D156): the fall stays open for the help of the player. Phase 12c E4 (D161): it
+    ; closes on the help, or on the first heal after the follower got up on its own.
+    StorageUtil.SetIntValue(None, GetKeyBleedOpen() + sid, 1)
+    StorageUtil.UnsetFloatValue(None, GetKeyBleedUp() + sid)
+    Debug.Trace("RotM_Exit: bleedout cost sid=" + sid + " helped=0 delta=" + GetBleedoutDelta())
     CheckExitByApproval(akActor, now, GetBleedoutReason())
+EndFunction
+
+; ---- Phase 12c E2 - the help at the fall (D156, case A of D147) ----
+
+string Function GetKeyBleedOpen() global
+    return "RotM_bleed_open_"
+EndFunction
+
+int Function GetBleedHelpDelta() global
+    return 20
+EndFunction
+
+string Function GetBleedHelpReason() global
+    return "bleedout_help"
+EndFunction
+
+; A heal of the player on a follower whose fall is still open: +20 back (net -10 with the -30 of
+; the fall), once per fall, with no notice of its own (the band notice still shows if it moves).
+Function HandleBleedHelp(Actor akActor) global
+    if akActor == None
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == "" || StorageUtil.GetIntValue(None, GetKeyBleedOpen() + sid, 0) != 1
+        return
+    endif
+    if !RotM_Follower.IsFollower(akActor)
+        return
+    endif
+    StorageUtil.UnsetIntValue(None, GetKeyBleedOpen() + sid)
+    RotM_Approval.ModApprovalWithReason(akActor, GetBleedHelpDelta(), GetBleedHelpReason())
+    RotM_Relation.SetHelpedBleed(sid, Utility.GetCurrentGameTime())
+    Debug.Trace("RotM_Exit: bleedout help sid=" + sid + " helped=1 delta=" + GetBleedHelpDelta())
+EndFunction
+
+; ---- Phase 12c E4 - the bleedout watch and the heal that lifts the follower (D161) ----
+
+int Function GetWatchSpellFormId() global
+    return 0x811
+EndFunction
+
+Spell Function GetWatchSpell() global
+    return Game.GetFormFromFile(GetWatchSpellFormId(), GetPluginFile()) as Spell
+EndFunction
+
+; Real time (Utility.GetCurrentRealTime) at which the watch saw the follower get up.
+string Function GetKeyBleedUp() global
+    return "RotM_bleed_up_"
+EndFunction
+
+; Seconds after the watch saw the follower up in which a heal of the player still counts as the
+; heal that lifted it: the heal reaches Papyrus after the engine applied it, and the engine may
+; already have ended the fall (IsBleedingOut false inside the event).
+float Function GetBleedHelpGraceSeconds() global
+    return 3.0
+EndFunction
+
+; Receiver of RotM_BleedWatch: abDown true when the follower falls, false when it is up again.
+Function HandleBleedWatch(Actor akActor, bool abDown) global
+    if akActor == None
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == ""
+        return
+    endif
+    if abDown
+        StorageUtil.UnsetFloatValue(None, GetKeyBleedUp() + sid)
+    else
+        StorageUtil.SetFloatValue(None, GetKeyBleedUp() + sid, Utility.GetCurrentRealTime())
+    endif
+    Debug.Trace("RotM_Exit: bleedout watch sid=" + sid + " down" + RotM_Panel.LogBool(abDown) + " open=" + StorageUtil.GetIntValue(None, GetKeyBleedOpen() + sid, 0))
+EndFunction
+
+; Seconds since the watch saw the follower up; -1.0 when it did not (still down, or no watch).
+float Function GetSecondsSinceUp(string asSid) global
+    float up = StorageUtil.GetFloatValue(None, GetKeyBleedUp() + asSid, -1.0)
+    if up < 0.0
+        return -1.0
+    endif
+    float secs = Utility.GetCurrentRealTime() - up
+    if secs < 0.0
+        ; the real-time clock restarts with the game: a stamp from an earlier session is old
+        return 9999.0
+    endif
+    return secs
+EndFunction
+
+; A heal of the player (MagicRestoreHealth) on the tracked follower whose fall is open. It is the
+; help when the follower is still down, when the watch has not seen it up yet, or when it got up at
+; most GetBleedHelpGraceSeconds() ago (the heal that lifted it). Later than that it got up on its
+; own: the fall closes without help. One help per fall: HandleBleedHelp closes the fall.
+Function HandlePlayerHeal(Actor akActor, bool abBleeding) global
+    if akActor == None
+        return
+    endif
+    string sid = RotM_Derive.GetStableIdentity(akActor)
+    if sid == "" || StorageUtil.GetIntValue(None, GetKeyBleedOpen() + sid, 0) != 1
+        return
+    endif
+    float secs = GetSecondsSinceUp(sid)
+    if abBleeding || secs < 0.0 || secs <= GetBleedHelpGraceSeconds()
+        HandleBleedHelp(akActor)
+        return
+    endif
+    StorageUtil.UnsetIntValue(None, GetKeyBleedOpen() + sid)
+    Debug.Trace("RotM_Exit: bleedout help refused sid=" + sid + " reason=up_alone secs=" + (secs as int))
+EndFunction
+
+; Gives the watch ability to the tracked follower once (D161).
+Function GiveBleedWatch(Actor akActor) global
+    Spell sp = GetWatchSpell()
+    if akActor == None || sp == None || akActor.HasSpell(sp)
+        return
+    endif
+    bool ok = akActor.AddSpell(sp, false)
+    Debug.Trace("RotM_Exit: bleedout watch given sid=" + RotM_Derive.GetStableIdentity(akActor) + " ok" + RotM_Panel.LogBool(ok))
 EndFunction
 
 ; Alias 1 ("Follower") receives the OnEnterBleedout of the protected one: the alias is filled
@@ -794,10 +918,15 @@ Function TrackFollowers(Actor[] akFollowers) global
     if cur != None
         while i < akFollowers.Length
             if akFollowers[i] == cur
+                GiveBleedWatch(cur)
                 return
             endif
             i += 1
         endWhile
+        Spell sp = GetWatchSpell()
+        if sp != None
+            cur.RemoveSpell(sp)
+        endif
         fa.Clear()
         Debug.Trace("RotM_Exit: bleedout tracking cleared")
     endif
@@ -809,6 +938,7 @@ Function TrackFollowers(Actor[] akFollowers) global
             if ab != None && (ab.IsProtected() || ab.IsEssential())
                 fa.ForceRefTo(a)
                 Debug.Trace("RotM_Exit: bleedout tracking sid=" + RotM_Derive.GetStableIdentity(a))
+                GiveBleedWatch(a)
                 return
             endif
         endif
@@ -818,6 +948,12 @@ EndFunction
 
 Event OnEnterBleedout()
     HandleBleedout(GetActorReference())
+EndEvent
+
+; Phase 12c E1 (D147): probe of the "help" case A (the player heals the fallen follower).
+; The body returns at once unless the caster is the player.
+Event OnMagicEffectApply(ObjectReference akCaster, MagicEffect akEffect)
+    RotM_Relation.HandleMagicOnFollower(GetActorReference(), akCaster, akEffect)
 EndEvent
 
 ; ============================================================

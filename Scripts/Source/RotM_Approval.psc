@@ -142,12 +142,22 @@ EndFunction
 ; Variant with the cause of the change. One line per change (C3 E1, D052):
 ;   RotM_Approval: <sid> delta=<n> cause=<event> now=<n>
 int Function ModApprovalWithReasonByStableId(string stableId, int delta, string reason) global
+    return ModApprovalWithReasonCore(stableId, delta, reason, None)
+EndFunction
+
+; Phase 12c E2 (D152, D154): with the actor known, the change also checks the band and shows the
+; notice (RotM_Relation.AfterApprovalChange); with None (a caller that only has the id) it does not.
+int Function ModApprovalWithReasonCore(string stableId, int delta, string reason, Actor akActor) global
     if stableId == ""
         Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " cause=" + reason + " now=0 (empty sid)")
         return 0
     endif
+    int before = GetApprovalByStableId(stableId)
     int next = AdjustApprovalByStableId(stableId, delta)
     Debug.Trace("RotM_Approval: " + stableId + " delta=" + delta + " cause=" + reason + " now=" + next)
+    ; Phase 12c E1 (D143): the last 5 causes, for the panel of E2.
+    RotM_Relation.PushCause(stableId, delta, reason)
+    RotM_Relation.AfterApprovalChange(akActor, stableId, before, next, reason)
     return next
 EndFunction
 
@@ -161,7 +171,7 @@ int Function ModApprovalWithReason(Actor akActor, int delta, string reason) glob
         Debug.Trace("RotM_Approval: None delta=" + delta + " cause=" + reason + " now=0 (no sid)")
         return 0
     endif
-    return ModApprovalWithReasonByStableId(sid, delta, reason)
+    return ModApprovalWithReasonCore(sid, delta, reason, akActor)
 EndFunction
 
 ; ---- helpers ----
@@ -282,6 +292,9 @@ Function ApplyApprovalDeltaToFollowers(int delta, string reason) global
             int now = ModApprovalWithReason(a, delta, reason)
             if delta < 0
                 RotM_Exit.CheckExitByApproval(a, now, reason)
+            endif
+            if delta != 0
+                RotM_PlayerTalk.MarkShared(a, reason)
             endif
         endif
         i += 1

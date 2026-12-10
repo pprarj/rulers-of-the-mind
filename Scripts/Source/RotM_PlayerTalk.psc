@@ -18,6 +18,13 @@ Scriptname RotM_PlayerTalk Hidden
 ;   RotM_PlayerTalk entry follower=<sid> poles=<a|b|c> last=<pole|none> pole=<p> rank=<i>
 ;   RotM_PlayerTalk entry skip reason=<no_faction|no_traits|no_actor> follower=<sid>
 ;   RotM_PlayerTalk info=<pole index>:<conv> pole=<p> follower=<sid> rank=<i>   (one per answer played, D117)
+;   RotM_PlayerTalk shared on follower=<sid> reason=<reason>                     (D142)
+;   RotM_PlayerTalk shared off follower=<sid>                                    (D142)
+;
+; THE SHARED MARK (D142): conversation 3 ("What do you think of what we did?") asks for a lived event.
+; Its 20 answers also need GetFactionRank(RotM_SharedFaction) >= 1. MarkShared sets rank 1 when an
+; approval change or a taste hit reaches the follower (RotM_Approval.ApplyApprovalDeltaToFollowers,
+; RotM_Taste.ApplyHitToFollowers); Said clears it when a conversation 3 answer plays.
 
 int Function GetFactionLocalId() global
     return 0xF00
@@ -29,6 +36,50 @@ Faction Function GetPoleFaction() global
         return None
     endif
     return Game.GetFormFromFile(GetFactionLocalId(), plugin) as Faction
+EndFunction
+
+int Function GetSharedFactionLocalId() global
+    return 0xF4E
+EndFunction
+
+int Function GetSharedConv() global
+    return 3
+EndFunction
+
+Faction Function GetSharedFaction() global
+    string plugin = RotM_Derive.GetSelfPluginName()
+    if !RotM_Derive.IsPluginPresent(plugin)
+        return None
+    endif
+    return Game.GetFormFromFile(GetSharedFactionLocalId(), plugin) as Faction
+EndFunction
+
+; A shared event reached this follower: conversation 3 can show (D142).
+Function MarkShared(Actor akFollower, string asReason) global
+    if akFollower == None
+        return
+    endif
+    Faction f = GetSharedFaction()
+    if f == None
+        return
+    endif
+    if akFollower.GetFactionRank(f) < 1
+        akFollower.SetFactionRank(f, 1)
+        Debug.Trace("RotM_PlayerTalk shared on follower=" + RotM_Derive.GetStableIdentity(akFollower) + " reason=" + asReason)
+    endif
+EndFunction
+
+; A conversation 3 answer played: the mark goes out until the next shared event (D142).
+Function ClearShared(Actor akFollower) global
+    if akFollower == None
+        return
+    endif
+    Faction f = GetSharedFaction()
+    if f == None
+        return
+    endif
+    akFollower.RemoveFromFaction(f)
+    Debug.Trace("RotM_PlayerTalk shared off follower=" + RotM_Derive.GetStableIdentity(akFollower))
 EndFunction
 
 ; Index of a pole id in the table order (0-19), -1 when it is not one.
@@ -94,4 +145,7 @@ Function Said(ObjectReference akSpeakerRef, int aiPole, int aiConv) global
         pole = ids[aiPole]
     endif
     Debug.Trace("RotM_PlayerTalk info=" + aiPole + ":" + aiConv + " pole=" + pole + " follower=" + sid + " rank=" + rank)
+    if aiConv == GetSharedConv()
+        ClearShared(a)
+    endif
 EndFunction

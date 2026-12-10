@@ -475,6 +475,8 @@ Function SyncRoster(Actor[] akFollowers) global
             StorageUtil.StringListAdd(None, rosterKey, sid, false)
             StorageUtil.SetFloatValue(None, GetKeyLast() + sid, now)
             Debug.Trace("RotM_Needs: roster joined sid=" + sid)
+            ; Phase 12c E1 (D148): the vanilla rank, read once per join; never written.
+            RotM_Relation.LogRankOne(akFollowers[i], "join")
         endif
         i += 1
     endWhile

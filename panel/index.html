@@ -12,180 +12,175 @@
   The view path passed to WebUICreateView is "RulersOfTheMind/index.html" for both.
   Papyrus delivers the payload to window.RotMPanelUpdate(json); the page calls back
   RotMPanelReady (after it has drawn), RotMPanelClose and RotMPanelLog.
+
+  Look (D149): a stone slab with three faces - Nature, Bond, Kit - behind a sliding pill, fixed
+  height, the approval band beside the name. Each trait on the Nature face carries a small
+  constellation cut into the stone (a dark groove with a lit lower lip), one sign per trait id.
+  Only what a player reads is drawn: ids, versions, seeds and exit counters stay in the payload
+  and in the Papyrus log, never on the page (D149). The Bond face is the reserved place of the
+  approval block; until the payload carries it, the face says there is nothing yet.
+  CSS kept to what the Ultralight builds of Prisma and Magelight draw: transform, opacity and
+  stroke-dashoffset transitions, @keyframes, inset box-shadow, inline SVG with plain strokes;
+  the entrance is a class set on the next frame (no @starting-style), no backdrop-filter, no
+  hover media guard.
 -->
 <style>
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    overflow: hidden;
-  }
-  body {
-    font-family: Georgia, "Times New Roman", serif;
-    color: #e8e2d0;
-    cursor: default;
-  }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: transparent; }
+  body { font-family: Constantia, Georgia, "Times New Roman", serif; cursor: default; }
+
   #panel {
-    position: absolute;
-    top: 48px;
-    left: 48px;
-    width: 400px;
-    padding: 14px 16px;
-    background: rgba(12, 12, 14, 0.76);
-    border: 1px solid rgba(200, 180, 130, 0.38);
-    border-radius: 3px;
-    opacity: 0;
-    transition: opacity 180ms ease-out;
-  }
-  #panel.ready {
-    opacity: 1;
-  }
-  #title {
-    font-size: 12px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: rgba(200, 180, 130, 0.8);
+    position: absolute; top: 48px; left: 48px;
+    width: 430px; max-height: calc(100vh - 96px);
+    display: flex; flex-direction: column;
+    color: #d9d6cc;
+    background:
+      radial-gradient(ellipse at 0% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
+      repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.012) 0 2px, transparent 2px 7px),
+      linear-gradient(180deg, #262823 0%, #1a1b18 100%);
+    border-radius: 4px;
+    box-shadow: 0 20px 46px rgba(0, 0, 0, 0.62), 0 0 0 1px #0c0c0b, inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+    opacity: 0; transform: translateX(-10px) scale(0.99);
+    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
     user-select: none;
   }
-  #subtitle {
-    margin-top: 6px;
-    font-size: 14px;
-    line-height: 1.35;
-    color: rgba(232, 226, 208, 0.92);
-    user-select: none;
-  }
-  #traits {
-    margin-top: 12px;
-    border-top: 1px solid rgba(200, 180, 130, 0.22);
-    padding-top: 10px;
-    display: none;
-  }
-  #traits.visible {
-    display: block;
-  }
-  #stats {
-    margin-top: 10px;
-    border-top: 1px solid rgba(200, 180, 130, 0.18);
-    padding-top: 8px;
-    display: none;
-    font-size: 11px;
-    line-height: 1.4;
-    color: rgba(232, 226, 208, 0.82);
-  }
-  #stats.visible {
-    display: block;
-  }
-  #stats.omitted {
-    display: block;
-    color: rgba(200, 180, 130, 0.55);
-    font-style: italic;
-  }
-  #traitsHeader {
-    font-size: 10px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: rgba(200, 180, 130, 0.7);
-    margin-bottom: 8px;
-  }
-  #traitsMeta {
-    font-size: 10px;
-    color: rgba(232, 226, 208, 0.55);
-    margin-bottom: 8px;
-    line-height: 1.3;
-  }
-  .trait {
-    margin-bottom: 8px;
-    padding: 6px 8px;
-    background: rgba(200, 180, 130, 0.08);
-    border: 1px solid rgba(200, 180, 130, 0.18);
-    border-radius: 2px;
-  }
-  .trait:last-child {
-    margin-bottom: 0;
-  }
-  .traitId {
-    font-size: 12px;
-    font-weight: bold;
-    letter-spacing: 0.04em;
-    color: #e8e2d0;
-  }
-  .traitWhat {
-    margin-top: 3px;
-    font-size: 11px;
-    line-height: 1.35;
-    color: rgba(232, 226, 208, 0.88);
-  }
-  .traitWhere {
-    margin-top: 3px;
-    font-size: 10px;
-    line-height: 1.3;
-    color: rgba(200, 180, 130, 0.68);
-    font-style: italic;
-  }
-  #sections {
-    margin-top: 10px;
-  }
-  .sec {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid rgba(200, 180, 130, 0.18);
-    font-size: 11px;
-    line-height: 1.4;
-    color: rgba(232, 226, 208, 0.86);
-  }
-  .secHead {
-    font-size: 10px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: rgba(200, 180, 130, 0.7);
-    margin-bottom: 4px;
-  }
-  .secLine {
-    margin-top: 2px;
-  }
+  #panel.open { opacity: 1; transform: none; }
+  #panel.tall { height: min(600px, calc(100vh - 96px)); }
+
+  header { padding: 16px 20px 12px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; }
+  .kicker { grid-column: 1 / -1; font: 10px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #8e8a7c; }
+  #name { margin: 0; font: 600 26px/1.1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.03em; text-transform: uppercase; color: #efe9da; overflow-wrap: anywhere; }
+  #band { flex-shrink: 0; margin-top: 3px; text-align: right; }
+  #band .w { font: 11px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #e0a85a; white-space: nowrap; }
+  #band .pips { display: flex; gap: 3px; justify-content: flex-end; margin-top: 5px; }
+  #band .pips i { width: 9px; height: 9px; transform: rotate(45deg); box-shadow: inset 0 0 0 1px rgba(224, 168, 90, 0.4); }
+  #band .pips i.on { background: #e0a85a; box-shadow: 0 0 6px rgba(224, 168, 90, 0.6); }
+  #runes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  #runes span { font: 11px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; padding: 5px 8px; color: #cfc9b8; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.05); background: rgba(0, 0, 0, 0.18); border-radius: 2px; }
+
+  /* tabs: a sliding pill */
+  #tabs { position: relative; display: flex; margin: 0 20px; padding: 3px; background: rgba(0, 0, 0, 0.3); border-radius: 3px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6); flex-shrink: 0; }
+  #tabs button { position: relative; z-index: 1; flex: 1; padding: 7px 4px; font: 11px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #8e8a7c; background: transparent; border: 0; cursor: pointer; transition: color 150ms ease-out; }
+  #tabs button:hover { color: #d9d6cc; }
+  #tabs button[aria-selected="true"] { color: #1a1b18; }
+  #pill { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 2px; background: #e0a85a; transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1), width 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+  /* Fase 11c E1 (D140): the view comes up before the content is built */
+  #status { display: none; padding: 18px 20px 22px; color: #8e8a7c; font-style: italic; }
+  #status.visible { display: block; }
+  #status .track { margin-top: 10px; height: 2px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+  #status .track i { display: block; width: 30%; height: 100%; background: #e0a85a; animation: sweep 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+  @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+
+  #body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 20px 6px; transition: opacity 150ms ease-in-out; }
+  #body.swapping { opacity: 0; }
+  #body::-webkit-scrollbar { width: 6px; }
+  #body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 3px; }
+
+  h2 { margin: 14px 0 8px; font: 10px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.26em; text-transform: uppercase; color: #8e8a7c; }
+  h2:first-child { margin-top: 2px; }
+
+  .trait { padding: 9px 11px; margin-bottom: 6px; border-left: 2px solid #e0a85a; background: rgba(0, 0, 0, 0.16); }
+  .trait.signed { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; padding-left: 9px; }
+
+  /* the sign, cut into the slab: a recessed roundel, a dark groove, a lit lower lip */
+  .sigil { width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #252722, #1b1c19 70%); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.07), 0 1px 0 rgba(255, 255, 255, 0.05); }
+  .sigil svg { display: block; }
+  .sigil .lip, .sigil .groove { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 120; stroke-dashoffset: 0; transition: stroke-dashoffset 520ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .sigil .lip { stroke: rgba(255, 255, 255, 0.24); stroke-width: 2; }
+  .sigil .groove { stroke: #080907; stroke-width: 2; }
+  .sigil.uncut .lip, .sigil.uncut .groove { stroke-dashoffset: 120; }
+  .sigil .pit { fill: #080907; }
+  .sigil .pitlip { fill: rgba(255, 255, 255, 0.26); }
+  .sigil .ring { fill: none; stroke: #111210; stroke-width: 1; }
+
+  .trait .nm { font: 12px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #efe9da; }
+  .trait .tx { margin-top: 5px; font-size: 13px; line-height: 1.4; color: #c9c4b6; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pair div { padding: 8px 10px; background: rgba(0, 0, 0, 0.16); }
+  .pair .k { font: 9px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #8e8a7c; }
+  .pair .v { margin-top: 4px; font-size: 13px; color: #efe9da; overflow-wrap: anywhere; }
+  .warn { margin-top: 6px; font-size: 12px; color: #d98a6a; }
+  .note { margin-top: 6px; font-size: 12px; color: #8e8a7c; }
+
+  .bondhead { display: flex; align-items: baseline; gap: 12px; }
+  .bondhead .big { font: 600 22px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #e0a85a; }
+  .ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin: 10px 0 4px; }
+  .ladder div { text-align: center; padding: 6px 0 5px; font: 9px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6f6b60; background: rgba(0, 0, 0, 0.2); }
+  .ladder div.on { color: #1a1b18; background: #e0a85a; }
+  .causes { list-style: none; margin: 0; padding: 0; }
+  .causes li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 7px 0; font-size: 13px; line-height: 1.35; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+  .causes .d { font: 700 13px/1.35 Bahnschrift, "Segoe UI", sans-serif; text-align: center; }
+  .causes .d.up { color: #9cc08a; }
+  .causes .d.down { color: #d98a6a; }
+  .quiet { font-size: 13px; font-style: italic; color: #8e8a7c; }
+
+  .vitals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .vitals div { padding: 8px 4px 7px; text-align: center; background: rgba(0, 0, 0, 0.2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); }
+  .vitals b { display: block; font: 600 18px/1 Bahnschrift, "Segoe UI", sans-serif; color: #efe9da; font-variant-numeric: tabular-nums; }
+  .vitals span { display: block; margin-top: 4px; font: 9px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: #8e8a7c; }
+  .line { margin-top: 6px; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+  .line .k { color: #8e8a7c; }
+  .perk { display: inline-block; margin: 6px 4px 0 0; padding: 4px 8px; font-size: 12px; background: rgba(0, 0, 0, 0.2); }
+  .perk em { font-style: normal; color: #e0a85a; font: 9px Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; margin-left: 5px; }
+  .items { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+  .items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+  .items .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .items .c { color: #8e8a7c; font-variant-numeric: tabular-nums; }
+  .items li.more { color: #8e8a7c; font-style: italic; display: block; }
+  /* needs grow toward 100 = worst (RotM_Needs levels); the word says how bad it is */
+  .needs { display: grid; grid-template-columns: 60px minmax(0, 1fr) 82px; gap: 6px 10px; align-items: center; font-size: 12px; }
+  .needs .bar { height: 4px; background: rgba(0, 0, 0, 0.35); }
+  .needs .bar i { display: block; height: 100%; background: #b9b29f; }
+  .needs .bar i.bad { background: #d98a6a; }
+  .needs .st { font-size: 11px; color: #8e8a7c; text-align: right; }
+  .needs .st.bad { color: #d98a6a; }
+
+  footer { padding: 10px 20px 16px; flex-shrink: 0; position: relative; }
+  footer::before { content: ""; position: absolute; left: 20px; right: 20px; top: -20px; height: 20px; pointer-events: none; background: linear-gradient(180deg, rgba(26, 27, 24, 0), #1a1b18); }
   #close {
-    margin-top: 12px;
-    width: 100%;
-    padding: 6px 10px;
-    font-family: inherit;
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #e8e2d0;
-    background: rgba(200, 180, 130, 0.16);
-    border: 1px solid rgba(200, 180, 130, 0.42);
-    border-radius: 2px;
-    cursor: pointer;
-    user-select: none;
+    width: 100%; padding: 9px 10px; font: 11px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.26em; text-transform: uppercase;
+    color: #d9d6cc; background: linear-gradient(180deg, #34362f, #282a25); border: 0; border-radius: 2px; cursor: pointer;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 0 0 1px #0c0c0b;
+    transition: color 150ms ease-out, transform 100ms ease-out;
   }
-  #close:hover {
-    background: rgba(200, 180, 130, 0.28);
-  }
+  #close:hover { color: #e0a85a; }
+  #close:active { transform: scale(0.98); }
 </style>
 </head>
 <body>
 <div id="panel">
-  <div id="title">Rulers of the Mind</div>
-  <div id="subtitle">--</div>
-  <div id="traits">
-    <div id="traitsHeader">Traits</div>
-    <div id="traitsMeta"></div>
-    <div id="traitsList"></div>
+  <header>
+    <div class="kicker">Rulers of the Mind</div>
+    <h1 id="name">--</h1>
+    <div id="band"></div>
+    <div id="runes"></div>
+  </header>
+  <div id="tabs" role="tablist">
+    <span id="pill"></span>
+    <button type="button" role="tab" id="tab-nature" data-tab="nature" aria-selected="true">Nature</button>
+    <button type="button" role="tab" id="tab-bond" data-tab="bond" aria-selected="false">Bond</button>
+    <button type="button" role="tab" id="tab-kit" data-tab="kit" aria-selected="false">Kit</button>
   </div>
-  <div id="stats"></div>
-  <div id="sections"></div>
-  <button type="button" id="close">Close</button>
+  <div id="status">Gathering their thoughts...<div class="track"><i></i></div></div>
+  <div id="body"></div>
+  <footer><button type="button" id="close">Close</button></footer>
 </div>
 <script>
 (function () {
   "use strict";
   var panel = document.getElementById("panel");
-  var subtitle = document.getElementById("subtitle");
-  var closeBtn = document.getElementById("close");
-  var traitsDiv = document.getElementById("traits");
-  var traitsMeta = document.getElementById("traitsMeta");
-  var traitsList = document.getElementById("traitsList");
-  var statsDiv = document.getElementById("stats");
+  var nameEl = document.getElementById("name");
+  var bandEl = document.getElementById("band");
+  var runesEl = document.getElementById("runes");
+  var statusEl = document.getElementById("status");
+  var bodyEl = document.getElementById("body");
+  var tabsEl = document.getElementById("tabs");
+  var pill = document.getElementById("pill");
+
+  var DEFAULT_TITLE = "Rulers of the Mind";
+  var BANDS = ["Bitter", "Displeased", "Neutral", "Friendly", "Devoted"];
+  var MAX_ROWS = 8;
+  var current = null, tab = "nature", shownName = null, opened = false;
 
   function send(name, arg) {
     var fn = window[name];
@@ -196,181 +191,291 @@
     return false;
   }
 
-  function clearTraits() {
-    traitsList.innerHTML = "";
-    traitsDiv.className = "";
-    traitsMeta.textContent = "";
+  // text nodes only, never innerHTML with payload text
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
   }
-
-  function clearStats() {
-    statsDiv.textContent = "";
-    statsDiv.className = "";
-  }
-
-  function renderStats(data) {
-    clearStats();
-    if (data.empty === true) {
-      statsDiv.textContent = "";
-      statsDiv.className = "";
-      return;
-    }
-    if (data.omitStats === true || (data.stats && data.stats.omit === true) || data.hasFollowerStats === true) {
-      statsDiv.textContent = "Stats omitted (Follower Stats present)";
-      statsDiv.className = "omitted";
-      return;
-    }
-    var s = data.stats;
-    if (!s || s.empty === true) {
-      statsDiv.className = "";
-      return;
-    }
-    var parts = [];
-    if (typeof s.health === "number") parts.push("Health " + s.health.toFixed(0));
-    if (typeof s.magicka === "number") parts.push("Magicka " + s.magicka.toFixed(0));
-    if (typeof s.stamina === "number") parts.push("Stamina " + s.stamina.toFixed(0));
-    if (typeof s.level === "number") parts.push("Lv " + s.level);
-    if (parts.length === 0) {
-      statsDiv.className = "";
-      return;
-    }
-    statsDiv.textContent = parts.join("  |  ");
-    statsDiv.className = "visible";
-  }
-
-  function renderTraits(traits) {
-    clearTraits();
-    if (!traits || !Array.isArray(traits) || traits.length === 0) {
-      return;
-    }
-    for (var i = 0; i < traits.length; i++) {
-      var t = traits[i];
-      if (!t || !t.id) continue;
-      var row = document.createElement("div");
-      row.className = "trait";
-      var idEl = document.createElement("div");
-      idEl.className = "traitId";
-      idEl.textContent = cap1(String(t.label ? t.label : t.id));
-      row.appendChild(idEl);
-      if (t.whatItDoes) {
-        var whatEl = document.createElement("div");
-        whatEl.className = "traitWhat";
-        whatEl.textContent = String(t.whatItDoes);
-        row.appendChild(whatEl);
-      }
-      if (t.whereItBites) {
-        var whereEl = document.createElement("div");
-        whereEl.className = "traitWhere";
-        whereEl.textContent = String(t.whereItBites);
-        row.appendChild(whereEl);
-      }
-      traitsList.appendChild(row);
-    }
-    if (traitsList.children.length > 0) {
-      traitsDiv.className = "visible";
-    }
-  }
-
-  // C2 E4 - build / craft / exit / needs sections (text nodes only, never innerHTML)
-  var sectionsDiv = document.getElementById("sections");
-
-  function addSection(title, lines) {
-    var sec = document.createElement("div");
-    sec.className = "sec";
-    var head = document.createElement("div");
-    head.className = "secHead";
-    head.textContent = title;
-    sec.appendChild(head);
-    for (var i = 0; i < lines.length; i++) {
-      var ln = document.createElement("div");
-      ln.className = "secLine";
-      ln.textContent = lines[i];
-      sec.appendChild(ln);
-    }
-    sectionsDiv.appendChild(sec);
-  }
-
-  function modeLine(label, m) {
-    if (!m) return label + ": -";
-    return label + ": " + (m.items || 0) + " items, " + (m.gold || 0) + " gold, " + (m.kept || 0) + " kept";
-  }
-
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   // The Papyrus labels are lowercase (D018/D047 case limit); show them capitalized.
   function cap1(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function txt(v) { return (v === undefined || v === null) ? "" : String(v); }
+  function num(v) { return typeof v === "number" && isFinite(v); }
+  // A Papyrus literal can come out in another case (the VM string cache, D159): compare ignoring case.
+  function lc(v) { return txt(v).toLowerCase(); }
+  // the band as its canonical name, or "" when it is not one of the five
+  function bandOf(v) { var w = lc(v); for (var i = 0; i < BANDS.length; i++) if (BANDS[i].toLowerCase() === w) return BANDS[i]; return ""; }
 
-  function renderSections(data) {
-    sectionsDiv.innerHTML = "";
-    var b = data.build;
-    if (b && typeof b === "object") {
-      var bl = [];
-      bl.push("Class: " + (b.class || "none") + (b.poleLabel ? "  (" + cap1(b.poleLabel) + ")" : ""));
-      if (b.why) bl.push("Picks: " + b.why);
-      if (Array.isArray(b.perks)) {
-        for (var i = 0; i < b.perks.length; i++) {
-          var p = b.perks[i];
-          if (p && p.name) bl.push("Perk " + (i + 1) + ": " + p.name + (p.tag ? " [" + p.tag + "]" : ""));
-        }
-      }
-      addSection("Build", bl);
-    }
-    var c = data.craft;
-    if (c && typeof c === "object") {
-      var cl = ["Crafted so far: " + (c.total || 0)];
-      if (Array.isArray(c.recipes)) {
-        for (var j = 0; j < c.recipes.length; j++) {
-          var r = c.recipes[j];
-          if (r && r.recipe) cl.push(String(r.recipe).split("_").join(" ") + " x" + (r.n || 0));
-        }
-      }
-      addSection("Craft", cl);
-    }
-    var x = data.exit;
-    if (x && typeof x === "object") {
-      var xl = [];
-      xl.push(modeLine("Exit A", x.a));
-      xl.push(modeLine("Exit B", x.b));
-      xl.push("Exit C materialized: " + ((x.c && x.c.materialized) || 0));
-      xl.push(modeLine("Dismissed", x.dispensa));
-      if (x.greedy === true) xl.push("Greedy: keeps what they carry");
-      if (Array.isArray(x.nonEquipped)) {
-        for (var k = 0; k < x.nonEquipped.length; k++) {
-          var it = x.nonEquipped[k];
-          if (it && it.name) xl.push("Carries: " + it.name + " x" + (it.count || 0));
-        }
-      }
-      addSection("Exit", xl);
-    }
-    var st = data.study;
-    if (st && typeof st === "object" && st.active === true) {
-      var sl = ["Studying: " + (st.spell || "?")];
-      if (st.mode === "im") {
-        sl.push("Hours left: " + (st.left || 0) + " of " + (st.total || 0));
-      } else {
-        sl.push("Learns at the next quiet moment");
-      }
-      addSection("Study", sl);
-    }
-    var ta = data.taste;
-    if (ta && typeof ta === "object" && ta.enabled === true) {
-      var tl = ["Likes: " + (ta.tasteLabel || "?"), "Dislikes: " + (ta.aversionLabel || "?")];
-      if (ta.phobia === true) {
-        tl.push("Afraid of " + (ta.aversionLabel || "?") + " right now");
-      } else if (ta.phobiaPossible === true) {
-        tl.push("Fights worse against " + (ta.aversionLabel || "?"));
-      }
-      addSection("Tastes", tl);
-    }
-    var n = data.needs;
-    if (n && typeof n === "object") {
-      if (n.enabled === true) {
-        addSection("Needs", [
-          "Hunger " + n.hunger + "  Thirst " + n.thirst + "  Sleep " + n.sleep,
-          "State: " + n.state + "  Approval shift: " + n.approvalShift
-        ]);
-      } else {
-        addSection("Needs", ["Survival needs are off"]);
-      }
-    }
+  // Papyrus sends title "Rulers of the Mind" and the actor name as subtitle.
+  function nameOf(d) {
+    var s = txt(d.subtitle);
+    if (s !== "" && s !== "--") return s;
+    var t = txt(d.title);
+    if (t !== "" && t !== DEFAULT_TITLE) return t;
+    return "--";
   }
+
+  // ---- signs: one small constellation per trait id, cut into the stone ----
+  // each sign is a list of strokes; a stroke is a list of points in a 52x52 box
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var SIGNS = {
+    sociable:    [[[13, 31], [22, 19], [33, 22], [40, 33]], [[22, 19], [27, 37]]],
+    practical:   [[[14, 40], [26, 26], [38, 12]], [[20, 22], [31, 33]]],
+    demanding:   [[[12, 35], [16, 18], [26, 28], [36, 18], [40, 35]]],
+    cowardly:    [[[38, 14], [28, 22], [34, 31], [20, 36], [12, 30]]],
+    opportunist: [[[16, 16], [31, 14], [39, 25], [31, 36], [17, 34]], [[31, 14], [25, 26]]]
+  };
+  function signFor(id) {
+    var key = String(id || "").toLowerCase();
+    if (SIGNS[key]) return SIGNS[key];
+    // no drawn sign: derive a stable one from the letters (3 or 4 stars on a 5x5 grid)
+    var h = 7;
+    for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 1000003;
+    var n = 3 + (h % 2), pts = [], used = {};
+    for (var k = 0; pts.length < n && k < 40; k++) {
+      h = (h * 1103515245 + 12345) % 2147483648;
+      var gx = h % 5, gy = Math.floor(h / 5) % 5, cell = gx + "," + gy;
+      if (used[cell]) continue;
+      used[cell] = true;
+      pts.push([12 + gx * 7, 12 + gy * 7]);
+    }
+    return [pts];
+  }
+  function sv(tag, attrs) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function pathOf(stroke, dy) {
+    var d = "";
+    for (var i = 0; i < stroke.length; i++) d += (i ? " L" : "M") + stroke[i][0] + " " + (stroke[i][1] + dy);
+    return d;
+  }
+  function sigil(id) {
+    var strokes = signFor(id);
+    var box = el("div", "sigil uncut");
+    var svg = sv("svg", { width: 52, height: 52, viewBox: "0 0 52 52", "aria-hidden": "true" });
+    svg.appendChild(sv("circle", { "class": "ring", cx: 26, cy: 26, r: 21 }));
+    var seen = {}, stars = [];
+    for (var s = 0; s < strokes.length; s++) {
+      svg.appendChild(sv("path", { "class": "lip", d: pathOf(strokes[s], 1) }));
+      svg.appendChild(sv("path", { "class": "groove", d: pathOf(strokes[s], 0) }));
+      for (var p = 0; p < strokes[s].length; p++) {
+        var key = strokes[s][p].join(",");
+        if (!seen[key]) { seen[key] = true; stars.push(strokes[s][p]); }
+      }
+    }
+    for (var j = 0; j < stars.length; j++) {
+      svg.appendChild(sv("circle", { "class": "pitlip", cx: stars[j][0], cy: stars[j][1] + 1, r: 2.7 }));
+      svg.appendChild(sv("circle", { "class": "pit", cx: stars[j][0], cy: stars[j][1], r: 2.4 }));
+    }
+    box.appendChild(svg);
+    return box;
+  }
+
+  function traitsOf(d) {
+    if (d.empty === true || d.hasNoPersonality === true || d.traitsHidden === true || !Array.isArray(d.traits)) return [];
+    var out = [];
+    for (var i = 0; i < d.traits.length; i++) if (d.traits[i] && (d.traits[i].id || d.traits[i].label)) out.push(d.traits[i]);
+    return out;
+  }
+
+  // ---- Nature: traits with their signs, likes and dislikes, study ----
+  function faceNature(d) {
+    var f = document.createDocumentFragment();
+    if (d.empty === true) { f.appendChild(el("div", "quiet", "No one to read.")); return f; }
+    var traits = traitsOf(d);
+    f.appendChild(el("h2", null, "What drives them"));
+    if (traits.length === 0) f.appendChild(el("div", "quiet", "An ordinary hand, no strong leanings."));
+    var cuts = [];
+    for (var i = 0; i < traits.length; i++) {
+      var t = el("div", "trait signed");
+      var sg = sigil(traits[i].id || traits[i].label); cuts.push(sg);
+      t.appendChild(sg);
+      var c = el("div");
+      c.appendChild(el("div", "nm", cap1(traits[i].label || traits[i].id)));
+      var what = txt(traits[i].whatItDoes);
+      if (what !== "") c.appendChild(el("div", "tx", cap1(what) + (/[.!?]$/.test(what) ? "" : ".")));
+      t.appendChild(c);
+      f.appendChild(t);
+    }
+    // the cut draws in once the face is on the slab
+    if (cuts.length) requestAnimationFrame(function () { requestAnimationFrame(function () {
+      for (var q = 0; q < cuts.length; q++) cuts[q].className = "sigil";
+    }); });
+    var ta = d.taste;
+    if (ta && ta.enabled === true && txt(ta.tasteLabel) !== "" && txt(ta.aversionLabel) !== "") {
+      f.appendChild(el("h2", null, "Likes and dislikes"));
+      var p = el("div", "pair");
+      var a = el("div"); a.appendChild(el("div", "k", "Likes")); a.appendChild(el("div", "v", ta.tasteLabel)); p.appendChild(a);
+      var b = el("div"); b.appendChild(el("div", "k", "Dislikes")); b.appendChild(el("div", "v", ta.aversionLabel)); p.appendChild(b);
+      f.appendChild(p);
+      if (ta.phobia === true) f.appendChild(el("div", "warn", "Afraid of " + String(ta.aversionLabel).toLowerCase() + " right now."));
+      else if (ta.phobiaPossible === true) f.appendChild(el("div", "note", "Fights worse against " + String(ta.aversionLabel).toLowerCase() + "."));
+    }
+    var st = d.study;
+    if (st && st.active === true && txt(st.spell) !== "") {
+      f.appendChild(el("h2", null, "Studying"));
+      var l = el("div", "line"); l.appendChild(document.createTextNode(st.spell));
+      var rest;
+      if (lc(st.mode) === "im" && num(st.left)) rest = st.left === 1 ? "  -  1 hour left" : "  -  " + st.left + " hours left";
+      else rest = "  -  learns at the next quiet moment";
+      l.appendChild(el("span", "k", rest));
+      f.appendChild(l);
+    }
+    return f;
+  }
+
+  // ---- Bond: the approval band and its causes (reserved for the approval block) ----
+  function faceBond(d) {
+    var f = document.createDocumentFragment();
+    var ap = d.approval;
+    var band = ap && typeof ap === "object" ? bandOf(ap.band) : "";
+    if (d.empty === true || band === "") {
+      f.appendChild(el("div", "quiet", "Nothing between you yet."));
+      return f;
+    }
+    var h = el("div", "bondhead"); h.appendChild(el("div", "big", band)); h.appendChild(el("div", "quiet", "how they see you"));
+    f.appendChild(h);
+    var lad = el("div", "ladder");
+    for (var i = 0; i < BANDS.length; i++) lad.appendChild(el("div", BANDS[i] === band ? "on" : null, BANDS[i]));
+    f.appendChild(lad);
+    f.appendChild(el("h2", null, "Lately"));
+    var causes = Array.isArray(ap.causes) ? ap.causes : [];
+    var ul = el("ul", "causes"), n = 0;
+    for (var c = 0; c < causes.length && n < 5; c++) {
+      if (!causes[c] || txt(causes[c].text) === "") continue;
+      var li = el("li"); var up = lc(causes[c].dir) === "up";
+      li.appendChild(el("span", "d " + (up ? "up" : "down"), up ? "+" : "-"));
+      li.appendChild(el("span", null, causes[c].text));
+      ul.appendChild(li); n++;
+    }
+    if (n === 0) f.appendChild(el("div", "quiet", "Nothing between you yet."));
+    else f.appendChild(ul);
+    return f;
+  }
+
+  // ---- Kit: vitals (unless Follower Stats shows them), fighting style, body, what they carry ----
+  function faceKit(d) {
+    var f = document.createDocumentFragment();
+    if (d.empty === true) { f.appendChild(el("div", "quiet", "No one to read.")); return f; }
+    var st = d.stats, bd = d.build;
+    var omit = d.omitStats === true || d.hasFollowerStats === true || (st && st.omit === true);
+    if (!omit && st && st.empty !== true && num(st.health)) {
+      var v = el("div", "vitals");
+      var pairs = [["Health", st.health], ["Magicka", st.magicka], ["Stamina", st.stamina], ["Level", st.level]];
+      for (var p = 0; p < pairs.length; p++) {
+        var c = el("div"); c.appendChild(el("b", null, num(pairs[p][1]) ? Math.round(pairs[p][1]) : "-")); c.appendChild(el("span", null, pairs[p][0])); v.appendChild(c);
+      }
+      f.appendChild(v);
+    }
+    if (bd && txt(bd["class"]) !== "" && lc(bd["class"]) !== "none") {
+      f.appendChild(el("h2", null, "How they fight"));
+      var l1 = el("div", "line"); l1.appendChild(document.createTextNode(bd["class"]));
+      if (txt(bd.why) !== "") l1.appendChild(el("span", "k", "  -  " + bd.why));
+      f.appendChild(l1);
+      if (Array.isArray(bd.perks)) {
+        var wrap = el("div"), any = false;
+        for (var q = 0; q < bd.perks.length; q++) {
+          if (!bd.perks[q] || txt(bd.perks[q].name) === "") continue;
+          var pk = el("span", "perk", bd.perks[q].name);
+          if (txt(bd.perks[q].tag) !== "") pk.appendChild(el("em", null, bd.perks[q].tag));
+          wrap.appendChild(pk); any = true;
+        }
+        if (any) f.appendChild(wrap);
+      }
+    }
+    // survival off, or not a follower yet: the section is simply not there (no numbers to show)
+    var n = d.needs;
+    if (n && n.enabled === true && n.follower === true && num(n.hunger) && num(n.thirst) && num(n.sleep)) {
+      f.appendChild(el("h2", null, "Body"));
+      var nd = el("div", "needs");
+      var rows = [["Hunger", n.hunger, ["hungry", "famished", "starving"]], ["Thirst", n.thirst, ["thirsty", "parched", "dehydrated"]], ["Sleep", n.sleep, ["tired", "weary", "exhausted"]]];
+      for (var r = 0; r < rows.length; r++) {
+        var val = Math.max(0, Math.min(100, rows[r][1]));
+        var word = rows[r][2].indexOf(lc(n.state)) >= 0 ? lc(n.state) : "";
+        nd.appendChild(el("span", null, rows[r][0]));
+        var bar = el("div", "bar"); var fi = el("i", word ? "bad" : null); fi.style.width = val + "%"; bar.appendChild(fi); nd.appendChild(bar);
+        nd.appendChild(el("span", word ? "st bad" : "st", word ? cap1(word) : ""));
+      }
+      f.appendChild(nd);
+    }
+    var x = d.exit, cr = d.craft;
+    var all = (x && Array.isArray(x.nonEquipped)) ? x.nonEquipped : [];
+    var items = [];
+    for (var k0 = 0; k0 < all.length; k0++) if (all[k0] && txt(all[k0].name) !== "") items.push(all[k0]);
+    f.appendChild(el("h2", null, "Carrying"));
+    if (items.length === 0) f.appendChild(el("div", "quiet", "Nothing beyond what they wear."));
+    else {
+      var ul = el("ul", "items");
+      for (var k = 0; k < items.length && k < MAX_ROWS; k++) {
+        var li = el("li"); var nm = el("span", "n", items[k].name); nm.title = items[k].name; li.appendChild(nm);
+        li.appendChild(el("span", "c", num(items[k].count) ? "x" + items[k].count : "")); ul.appendChild(li);
+      }
+      if (items.length > MAX_ROWS) ul.appendChild(el("li", "more", "and " + (items.length - MAX_ROWS) + " more"));
+      f.appendChild(ul);
+    }
+    var made = cr && num(cr.total) ? cr.total : 0;
+    var foot = [];
+    if (x && x.greedy === true) foot.push("Keeps what they carry when you part ways.");
+    foot.push(made === 0 ? "Has not crafted anything yet." : ("Has crafted " + made.toLocaleString("en-US") + (made === 1 ? " thing." : " things.")));
+    var fq = el("div", "quiet", foot.join(" ")); fq.style.marginTop = "8px"; f.appendChild(fq);
+    return f;
+  }
+
+  function movePill(animate) {
+    var btn = tabsEl.querySelector('button[data-tab="' + tab + '"]');
+    if (!btn) return;
+    if (!animate) pill.style.transition = "none";
+    pill.style.width = btn.offsetWidth + "px";
+    pill.style.transform = "translateX(" + btn.offsetLeft + "px)";
+    if (!animate) { void pill.offsetWidth; pill.style.transition = ""; }
+  }
+
+  function drawFace(animate) {
+    var btns = tabsEl.querySelectorAll("button");
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute("aria-selected", btns[i].getAttribute("data-tab") === tab ? "true" : "false");
+    movePill(animate);
+    clear(bodyEl);
+    if (!current || current.loading === true) return;
+    bodyEl.appendChild(tab === "bond" ? faceBond(current) : tab === "kit" ? faceKit(current) : faceNature(current));
+    bodyEl.scrollTop = 0;
+  }
+
+  function render(d) {
+    current = d;
+    var nm = nameOf(d);
+    // a different follower starts on the Nature face
+    if (nm !== shownName) { tab = "nature"; shownName = nm; }
+    nameEl.textContent = nm;
+    clear(bandEl);
+    var ap = d.approval;
+    var hb = ap && typeof ap === "object" ? bandOf(ap.band) : "";
+    if (hb !== "" && d.loading !== true && d.empty !== true) {
+      bandEl.appendChild(el("div", "w", hb));
+      var pips = el("div", "pips");
+      for (var b = 0; b < BANDS.length; b++) pips.appendChild(el("i", BANDS[b] === hb ? "on" : null));
+      bandEl.appendChild(pips);
+    }
+    clear(runesEl);
+    var traits = d.loading === true ? [] : traitsOf(d);
+    for (var i = 0; i < traits.length; i++) runesEl.appendChild(el("span", null, traits[i].label || traits[i].id));
+    statusEl.className = d.loading === true ? "visible" : "";
+    tabsEl.style.display = d.loading === true ? "none" : "";
+    if (d.loading === true) panel.classList.remove("tall"); else panel.classList.add("tall");
+    drawFace(false);
+  }
+
+  tabsEl.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-tab");
+    if (!t || t === tab) return;
+    tab = t;
+    bodyEl.className = "swapping";
+    movePill(true);
+    setTimeout(function () { drawFace(true); bodyEl.className = ""; }, 120);
+  });
 
   // Delivered by Papyrus: Lodestone.WebUICall(id, "RotMPanelUpdate", json)
   window.RotMPanelUpdate = function (argJson) {
@@ -381,57 +486,33 @@
       send("RotMPanelLog", "bad payload: " + err.message);
       return;
     }
-    if (data.title !== undefined) {
-      document.getElementById("title").textContent = String(data.title);
+    if (!data || typeof data !== "object") {
+      send("RotMPanelLog", "bad payload: not an object");
+      return;
     }
-    if (data.subtitle !== undefined) {
-      subtitle.textContent = String(data.subtitle);
-    } else if (data.text !== undefined) {
-      subtitle.textContent = String(data.text);
-    } else if (data.message !== undefined) {
-      subtitle.textContent = String(data.message);
-    }
-
-    // E2 - secao de traco
-    if (data.traitsHidden === true || data.hasNoPersonality === true) {
-      clearTraits();
-    } else if (Array.isArray(data.traits)) {
-      renderTraits(data.traits);
-      // meta: stableId + housecarl hint + version/seed (debug, compact)
-      var metaParts = [];
-      if (data.stableId) metaParts.push(String(data.stableId));
-      if (data.isHousecarl) metaParts.push("housecarl Leal");
-      if (data.traitsVersion !== undefined) metaParts.push("v" + data.traitsVersion);
-      traitsMeta.textContent = metaParts.join("  ");
+    // Fase 11c E1 (D140): loading payload first, the full one replaces it
+    var wasLoading = statusEl.className === "visible";
+    if (wasLoading && data.loading !== true) {
+      bodyEl.className = "swapping";
+      render(data);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { bodyEl.className = ""; }); });
     } else {
-      clearTraits();
+      render(data);
     }
-
-    // E3 - stats / omissao (na abertura: HasFollowerStats) + vazio sem crash
-    if (data.empty === true) {
-      clearStats();
-    } else {
-      renderStats(data);
+    if (!opened) {
+      opened = true;
+      // entrance: the class goes on in the next frame (Ultralight has no @starting-style)
+      requestAnimationFrame(function () { panel.classList.add("open"); movePill(false); });
     }
-
-    if (data.empty === true) {
-      sectionsDiv.innerHTML = "";
-    } else {
-      renderSections(data);
-    }
-
-    panel.className = "ready";
     // The ready signal goes out HERE, after the first draw, and again on every later update.
     // A signal sent at window load is lost: Papyrus registers the listener only after the view
     // is ready, so the first call would find no function to call (C2 fix, D050).
     send("RotMPanelReady", "");
   };
 
-  function doClose() {
+  document.getElementById("close").addEventListener("click", function () {
     send("RotMPanelClose", "");
-  }
-
-  closeBtn.addEventListener("click", doClose);
+  });
 
   window.onerror = function (message, source, line) {
     send("RotMPanelLog", "js-error: " + message + " at " + line);
