@@ -1179,7 +1179,7 @@ string Function BuildExitSectionJson(Actor akActor) global
             if IsReturnableForm(akActor, f, questItems, greedy)
                 string nm = f.GetName()
                 if nm == ""
-                    nm = "item"
+                    nm = "unnamed item" ; D167: a phrase, not the bare word the cache recases
                 endif
                 int units = akActor.GetItemCount(f)
                 if written > 0

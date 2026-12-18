@@ -4,7 +4,9 @@ Scriptname RotM_Follower Hidden
 ; No dependency on NFF/SFF/own framework. Persistence comes from what the game already persists
 ; (faction membership and teammate flag). GetFollowers returns 0-2 vanilla followers by reading the aliases
 ; 0=Follower and 1=Animal of the DialogueFollower quest (0x750BA). NFF/SFF also set the vanilla
-; signal, so IsFollower answers true without branching.
+; signal, so IsFollower answers true without branching. With PO3 present it also adds the player
+; teammates PO3 reports (D173), so a mod follower with its own quest is counted too. Animals
+; are left out of both sources (D175).
 
 ; ---- constants ----
 
@@ -28,10 +30,23 @@ Quest Function GetDialogueFollowerQuest() global
     return f as Quest
 EndFunction
 
+; ActorTypeNPC      = 0x00013794  (KYWD) every playable race has it; animals do not
+Keyword Function GetPersonKeyword() global
+    Form f = Game.GetFormFromFile(0x00013794, "Skyrim.esm")
+    return f as Keyword
+EndFunction
+
+; D175: an actor without ActorTypeNPC (a dog, a pet) is never a follower here. A form that
+; drops the keyword (werewolf, vampire lord) is left out too, while it lasts.
+bool Function IsAnimalActor(Actor akActor) global
+    Keyword kw = GetPersonKeyword()
+    return akActor != None && kw != None && !akActor.HasKeyword(kw)
+EndFunction
+
 ; ---- IsFollower ----
 
 bool Function IsFollower(Actor akActor) global
-    if akActor == None
+    if akActor == None || IsAnimalActor(akActor)
         return false
     endif
     ; A dead actor may still be in the faction; do we count it as a non-follower if dead?
@@ -96,7 +111,119 @@ Actor[] Function GetFollowers() global
         endif
         i += 1
     endWhile
+    ; D173: a mod follower recruited by its own quest (Inigo, Auri) never fills a
+    ; DialogueFollower alias, but the game flags it as a player teammate - the same vanilla
+    ; signal IsFollower reads (D-4). PO3 GetPlayerFollowers (PO3_SKSEFunctions.psc l. 436)
+    ; returns the teammates among the HIGH-process actors only, so a teammate far away drops
+    ; out until it is loaded again; a vanilla follower far away is still read by the alias.
+    ; Without PO3 the list is the aliases only, as before; the load line says which.
+    if RotM_Exit.IsPo3Present()
+        result = AddTeammates(result)
+    endif
     return result
+EndFunction
+
+; ---- teammates (D173) ----
+
+; Why a teammate from the PO3 list is not a follower; "" when it is. A summon (Conjure
+; Familiar) and a reanimated thrall are commanded actors; the dead keep the flag.
+string Function TeammateSkipReason(Actor akActor, Actor akPlayer) global
+    if akActor == None
+        return "none"
+    endif
+    if akActor == akPlayer
+        return "player"
+    endif
+    if akActor.IsDead()
+        return "dead"
+    endif
+    if akActor.IsCommandedActor()
+        return "commanded"
+    endif
+    if IsAnimalActor(akActor)
+        return "animal"
+    endif
+    if !IsFollower(akActor)
+        return "not_follower"
+    endif
+    return ""
+EndFunction
+
+; Appends to akList the PO3 teammates that are followers and not already in it. Logs the
+; scan only when its outcome changes (signature in StorageUtil), so a caller in a loop does
+; not repeat the same lines.
+Actor[] Function AddTeammates(Actor[] akList) global
+    Actor[] tm = PO3_SKSEFunctions.GetPlayerFollowers()
+    Actor player = Game.GetPlayer()
+    int fromAlias = akList.Length
+    int added = 0
+    int skipped = 0
+    int sig = fromAlias * 7919
+    int i = 0
+    while i < tm.Length
+        Actor a = tm[i]
+        string why = TeammateSkipReason(a, player)
+        if why == ""
+            if akList.Find(a) < 0
+                akList = PapyrusUtil.PushActor(akList, a)
+                added += 1
+                sig += a.GetFormID()
+            endif
+        elseif a != None
+            skipped += 1
+            sig += a.GetFormID() * 31
+        endif
+        i += 1
+    endWhile
+    sig += tm.Length * 104729 + added * 13 + skipped
+    if StorageUtil.GetIntValue(None, "RotM_Follower:teammateSig", 0) != sig
+        StorageUtil.SetIntValue(None, "RotM_Follower:teammateSig", sig)
+        LogTeammateScan(akList, tm, fromAlias, added, skipped, player)
+    endif
+    return akList
+EndFunction
+
+Function LogTeammateScan(Actor[] akList, Actor[] akTeammates, int aiFromAlias, int aiAdded, int aiSkipped, Actor akPlayer) global
+    Debug.Trace("RotM_Follower: teammatescan po3=" + akTeammates.Length + " alias=" + aiFromAlias + " added=" + aiAdded + " skipped=" + aiSkipped + " total=" + akList.Length)
+    int i = 0
+    while i < akList.Length
+        string src = "teammate"
+        if i < aiFromAlias
+            src = "alias"
+        endif
+        Debug.Trace("RotM_Follower: teammatescan follower name=" + NameOf(akList[i]) + " src=" + src)
+        i += 1
+    endWhile
+    i = 0
+    while i < akTeammates.Length
+        string why = TeammateSkipReason(akTeammates[i], akPlayer)
+        if why != "" && akTeammates[i] != None
+            Debug.Trace("RotM_Follower: teammatescan skip name=" + NameOf(akTeammates[i]) + " reason=" + why)
+        endif
+        i += 1
+    endWhile
+EndFunction
+
+string Function NameOf(Actor akActor) global
+    if akActor == None
+        return "None"
+    endif
+    string n = akActor.GetDisplayName()
+    if n == ""
+        n = akActor.GetActorBase().GetName()
+    endif
+    return n
+EndFunction
+
+; Once per load (D173): says whether GetFollowers also reads the teammates. The scan
+; signature is reset so the first scan of the session is logged in full.
+Function LogTeammateSource(string asWhen) global
+    StorageUtil.SetIntValue(None, "RotM_Follower:teammateSig", 0)
+    if RotM_Exit.IsPo3Present()
+        Debug.Trace("RotM_Follower: teammatescan=po3 po3=" + RotM_Exit.GetPo3Version() + " at=" + asWhen)
+    else
+        Debug.Trace("RotM_Follower: teammatescan=unavailable reason=no_po3 at=" + asWhen)
+    endif
 EndFunction
 
 ; ---- helpers for instrumentation ----

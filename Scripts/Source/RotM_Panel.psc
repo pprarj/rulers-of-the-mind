@@ -276,7 +276,39 @@ int Function GetSeed() global
     if StorageUtil.HasIntValue(None, GetSeedKey())
         return StorageUtil.GetIntValue(None, GetSeedKey())
     endif
-    ; first access: generate and persist the per-save seed in StorageUtil (ObjKey None)
+    ; Fallback only: since D165 the seed is written at quest start and at every load
+    ; (InitSeedAtStart), so a first access without it means neither event ran yet.
+    return WriteSeedAndVersion("firstuse")
+EndFunction
+
+Function EnsureSeedAndVersion() global
+    if !StorageUtil.HasIntValue(None, GetSeedKey())
+        WriteSeedAndVersion("firstuse")
+        return
+    endif
+    if !StorageUtil.HasIntValue(None, GetTraitsVersionKey())
+        StorageUtil.SetIntValue(None, GetTraitsVersionKey(), GetDefaultTraitsVersion())
+    endif
+EndFunction
+
+; Phase 13 E2 c2 (D165): the seed and the traits version are written at the START - the OnInit
+; of quest 0x801 (Start Game Enabled) and every OnPlayerLoadGame - so every save made after the
+; install already carries them, and loading an older save can no longer re-roll the traits of a
+; follower nobody looked at yet. A seed already stored is never rewritten (D-37, D102); a save
+; from before this fix gets one at its first load. asWhy: "oninit" or "load".
+Function InitSeedAtStart(string asWhy) global
+    if StorageUtil.HasIntValue(None, GetSeedKey())
+        if !StorageUtil.HasIntValue(None, GetTraitsVersionKey())
+            StorageUtil.SetIntValue(None, GetTraitsVersionKey(), GetDefaultTraitsVersion())
+        endif
+        return
+    endif
+    WriteSeedAndVersion(asWhy)
+EndFunction
+
+; The one writer of a new seed. Writes the version too when missing, and logs once per save
+; (the line exists only when a value is written).
+int Function WriteSeedAndVersion(string asWhy) global
     int s = Utility.RandomInt(1, 2147483647)
     if s == 0
         s = 91011
@@ -285,20 +317,8 @@ int Function GetSeed() global
     if !StorageUtil.HasIntValue(None, GetTraitsVersionKey())
         StorageUtil.SetIntValue(None, GetTraitsVersionKey(), GetDefaultTraitsVersion())
     endif
+    Debug.Trace("RotM_Derive: seed init seed=" + s + " ver=" + GetTraitsVersion() + " why=" + asWhy)
     return s
-EndFunction
-
-Function EnsureSeedAndVersion() global
-    if !StorageUtil.HasIntValue(None, GetSeedKey())
-        int s = Utility.RandomInt(1, 2147483647)
-        if s == 0
-            s = 91011
-        endif
-        StorageUtil.SetIntValue(None, GetSeedKey(), s)
-    endif
-    if !StorageUtil.HasIntValue(None, GetTraitsVersionKey())
-        StorageUtil.SetIntValue(None, GetTraitsVersionKey(), GetDefaultTraitsVersion())
-    endif
 EndFunction
 
 ; Housecarl detection via faction PlayerHousecarlFaction 0x000A2C8D (Skyrim.esm) - A-15/D012.

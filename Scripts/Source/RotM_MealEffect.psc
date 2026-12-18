@@ -27,7 +27,8 @@ Scriptname RotM_MealEffect extends ActiveMagicEffect Hidden
 ; "Hide in UI"), the only effect of SPEL 0x000803 `RotM_MealAbility` (type Ability,
 ; constant effect). Whoever gives the ability to the player is
 ; `RotM_Needs.Rearm` (OnInit and OnPlayerLoadGame of the player alias).
-; The rule (food = Food* family, drink = FoodDamageStaminaRate 0x0010C645) and the
+; The rule (food = Food* family, drink = FoodDamageStaminaRate 0x0010C645 or a survival drink,
+; D164) and the
 ; D039 gate remain in RotM_Needs.HandleMagicEffect: this script only delivers
 ; the event, with no second owner of the rule.
 ;

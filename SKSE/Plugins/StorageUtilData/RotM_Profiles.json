@@ -20,9 +20,10 @@
       "since": 2,
       "forbidden": [
         "Leal",
-        "Honrado"
+        "Honrado",
+        "Covarde"
       ],
-      "note": "Mercenaria com gosto por matar, nao interfere em crime do empregador. Fonte: https://elderscrolls.fandom.com/wiki/Jenassa"
+      "note": "Mercenaria com gosto por matar, nao interfere em crime do empregador; o exemplo do autor. Fonte: https://elderscrolls.fandom.com/wiki/Jenassa"
     },
     {
       "stableId": "Skyrim.esm:415319",
@@ -53,7 +54,8 @@
       "since": 2,
       "forbidden": [
         "Oportunista",
-        "Arisco"
+        "Arisco",
+        "Pratico"
       ],
       "note": "Sugere deixar tesouro nas tumbas nordicas por respeito; comenta quase todo lugar. Fonte: https://elderscrolls.fandom.com/wiki/Belrand"
     },
@@ -86,7 +88,8 @@
       "since": 2,
       "forbidden": [
         "Oportunista",
-        "Covarde"
+        "Covarde",
+        "Humilde"
       ],
       "note": "Nao rouba pelo Dragonborn e ataca se um civil e morto; briguenta. Fonte: https://elderscrolls.fandom.com/wiki/Uthgerd_the_Unbroken"
     },
@@ -97,7 +100,6 @@
       "since": 2,
       "forbidden": [
         "Oportunista",
-        "Ganancioso",
         "Pratico"
       ],
       "note": "Ex-sacerdote de Vaermina que dedicou a vida a Mara; curandeiro e erudito. Fonte: https://elderscrolls.fandom.com/wiki/Erandur"
@@ -108,8 +110,7 @@
       "name": "Golldir",
       "since": 2,
       "forbidden": [
-        "Oportunista",
-        "Covarde"
+        "Oportunista"
       ],
       "note": "Venera os ancestrais, se incomoda com tesouro tirado da tumba; enfrenta o necromante. Fonte: https://elderscrolls.fandom.com/wiki/Golldir"
     },
@@ -120,7 +121,8 @@
       "since": 2,
       "forbidden": [
         "Oportunista",
-        "Pratico"
+        "Pratico",
+        "Voluvel"
       ],
       "note": "Devota de Azura que nunca tolera crime; maga ofensiva. Fonte: https://elderscrolls.fandom.com/wiki/Aranea_Ienith"
     },
@@ -143,7 +145,8 @@
       "forbidden": [
         "Humilde",
         "Pratico",
-        "Cauteloso"
+        "Cauteloso",
+        "Honrado"
       ],
       "note": "Confiante ate a arrogancia, competitivo, experimenta de forma temeraria. Fonte: https://elderscrolls.fandom.com/wiki/J'zargo_(Skyrim)"
     },
@@ -163,7 +166,8 @@
       "name": "Kharjo",
       "since": 2,
       "forbidden": [
-        "Voluvel"
+        "Voluvel",
+        "Oportunista"
       ],
       "note": "Guarda a caravana para pagar a divida com quem o libertou, mesmo achando a tarefa ingrata. Fonte: https://elderscrolls.fandom.com/wiki/Kharjo"
     },
@@ -175,7 +179,8 @@
       "forbidden": [
         "Frugal",
         "Estudioso",
-        "Humilde"
+        "Humilde",
+        "Covarde"
       ],
       "note": "Bebado endividado, 'nao serve para estudo', fica azedo e ciumento com a promocao do Dragonborn. Fonte: https://elderscrolls.fandom.com/wiki/Torvar"
     },
@@ -219,8 +224,7 @@
       "name": "Aela the Huntress",
       "since": 2,
       "forbidden": [
-        "Covarde",
-        "Exigente"
+        "Covarde"
       ],
       "note": "Cacadora criada no mato com o pai; luta para honrar as Companions da familia. Fonte: https://elderscrolls.fandom.com/wiki/Aela_the_Huntress_(Skyrim)"
     },
@@ -241,8 +245,7 @@
       "since": 2,
       "forbidden": [
         "Estudioso",
-        "Arisco",
-        "Covarde"
+        "Arisco"
       ],
       "note": "Forte e bondoso, o menos esperto dos gemeos, o primeiro a acolher o Dragonborn. Fonte: https://elderscrolls.fandom.com/wiki/Farkas"
     },
@@ -252,7 +255,6 @@
       "name": "Ugor",
       "since": 2,
       "forbidden": [
-        "Temerario",
         "Orgulhoso"
       ],
       "note": "De bom temperamento, admite que nao confia na propria habilidade de guerreira. Fonte: https://elderscrolls.fandom.com/wiki/Ugor"
@@ -295,7 +297,9 @@
       "since": 2,
       "forbidden": [
         "Frugal",
-        "Humilde"
+        "Humilde",
+        "Oportunista",
+        "Corajoso"
       ],
       "note": "Apaixonado por hidromel, endividado, orgulhoso demais para aceitar ajuda. Fonte: https://elderscrolls.fandom.com/wiki/Roggi_Knot-Beard"
     },
@@ -305,7 +309,9 @@
       "name": "Ghorbash the Iron Hand",
       "since": 2,
       "forbidden": [
-        "Covarde"
+        "Covarde",
+        "Oportunista",
+        "Voluvel"
       ],
       "note": "Ex-Legiao e aventureiro, fala de 'muitos tipos de bravura'. Fonte: https://elderscrolls.fandom.com/wiki/Ghorbash_the_Iron_Hand"
     },
@@ -327,7 +333,7 @@
       "since": 2,
       "forbidden": [
         "Humilde",
-        "Covarde"
+        "Oportunista"
       ],
       "note": "'O melhor guerreiro de Morthal, e nao e bravata'; briguento. Fonte: https://elderscrolls.fandom.com/wiki/Benor"
     },
@@ -400,7 +406,8 @@
       "name": "Ingjard",
       "since": 2,
       "forbidden": [
-        "Voluvel"
+        "Voluvel",
+        "Oportunista"
       ],
       "note": "'Amigos como voce sao dificeis de achar e valiosos para mim.' Fonte: https://elderscrolls.fandom.com/wiki/Ingjard"
     },
@@ -410,8 +417,7 @@
       "name": "Agmaer",
       "since": 2,
       "forbidden": [
-        "Orgulhoso",
-        "Exigente"
+        "Orgulhoso"
       ],
       "note": "Rapaz de fazenda nervoso e inexperiente, luta com o machado do pai. Fonte: https://elderscrolls.fandom.com/wiki/Agmaer"
     },
@@ -431,8 +437,7 @@
       "name": "Teldryn Sero",
       "since": 2,
       "forbidden": [
-        "Desapegado",
-        "Temerario"
+        "Desapegado"
       ],
       "note": "Mercenario que trabalha por quem paga bem, mas largou o patrao quando a morte era certa. Fonte: https://elderscrolls.fandom.com/wiki/Teldryn_Sero"
     },
@@ -442,8 +447,7 @@
       "name": "Ralis Sedarys",
       "since": 2,
       "forbidden": [
-        "Desapegado",
-        "Pratico"
+        "Desapegado"
       ],
       "note": "Arqueologo obcecado que cobra 11000 de financiamento para a escavacao. Fonte: https://elderscrolls.fandom.com/wiki/Ralis_Sedarys"
     },
@@ -453,8 +457,7 @@
       "name": "Frea",
       "since": 2,
       "forbidden": [
-        "Covarde",
-        "Exigente"
+        "Covarde"
       ],
       "note": "Skaal criada para a batalha, aceita o dever de xama que nao escolheu. Fonte: https://elderscrolls.fandom.com/wiki/Frea"
     },
@@ -465,9 +468,63 @@
       "since": 2,
       "forbidden": [
         "Pratico",
-        "Cauteloso"
+        "Cauteloso",
+        "Oportunista"
       ],
       "note": "Aprendiz ambicioso que tenta feitico acima da propria habilidade. Fonte: https://elderscrolls.fandom.com/wiki/Talvas_Fathryon"
+    },
+    {
+      "stableId": "Skyrim.esm:760195",
+      "editorID": "HirelingStenvar",
+      "name": "Stenvar",
+      "since": 2,
+      "forbidden": [
+        "Desapegado",
+        "Arisco"
+      ],
+      "note": "Mercenario que aceita todo o ouro oferecido; falante, comenta lugares. Fonte: https://elderscrolls.fandom.com/wiki/Stenvar"
+    },
+    {
+      "stableId": "Skyrim.esm:78976",
+      "editorID": "Faendal",
+      "name": "Faendal",
+      "since": 2,
+      "forbidden": [
+        "Oportunista",
+        "Ganancioso"
+      ],
+      "note": "Recusa atacar civil e nao revista cadaver, nem de bandido. Fonte: https://elderscrolls.fandom.com/wiki/Faendal"
+    },
+    {
+      "stableId": "Skyrim.esm:78431",
+      "editorID": "Ahtar",
+      "name": "Ahtar",
+      "since": 2,
+      "forbidden": [
+        "Honrado",
+        "Desapegado"
+      ],
+      "note": "Carrasco que mentiu sobre a morte de um preso; serve ao Imperio porque pagam. Fonte: https://elderscrolls.fandom.com/wiki/Ahtar"
+    },
+    {
+      "stableId": "Skyrim.esm:666766",
+      "editorID": "HousecarlWhiterun",
+      "name": "Lydia",
+      "since": 2,
+      "forbidden": [
+        "Covarde"
+      ],
+      "note": "Housecarl (Leal forcado, D-22) com tendencia a correr para o combate. Fonte: https://elderscrolls.fandom.com/wiki/Lydia_(Skyrim)"
+    },
+    {
+      "stableId": "Skyrim.esm:666769",
+      "editorID": "HousecarlRiften",
+      "name": "Iona",
+      "since": 2,
+      "forbidden": [
+        "Pratico"
+      ],
+      "note": "Housecarl (Leal forcado, D-22) que troca de arma conforme o inimigo. Fonte: https://elderscrolls.fandom.com/wiki/Iona"
     },
     {
       "stableId": "Skyrim.esm:114097",

@@ -373,7 +373,7 @@
     }
     if (bd && txt(bd["class"]) !== "" && lc(bd["class"]) !== "none") {
       f.appendChild(el("h2", null, "How they fight"));
-      var l1 = el("div", "line"); l1.appendChild(document.createTextNode(bd["class"]));
+      var l1 = el("div", "line"); l1.appendChild(document.createTextNode(cap1(lc(bd["class"]))));  // D169: the class is a key; the cache can hand it back in any case
       if (txt(bd.why) !== "") l1.appendChild(el("span", "k", "  -  " + bd.why));
       f.appendChild(l1);
       if (Array.isArray(bd.perks)) {
@@ -389,10 +389,14 @@
     }
     // survival off, or not a follower yet: the section is simply not there (no numbers to show)
     var n = d.needs;
-    if (n && n.enabled === true && n.follower === true && num(n.hunger) && num(n.thirst) && num(n.sleep)) {
+    // D170/D172: with Longwinter or Frostfall alone only sleep comes (no hunger or thirst number, so no row);
+    // D171: cold comes only when the follower is cold (a warm one has no Cold row)
+    if (n && n.enabled === true && n.follower === true && num(n.sleep)) {
       f.appendChild(el("h2", null, "Body"));
       var nd = el("div", "needs");
-      var rows = [["Hunger", n.hunger, ["hungry", "famished", "starving"]], ["Thirst", n.thirst, ["thirsty", "parched", "dehydrated"]], ["Sleep", n.sleep, ["tired", "weary", "exhausted"]]];
+      var needRows = [["Hunger", n.hunger, ["hungry", "famished", "starving"]], ["Thirst", n.thirst, ["thirsty", "parched", "dehydrated"]], ["Sleep", n.sleep, ["tired", "weary", "exhausted"]], ["Cold", n.cold, ["chilled", "freezing", "hypothermic"]]];
+      var rows = [];
+      for (var r0 = 0; r0 < needRows.length; r0++) if (num(needRows[r0][1])) rows.push(needRows[r0]);
       for (var r = 0; r < rows.length; r++) {
         var val = Math.max(0, Math.min(100, rows[r][1]));
         var word = rows[r][2].indexOf(lc(n.state)) >= 0 ? lc(n.state) : "";
@@ -504,6 +508,9 @@
       // entrance: the class goes on in the next frame (Ultralight has no @starting-style)
       requestAnimationFrame(function () { panel.classList.add("open"); movePill(false); });
     }
+    // D163: one line only when a full (not loading) payload was accepted and drawn. RotMPanelReady
+    // also goes out for the loading payload, so it cannot tell a filled page from one still waiting.
+    if (data.loading !== true) send("RotMPanelLog", "filled bond=" + (bandOf(data.approval && data.approval.band) || "none"));
     // The ready signal goes out HERE, after the first draw, and again on every later update.
     // A signal sent at window load is lost: Papyrus registers the listener only after the view
     // is ready, so the first call would find no function to call (C2 fix, D050).

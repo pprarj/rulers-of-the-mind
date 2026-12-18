@@ -287,19 +287,27 @@ string Function CauseText(string asCause) global
     return ""
 EndFunction
 
+; D163: the approval section of an actor with nothing between them yet. A whole object, so no
+; bare word of it can come back recased from the string cache.
+string Function NoApprovalJson() global
+    return "{\"band\":\"\",\"causes\":[]}"
+EndFunction
+
 ; "approval":{"band":"<band>","causes":[{"text":"...","dir":"up|down"},...]} newest cause first,
-; or null when the actor is no follower and has no approval yet (the panel says "Nothing between
-; you yet"). No number leaves this function.
+; or the empty block {"band":"","causes":[]} when the actor is no follower and has no approval yet
+; (the panel says "Nothing between you yet"). No number leaves this function.
+; D163: never the bare literal "null" - the VM string cache may hand it back as "NULL", which is
+; no JSON, and the page refuses the whole payload.
 string Function BuildApprovalSectionJson(Actor akActor) global
     if akActor == None
-        return "null"
+        return NoApprovalJson()
     endif
     string sid = RotM_Derive.GetStableIdentity(akActor)
     if sid == ""
-        return "null"
+        return NoApprovalJson()
     endif
     if !RotM_Follower.IsFollower(akActor) && !RotM_Approval.HasApprovalByStableId(sid) && GetCauseCount(sid) == 0
-        return "null"
+        return NoApprovalJson()
     endif
     string band = BandOf(GetEffective(akActor))
     string arr = ""

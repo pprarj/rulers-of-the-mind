@@ -53,7 +53,8 @@ Scriptname RotM_Needs Hidden
 ;                 alias. WHO eats is decided by each follower's hunger gate (D039): next to
 ;                 the player, but only if hungry; without hunger they do not eat.
 ;                 See the D040 section further below.
-;      drinking-> the same event; the drink marker is measured in Skyrim.esm:
+;      drinking-> the same event; the drink marker is measured in Skyrim.esm (and, since D164,
+;                 the water of SunHelm, resolved per load - see GetSurvivalDrinkCount):
 ;                 FoodDamageStaminaRate 0x0010C645 appears in 17 ALCH and in ALL of them it is
 ;                 an alcoholic drink (Ale, FoodMead, FoodWine*, MQ101JuniperMead, ...).
 ;                 Food = Food* family (FoodRestoreHealth 0x000F33CB,
@@ -131,6 +132,58 @@ string Function GetSurvivalPluginAt(int aiIndex) global
     return ""
 EndFunction
 
+; Phase 13 E3 (D172): does this survival mod have hunger and thirst of its own? Frostfall does not
+; (its scripts track exposure and wetness only); the others do. With no such mod present, only
+; sleep counts (sleep-only), as with Longwinter alone (D170).
+bool Function GetSurvivalFeedsAt(int aiIndex) global
+    if aiIndex == 1
+        return false
+    endif
+    return aiIndex >= 0 && aiIndex < GetSurvivalCount()
+EndFunction
+
+; True when a survival mod with hunger and thirst is present (the list, or the Bethesda mode on).
+bool Function HasFeedingSurvival() global
+    int i = 0
+    int n = GetSurvivalCount()
+    while i < n
+        if GetSurvivalFeedsAt(i)
+            if RotM_Derive.IsPluginPresent(GetSurvivalPluginAt(i))
+                return true
+            endif
+        endif
+        i += 1
+    endWhile
+    return IsBethesdaSurvivalOn()
+EndFunction
+
+; Phase 13 E3 (D170): Longwinter is a cold survival mod with no hunger or thirst of its own. It is
+; checked LAST, after the list above and the Bethesda mode, so its tag wins only when it is the one
+; survival mod; then only sleep counts (sleep-only). The DLL name is the one the plugin DECLARES to
+; SKSE (read from the DLL's version data, D029), and it guards the cold read (RotM_Cold).
+string Function GetLongwinterTag() global
+    ; Same spelling as the DLL and script name: the Papyrus string cache keeps one spelling per
+    ; word whatever the case, so the tag may print in either case; equality is case-blind and
+    ; the SKSE plugin lookup compares with _stricmp, so neither depends on it (D171).
+    return "Longwinter"
+EndFunction
+
+string Function GetLongwinterPlugin() global
+    return "Longwinter_Core.esp"
+EndFunction
+
+string Function GetLongwinterDllName() global
+    return "Longwinter"
+EndFunction
+
+string Function GetKeySleepOnly() global
+    return "RotM_needs_sleeponly"
+EndFunction
+
+string Function GetKeyColdOn() global
+    return "RotM_needs_coldon"
+EndFunction
+
 float Function GetMaxValue() global
     return 100.0
 EndFunction
@@ -171,9 +224,10 @@ float Function GetSleepRecoverPerHour() global
     return 12.0
 EndFunction
 
-; Per-need gate (D039): the follower only receives the meal if their hunger is
-; ABOVE this threshold, and the drink if thirst is above it. The threshold is the `gates` of the
-; needs data config, and the comparison is STRICT (`>`): at exactly 40.0 they still do not eat.
+; Per-need gate (D039, D169): the follower receives the meal when hunger has reached the
+; first level, and the drink when thirst has, so the gate opens exactly where the panel shows
+; Hungry/Thirsty. The gate goes through GetLevelForValue, the same function as the label;
+; these two getters only document the number (both equal GetLevel1).
 float Function GetMealHungerGate() global
     return 40.0
 EndFunction
@@ -234,6 +288,58 @@ int Function GetDrinkEffectIdAt(int aiIndex) global
     return 0
 EndFunction
 
+; Phase 13 E2 c2 (D164): the drink of a survival mod. Its effect lives in an .esp, whose runtime
+; FormID depends on the load order, so it is resolved ONCE per load (ResolveSurvivalDrinks, from
+; Rearm) and cached in StorageUtil; the hot path (IsDrinkEffect) only compares integers.
+; Measured with houseCARL on the DEV instance (2026-12-16):
+;   SunHelmSurvival.esp MGEF 0x093F9C _SHWaterBottleEffect is the only effect of the six ALCH
+;   bottles of water and the waterskin (_SHWaterBottleMead/Wine, _SHSujammaWaterBottle,
+;   _SHWaterskin_1/2/3). Salt water (_SHSaltWaterEffect) is NOT a drink: SunHelm raises thirst
+;   with it. Drinking straight from a stream or fountain (_SunHelmMain.DrinkAndFill) lowers
+;   SunHelm thirst by script and applies no effect, so this event never sees it.
+; Bethesda Survival Mode has no thirst; iNeed and Last Seed were not on this machine to measure.
+int Function GetSurvivalDrinkCount() global
+    return 1
+EndFunction
+
+string Function GetSurvivalDrinkPluginAt(int aiIndex) global
+    if aiIndex == 0
+        return "SunHelmSurvival.esp"
+    endif
+    return ""
+EndFunction
+
+int Function GetSurvivalDrinkLocalIdAt(int aiIndex) global
+    if aiIndex == 0
+        return 0x00093F9C ; _SHWaterBottleEffect (bottles of water, waterskin)
+    endif
+    return 0
+EndFunction
+
+string Function GetKeySurvivalDrinkFid() global
+    return "RotM_needs_drinkfid_"
+EndFunction
+
+; Once per load: the runtime FormID of each survival drink effect, or 0 when its plugin is absent.
+; GetFormFromFile only after the plugin is known to be present (D019).
+Function ResolveSurvivalDrinks() global
+    int i = 0
+    int n = GetSurvivalDrinkCount()
+    while i < n
+        string pluginName = GetSurvivalDrinkPluginAt(i)
+        int fid = 0
+        if pluginName != "" && RotM_Derive.IsPluginPresent(pluginName)
+            Form f = Game.GetFormFromFile(GetSurvivalDrinkLocalIdAt(i), pluginName)
+            if f != None
+                fid = f.GetFormID()
+            endif
+            Debug.Trace("RotM_Needs: drinkfx plugin=" + pluginName + " resolved" + RotM_Panel.LogBool(fid != 0))
+        endif
+        StorageUtil.SetIntValue(None, GetKeySurvivalDrinkFid() + i, fid)
+        i += 1
+    endWhile
+EndFunction
+
 ; ============================================================
 ; E1 - deteccao do survival (o portao do modulo)
 ; E1 - survival detection (the module gate)
@@ -254,7 +360,42 @@ string Function GetSurvivalTag() global
     if IsBethesdaSurvivalOn()
         return "bethesda"
     endif
+    if RotM_Derive.IsPluginPresent(GetLongwinterPlugin())
+        return GetLongwinterTag()
+    endif
     return ""
+EndFunction
+
+; Phase 13 E3 (D170/D171): cold-path flags, written by RefreshSurvivalFlags at Rearm and at
+; ApplyNeedsOption, read on every hot path. Sleep-only: a survival mod is there, and none of them
+; has hunger and thirst (Longwinter or Frostfall alone, D170/D172).
+; Cold on: the Longwinter plugin AND its DLL are there (only then RotM_Cold is ever called).
+bool Function IsSleepOnly() global
+    return StorageUtil.GetIntValue(None, GetKeySleepOnly(), 0) == 1
+EndFunction
+
+bool Function IsColdOn() global
+    return StorageUtil.GetIntValue(None, GetKeyColdOn(), 0) == 1
+EndFunction
+
+Function RefreshSurvivalFlags(string asTag) global
+    if asTag != "" && !HasFeedingSurvival()
+        StorageUtil.SetIntValue(None, GetKeySleepOnly(), 1)
+    else
+        StorageUtil.SetIntValue(None, GetKeySleepOnly(), 0)
+    endif
+    int dll = -1
+    bool cold = false
+    if RotM_Derive.IsPluginPresent(GetLongwinterPlugin())
+        dll = SKSE.GetPluginVersion(GetLongwinterDllName())
+        cold = dll > 0
+    endif
+    if cold
+        StorageUtil.SetIntValue(None, GetKeyColdOn(), 1)
+    else
+        StorageUtil.SetIntValue(None, GetKeyColdOn(), 0)
+    endif
+    Debug.Trace("RotM_Needs: longwinter dll=" + dll + " sleeponly" + RotM_Panel.LogBool(IsSleepOnly()) + " cold" + RotM_Panel.LogBool(cold))
 EndFunction
 
 ; Bethesda Survival Mode (Creation Club ccqdrsse001-survivalmode.esl). The plugin always loads, so
@@ -419,8 +560,15 @@ Function AdvanceByStableId(string asStableId, float afNowDays) global
     if hours <= 0.0
         return
     endif
-    AdjustNeed(GetKeyHunger() + asStableId, hours * GetHungerPerHour())
-    AdjustNeed(GetKeyThirst() + asStableId, hours * GetThirstPerHour())
+    if IsSleepOnly()
+        ; D170/D172: with no survival mod that feeds, hunger and thirst stay 0 (a value left by
+        ; an earlier survival mod is cleared here, at the next read).
+        StorageUtil.SetFloatValue(None, GetKeyHunger() + asStableId, 0.0)
+        StorageUtil.SetFloatValue(None, GetKeyThirst() + asStableId, 0.0)
+    else
+        AdjustNeed(GetKeyHunger() + asStableId, hours * GetHungerPerHour())
+        AdjustNeed(GetKeyThirst() + asStableId, hours * GetThirstPerHour())
+    endif
     AdjustNeed(GetKeySleep() + asStableId, hours * GetSleepPerHour())
 EndFunction
 
@@ -496,12 +644,15 @@ EndFunction
 
 ; ---- levels and states ----
 
+; D169: the level is read on the ROUNDED value, the integer the panel and the log show, so
+; a stored 39.6 that the panel draws as 40 is already level 1 (label and gate agree).
 int Function GetLevelForValue(float afValue) global
-    if afValue >= GetLevel3()
+    float v = RoundNeed(afValue) as float
+    if v >= GetLevel3()
         return 3
-    elseif afValue >= GetLevel2()
+    elseif v >= GetLevel2()
         return 2
-    elseif afValue >= GetLevel1()
+    elseif v >= GetLevel1()
         return 1
     endif
     return 0
@@ -580,6 +731,65 @@ string Function GetWorstStateByStableId(string asStableId) global
     return GetSleepState(s)
 EndFunction
 
+; ---- cold (Phase 13 E3, D171) ----
+; Longwinter's stage of the follower becomes a need value, so the levels, the approval shift and
+; the panel bar reuse the hunger/thirst/sleep scale: stage 3 (cold) = 50 (level 1), 2 (freezing) =
+; 75 (level 2), 1 (hypothermia) and 0 (death by cold) = 95 (level 3). 4 and up is not cold, and an
+; actor the Longwinter tick does not follow reads 5, so it has no cold. Stage 0 is also what an
+; unbound native returns, which the DLL guard (IsColdOn) rules out. Read at the event that needs it
+; (panel, approval, trace), never polled.
+float Function GetColdValueForStage(int aiStage) global
+    if aiStage == 3
+        return 50.0
+    elseif aiStage == 2
+        return 75.0
+    elseif aiStage == 1 || aiStage == 0
+        return 95.0
+    endif
+    return 0.0
+EndFunction
+
+float Function GetColdValue(Actor akActor) global
+    if akActor == None
+        return 0.0
+    endif
+    if !IsColdOn()
+        return 0.0
+    endif
+    return GetColdValueForStage(RotM_Cold.GetStage(akActor))
+EndFunction
+
+string Function GetColdState(float afValue) global
+    int lvl = GetLevelForValue(afValue)
+    if lvl >= 3
+        return "hypothermic"
+    elseif lvl == 2
+        return "freezing"
+    elseif lvl == 1
+        return "chilled"
+    endif
+    return "ok"
+EndFunction
+
+; Worst level with the cold read once by the caller (a tie keeps hunger, thirst, sleep, cold).
+int Function GetWorstLevelWithCold(string asStableId, float afCold) global
+    int worst = GetWorstLevelByStableId(asStableId)
+    int lc = GetLevelForValue(afCold)
+    if lc > worst
+        return lc
+    endif
+    return worst
+EndFunction
+
+string Function GetWorstStateWithCold(string asStableId, float afCold) global
+    int worst = GetWorstLevelByStableId(asStableId)
+    int lc = GetLevelForValue(afCold)
+    if lc > worst
+        return GetColdState(afCold)
+    endif
+    return GetWorstStateByStableId(asStableId)
+EndFunction
+
 ; ---- what meets the need: meal, drink, sleep ----
 ; Meal and drink go through the per-need gate (D039): only whoever is hungry/thirsty
 ; above the threshold. Sleep has no gate - sleeping restores sleep for anyone.
@@ -600,13 +810,14 @@ Function DrinkByStableId(string asStableId) global
     SetThirstByStableId(asStableId, cur - GetDrinkThirst())
 EndFunction
 
-; D039 gate, at read time (one query per follower per meal; no polling).
+; D039 gate, at read time (one query per follower per meal; no polling). D169: the gate is
+; the label - level 1 or more (Hungry/Thirsty and worse) eats or drinks, level 0 does not.
 bool Function ShouldEatByStableId(string asStableId) global
-    return GetHungerByStableId(asStableId) > GetMealHungerGate()
+    return GetLevelForValue(GetHungerByStableId(asStableId)) >= 1
 EndFunction
 
 bool Function ShouldDrinkByStableId(string asStableId) global
-    return GetThirstByStableId(asStableId) > GetDrinkThirstGate()
+    return GetLevelForValue(GetThirstByStableId(asStableId)) >= 1
 EndFunction
 
 Function SleepByStableId(string asStableId, float afHours) global
@@ -803,6 +1014,8 @@ EndFunction
 ; Today survival is the plugin detection of GetSurvivalTag (E3 swaps it for the mode state).
 ; Line: `RotM_Needs: rearm survival=<b> meal=<b> sleep=<b> kill=<b> event=<e>` (D031).
 Function Rearm(Alias akAlias, string asEvent) global
+    ResolveSurvivalDrinks()
+    RefreshSurvivalFlags(GetSurvivalTag())
     bool survival = IsEnabled()
     if survival
         StorageUtil.SetIntValue(None, GetKeySurvivalOn(), 1)
@@ -840,6 +1053,7 @@ EndFunction
 ; for survival (the meal ability and the sleep hook) at once, without waiting for a load, and
 ; refreshes the cold-path flag. Idempotent. The host of the sleep hook is the quest 0x801, as in Rearm.
 Function ApplyNeedsOption() global
+    RefreshSurvivalFlags(GetSurvivalTag())
     bool on = IsEnabled()
     if on
         StorageUtil.SetIntValue(None, GetKeySurvivalOn(), 1)
@@ -922,7 +1136,7 @@ EndFunction
 
 ; "food", "drink" or "other" - one classification per applied effect, and the same one
 ; that decides what meets the need. food = Food* family, drink = the marker measured in
-; Skyrim.esm (FoodDamageStaminaRate 0x0010C645); a potion uses AlchRestore* and falls into
+; Skyrim.esm (FoodDamageStaminaRate 0x0010C645) or a survival drink (D164); a potion uses AlchRestore* and falls into
 ; "other" on purpose (it is not a meal).
 string Function GetEffectKindName(Form akEffect) global
     if IsFoodEffect(akEffect)
@@ -962,6 +1176,15 @@ bool Function IsDrinkEffect(Form akEffect) global
     int i = 0
     while i < GetDrinkEffectCount()
         if fid == GetDrinkEffectIdAt(i)
+            return true
+        endif
+        i += 1
+    endWhile
+    ; D164: the survival drinks, resolved at load (0 = plugin absent, never matches).
+    i = 0
+    while i < GetSurvivalDrinkCount()
+        int sfid = StorageUtil.GetIntValue(None, GetKeySurvivalDrinkFid() + i, 0)
+        if sfid != 0 && fid == sfid
             return true
         endif
         i += 1
@@ -1027,7 +1250,7 @@ int Function GetApprovalShift(Actor akActor) global
         return 0
     endif
     AdvanceByStableId(sid, Utility.GetCurrentGameTime())
-    int lvl = GetWorstLevelByStableId(sid)
+    int lvl = GetWorstLevelWithCold(sid, GetColdValue(akActor))
     if lvl >= 3
         return GetShiftLevel3()
     elseif lvl == 2
@@ -1052,7 +1275,7 @@ string Function GetApprovalReason(Actor akActor) global
     if sid == ""
         return ""
     endif
-    int lvl = GetWorstLevelByStableId(sid)
+    int lvl = GetWorstLevelWithCold(sid, GetColdValue(akActor))
     if lvl >= 3
         return GetReasonLevel3()
     elseif lvl == 2
@@ -1085,11 +1308,22 @@ string Function BuildNeedsSectionJson(Actor akActor) global
     float h = GetHungerByStableId(sid)
     float t = GetThirstByStableId(sid)
     float s = GetSleepByStableId(sid)
+    float c = GetColdValue(akActor)
     ; `state` is a reserved Papyrus word (State/EndState block): the local identifier
     ; is `needState` on purpose.
-    string needState = GetWorstStateByStableId(sid)
+    string needState = GetWorstStateWithCold(sid, c)
     int needShift = GetApprovalShift(akActor)
-    return "{\"enabled\":true,\"follower\":true,\"hunger\":" + RoundNeed(h) + ",\"thirst\":" + RoundNeed(t) + ",\"sleep\":" + RoundNeed(s) + ",\"state\":\"" + needState + "\",\"approvalShift\":" + needShift + "}"
+    ; D170/D172: sleep-only leaves hunger and thirst out of the section (the panel draws no row for a
+    ; missing number). D171: cold goes in only at level 1 or more (a warm follower has no row).
+    string body = "{\"enabled\":true,\"follower\":true"
+    if !IsSleepOnly()
+        body += ",\"hunger\":" + RoundNeed(h) + ",\"thirst\":" + RoundNeed(t)
+    endif
+    body += ",\"sleep\":" + RoundNeed(s)
+    if GetLevelForValue(c) >= 1
+        body += ",\"cold\":" + RoundNeed(c)
+    endif
+    return body + ",\"state\":\"" + needState + "\",\"approvalShift\":" + needShift + "}"
 EndFunction
 
 ; ============================================================
@@ -1104,15 +1338,17 @@ Function TraceNeeds(Actor akActor, string asTag) global
     float h = 0.0
     float t = 0.0
     float s = 0.0
+    float c = 0.0
     string needState = "ok"
     if akActor != None && sid != ""
         AdvanceByStableId(sid, Utility.GetCurrentGameTime())
         h = GetHungerByStableId(sid)
         t = GetThirstByStableId(sid)
         s = GetSleepByStableId(sid)
-        needState = GetWorstStateByStableId(sid)
+        c = GetColdValue(akActor)
+        needState = GetWorstStateWithCold(sid, c)
     endif
-    Debug.Trace("RotM_Needs: " + sid + " hunger=" + RoundNeed(h) + " thirst=" + RoundNeed(t) + " sleep=" + RoundNeed(s) + " state=" + needState + " enabled" + RotM_Panel.LogBool(IsEnabled()) + " tag=" + asTag)
+    Debug.Trace("RotM_Needs: " + sid + " hunger=" + RoundNeed(h) + " thirst=" + RoundNeed(t) + " sleep=" + RoundNeed(s) + " cold=" + RoundNeed(c) + " state=" + needState + " enabled" + RotM_Panel.LogBool(IsEnabled()) + " tag=" + asTag)
 EndFunction
 
 Function TraceAllFollowers(string asTag) global

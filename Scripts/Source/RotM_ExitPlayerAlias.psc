@@ -11,7 +11,8 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ; `RotM_Exit: aliasfill player=<b> follower=<b>`, printed after every re-arm.
 ;
 ; WHAT IT DOES
-; OnInit and OnPlayerLoadGame call RotM_Needs.Rearm, the ONE place that re-evaluates the
+; OnInit and OnPlayerLoadGame first write the per-save trait seed when it is missing (D165), then
+; call RotM_Needs.Rearm, the ONE place that re-evaluates the
 ; survival state, arms or disarms the meal ability and the sleep registration, and re-arms
 ; the PO3 death hook (idempotent, so a repeated call never doubles anything). Nothing else
 ; arms. OnCellAttach no longer re-arms: it ran on every cell change and duplicated the call.
@@ -32,15 +33,33 @@ Scriptname RotM_ExitPlayerAlias extends ReferenceAlias Hidden
 ; No polling: no RegisterForUpdate*. Game time is read at the event (RotM_Needs).
 
 Event OnInit()
+    ; D165: the per-save trait seed is written first, before anything can derive a trait.
+    RotM_Panel.InitSeedAtStart("oninit")
+    RotM_Follower.LogTeammateSource("oninit")
     RegisterPanelEvents()
     RotM_Needs.Rearm(Self, "oninit")
 EndEvent
 
 Event OnPlayerLoadGame()
+    RotM_Panel.InitSeedAtStart("load")
+    RotM_Follower.LogTeammateSource("load")
     RegisterPanelEvents()
     RotM_Panel.ResetWatchOnLoad(Self)
     RotM_Needs.Rearm(Self, "onplayerloadgame")
+    ReloadMenu()
 EndEvent
+
+; D168: the SkyUI menu quest (QUST 0x80F, RotM_MCMQuest) has no player alias, and an alias
+; added to a quest that already runs in a save came out empty after load (D035). This alias
+; does receive OnPlayerLoadGame, so it does what SKI_PlayerLoadGameAlias does for the menu.
+Function ReloadMenu()
+    RotM_MCM menu = Game.GetFormFromFile(0x0000080F, RotM_Exit.GetPluginFile()) as RotM_MCM
+    if menu
+        menu.OnGameReload()
+    else
+        Debug.Trace("RotM_MCM: version check skipped reason=no_menu_quest")
+    endif
+EndFunction
 
 ; ---- panel events (C2 E2, D046) ----
 ; Registrations are cheap and idempotent, so they are redone at every load. The Lodestone

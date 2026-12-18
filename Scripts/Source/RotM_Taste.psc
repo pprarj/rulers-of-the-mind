@@ -57,15 +57,19 @@ string Function GetCooldownKeyPrefix() global
 EndFunction
 
 ; Label shown in the panel, in English (translatable text, D-5).
+; D167: the Papyrus string cache is one pool, blind to case, and the first spelling in wins. A
+; label that is one bare word another literal also spells (the topic ids and tokens: "daedra",
+; "magic", "dragons") can come back in that other case, so every label here is a phrase no
+; other literal spells: "The Daedra", like "The undead" and "The Thalmor".
 string Function GetTopicLabel(string asTopic) global
     if asTopic == "magia"
-        return "Magic"
+        return "Magic and spells"
     elseif asTopic == "mortosvivos"
         return "The undead"
     elseif asTopic == "daedra"
-        return "Daedra"
+        return "The Daedra"
     elseif asTopic == "dragoes"
-        return "Dragons"
+        return "The dragons"
     elseif asTopic == "thalmor"
         return "The Thalmor"
     elseif asTopic == "nobreza"

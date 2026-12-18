@@ -10,11 +10,20 @@
     "sleepStart": "needs_sleepstart"
   },
   "survival": [
-    { "tag": "sunhelm", "plugin": "SunHelmSurvival.esp" },
-    { "tag": "frostfall", "plugin": "Frostfall.esp" },
-    { "tag": "ineed", "plugin": "iNeed.esp" },
-    { "tag": "lastseed", "plugin": "LastSeed.esp" }
+    { "tag": "sunhelm", "plugin": "SunHelmSurvival.esp", "feeds": true },
+    { "tag": "frostfall", "plugin": "Frostfall.esp", "feeds": false },
+    { "tag": "ineed", "plugin": "iNeed.esp", "feeds": true },
+    { "tag": "lastseed", "plugin": "LastSeed.esp", "feeds": true }
   ],
+  "longwinter": {
+    "_comment": "D170/D171: checked after the list and the Bethesda mode, so its tag wins only as the one survival mod (sleep-only). Cold is read only with the plugin AND the DLL (declared name).",
+    "tag": "Longwinter",
+    "plugin": "Longwinter_Core.esp",
+    "dll": "Longwinter",
+    "sleepOnlyKey": "RotM_needs_sleeponly",
+    "coldOnKey": "RotM_needs_coldon",
+    "coldValueByStage": { "3": 50.0, "2": 75.0, "1": 95.0, "0": 95.0 }
+  },
   "maxValue": 100.0,
   "ratesPerHour": { "hunger": 1.6, "thirst": 2.2, "sleep": 1.2 },
   "thresholds": { "level1": 40.0, "level2": 65.0, "level3": 85.0 },
@@ -23,7 +32,8 @@
   "states": {
     "hunger": ["ok", "hungry", "famished", "starving"],
     "thirst": ["ok", "thirsty", "parched", "dehydrated"],
-    "sleep": ["ok", "tired", "weary", "exhausted"]
+    "sleep": ["ok", "tired", "weary", "exhausted"],
+    "cold": ["ok", "chilled", "freezing", "hypothermic"]
   },
   "approval": {
     "shiftLevel1": -5,
@@ -43,18 +53,23 @@
     ],
     "drinkEffects": [
       { "tag": "FoodDamageStaminaRate", "formId": 1099333 }
+    ],
+    "survivalDrinkNote": "D164: efeito de bebida de survival, num .esp; o .psc resolve o FormID de runtime uma vez por load (GetFormFromFile so com o plugin presente) e compara inteiros no caminho quente",
+    "survivalDrinkEffects": [
+      { "tag": "_SHWaterBottleEffect", "plugin": "SunHelmSurvival.esp", "localId": 606108 }
     ]
   },
   "observable": {
     "survival": "RotM_Needs: survival <tag|none> enabled=<b>",
     "hooks": "RotM_Needs: hooks armed survival=<tag> sleep=<b>",
-    "needs": "RotM_Needs: <sid> hunger=<n> thirst=<n> sleep=<n> state=<s> tag=<t>",
+    "needs": "RotM_Needs: <sid> hunger=<n> thirst=<n> sleep=<n> cold=<n> state=<s> tag=<t>",
+    "longwinter": "RotM_Needs: longwinter dll=<n> sleeponly=<b> cold=<b>",
     "approvalShift": "needs=<n> approvalEff=<n> needstate=<s>"
   },
   "panel": {
     "sectionKey": "needs",
     "disabledJson": "{\"enabled\":false}",
     "notFollowerJson": "{\"enabled\":true,\"follower\":false}",
-    "fields": ["enabled", "follower", "hunger", "thirst", "sleep", "state", "approvalShift"]
+    "fields": ["enabled", "follower", "hunger", "thirst", "sleep", "cold", "state", "approvalShift"]
   }
 }

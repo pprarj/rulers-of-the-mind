@@ -6,6 +6,8 @@ Scriptname RotM_MCM extends SKI_ConfigBase
 ; RotM_Config (StorageUtil) when the page is drawn and written back at once, so the menu cannot
 ; disagree with the mod, a save carries the choices, and a new game starts at the defaults.
 ; Pages are plain strings (no $ keys, no translation file), so the page dispatch by == is safe.
+; D167: no shown text is a bare word another literal or identifier also spells ("Debug", "log",
+; "none"...): the Papyrus string cache is blind to case and may hand back the other spelling.
 ;
 ; WHAT IS NOT HERE, on purpose (D-37): trait seed, table version, profile, perks, the shop's
 ; engineering constants. They change who a follower is, and a menu must not.
@@ -22,7 +24,7 @@ string Function PageAutonomy() global
 EndFunction
 
 string Function PageApproval() global
-    return "Approval"
+    return "Approval and gifts"
 EndFunction
 
 string Function PageInfo() global
@@ -30,11 +32,12 @@ string Function PageInfo() global
 EndFunction
 
 string Function PageDebug() global
-    return "Debug"
+    return "Debug tools"
 EndFunction
 
+; 2 (D167): the page names changed; a save made with version 1 rebuilds its page list.
 int Function GetVersion()
-    return 1
+    return 2
 EndFunction
 
 Event OnConfigInit()
@@ -48,9 +51,23 @@ Event OnConfigInit()
     Debug.Trace("RotM_MCM: config init pages=" + Pages.Length)
 EndEvent
 
-; A save made before the menu existed (or with the pages lost) gets the page list again.
+; D168: the quest has no SKI_PlayerLoadGameAlias, so after a load SkyUI never calls this by
+; itself. RotM_ExitPlayerAlias.OnPlayerLoadGame calls it, as that alias would (SkyUI:
+; SKI_PlayerLoadGameAlias -> SKI_QuestBase.OnGameReload). The base re-registers the menu
+; events and runs CheckVersion, which calls OnVersionUpdate when GetVersion grew.
+; One line per load (and one at game start): saved = the version the save carries.
+Event OnGameReload()
+    Debug.Trace("RotM_MCM: version check saved=" + CurrentVersion + " now=" + GetVersion())
+    Parent.OnGameReload()
+EndEvent
+
+; A save made with an older menu version gets the page list again. CurrentVersion is still the
+; saved value here (CheckVersion writes it after this event); 0 means a new game, whose
+; OnConfigInit already ran in the same OnGameReload, so the list is not built twice.
 Event OnVersionUpdate(int aVersion)
-    OnConfigInit()
+    if CurrentVersion > 0
+        OnConfigInit()
+    endif
 EndEvent
 
 Event OnConfigOpen()
@@ -74,13 +91,13 @@ Event OnPageReset(string a_page)
 EndEvent
 
 Function DrawGeneral()
-    AddHeaderOption("Talk")
+    AddHeaderOption("Talk and voice")
     AddHeaderOption("")
     AddToggleOptionST("TalkOn", "Followers talk on their own", RotM_Config.IsTalkOn())
     AddToggleOptionST("VoiceOn", "Play the voiced line", RotM_Config.IsVoiceOn())
     AddSliderOptionST("Cooldown", "Pause between lines", RotM_Config.GetCooldownPct() as float, "{0}%")
     AddEmptyOption()
-    AddHeaderOption("Log")
+    AddHeaderOption("Papyrus log")
     AddHeaderOption("")
     AddToggleOptionST("LogOn", "Detailed log", RotM_Config.IsLogOn())
 EndFunction
@@ -100,7 +117,7 @@ Function DrawAutonomy()
 EndFunction
 
 Function DrawApproval()
-    AddHeaderOption("Approval")
+    AddHeaderOption("How approval moves")
     AddHeaderOption("")
     AddSliderOptionST("ApprovalScale", "Size of favor and crime changes", RotM_Config.GetApprovalPct() as float, "{0}%")
     AddSliderOptionST("ExitThreshold", "A follower leaves at or below", RotM_Config.GetExitThresholdValue() as float, "{0}")
@@ -113,7 +130,7 @@ EndFunction
 Function DrawInfo()
     AddHeaderOption("Rulers of the Mind")
     AddHeaderOption("")
-    AddTextOption("Version", RotM_Config.GetModVersion(), OPTION_FLAG_DISABLED)
+    AddTextOption("Mod version", RotM_Config.GetModVersion(), OPTION_FLAG_DISABLED)
     AddTextOption("Public API version", "" + RotM_API.GetApiVersion(), OPTION_FLAG_DISABLED)
     AddHeaderOption("Found in this game")
     AddHeaderOption("")
@@ -128,18 +145,22 @@ Function DrawInfo()
         endif
     endif
     AddTextOption("Lodestone", lodeText, OPTION_FLAG_DISABLED)
-    string backend = "none"
+    string backend = "not available"
     if lv > 0
         backend = Lodestone.WebUIGetBackend()
         if backend == ""
-            backend = "none"
+            backend = "not available"
         endif
     endif
     AddTextOption("Panel backend", backend, OPTION_FLAG_DISABLED)
     AddTextOption("Intelligence Matters spell learning", YesNo(RotM_Study.IsImModuleOn()), OPTION_FLAG_DISABLED)
-    AddTextOption("Survival mod", RotM_Needs.GetSurvivalTagOrNone(), OPTION_FLAG_DISABLED)
+    string survival = RotM_Needs.GetSurvivalTagOrNone()
+    if survival == "none"
+        survival = "not found"
+    endif
+    AddTextOption("Survival mod", survival, OPTION_FLAG_DISABLED)
     AddTextOption("Follower Stats", YesNo(RotM_Panel.HasFollowerStats()), OPTION_FLAG_DISABLED)
-    AddHeaderOption("Voice")
+    AddHeaderOption("Voice lines")
     AddHeaderOption("")
     string who = "the mod"
     if RotM_Talk.IsVoiceDelegated()
@@ -149,7 +170,7 @@ Function DrawInfo()
 EndFunction
 
 Function DrawDebug()
-    AddHeaderOption("Debug")
+    AddHeaderOption("Debug tools")
     AddHeaderOption("")
     AddTextOptionST("DumpState", "Write the options to the log", "")
     AddTextOptionST("ResetAll", "Restore every option", "")
@@ -289,7 +310,7 @@ State NeedsOn
         SetToggleOptionValueST(true)
     EndEvent
     Event OnHighlightST()
-        SetInfoText("Needs a survival mod (SunHelm, Frostfall, iNeed, Last Seed or the Survival mode). Off: followers stop tracking hunger, thirst and sleep, and need no longer lowers approval.")
+        SetInfoText("Needs a survival mod (SunHelm, Frostfall, iNeed, Last Seed, Longwinter or the Survival mode). With only Longwinter or Frostfall, just sleep counts, and a follower Longwinter finds cold counts as a need too. Off: followers stop tracking needs, and need no longer lowers approval.")
     EndEvent
 EndState
 
@@ -375,7 +396,7 @@ EndState
 State DumpState
     Event OnSelectST()
         RotM_Config.TraceState()
-        SetTextOptionValueST("done")
+        SetTextOptionValueST("written to the log")
     EndEvent
     Event OnHighlightST()
         SetInfoText("Writes every option in one line of Papyrus.0.log.")
@@ -386,7 +407,7 @@ State ResetAll
     Event OnSelectST()
         RotM_Config.ResetAll()
         RotM_Needs.ApplyNeedsOption()
-        SetTextOptionValueST("done")
+        SetTextOptionValueST("options restored")
         ForcePageReset()
     EndEvent
     Event OnHighlightST()
