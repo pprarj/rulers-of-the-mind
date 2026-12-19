@@ -1,0 +1,12 @@
+{# Rulers of the Mind bridge: the follower's traits, tastes and approval, read from the game by the
+   Papyrus decorator rotm_personality (RotMSN_Main.Decorate). Empty for anyone who is not the
+   player's follower, so the section only appears for followers. Self-profile modes only, the same
+   modes as 0300_personality, and never for a body worn by a linked entity. #}
+{% set _profile = render_mode == "stable" or render_mode == "thoughts" or render_mode == "transform" or (render_mode == "full" and not default(stable_split, false)) %}
+{% if _profile and not suppress_host_persona %}
+    {% set _rotm = rotm_personality(actorUUID) %}
+    {% if isString(_rotm) and length(_rotm) > 0 %}
+        ## Temperament as a Follower
+        {{ _rotm }}
+    {% endif %}
+{% endif %}

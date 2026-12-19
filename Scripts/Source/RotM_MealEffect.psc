@@ -82,6 +82,13 @@ Event OnItemAdded(Form akBaseItem, int aiItemCount, ObjectReference akItemRefere
     if finished || t == None || t == Game.GetPlayer()
         return
     endif
+    ; D209: the exclusion token arrived - this ability leaves the follower at once (the roster
+    ; then leaves it out, and it comes back with the next roster sync after the token is gone).
+    if akBaseItem != None && akBaseItem == RotM_Derive.GetExclusionToken()
+        Debug.Trace("RotM_Follower: excluded by token sid=" + RotM_Derive.GetStableIdentity(t))
+        RotM_Wallet.DisarmLootAbility(t)
+        return
+    endif
     if akBaseItem != None && akBaseItem.GetFormID() == RotM_Exit.GetGoldFormId()
         RotM_Wallet.HandleGoldAdded(t, aiItemCount, akSourceContainer)
         return

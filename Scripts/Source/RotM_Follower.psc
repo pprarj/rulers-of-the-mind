@@ -45,7 +45,20 @@ EndFunction
 
 ; ---- IsFollower ----
 
+; D209 (14 E11): an EXCLUDED actor - the RotM_NoPersonality keyword or the exclusion token in its
+; inventory - is not a follower for this mod: the mod does not act on it. Approval, exit, shop,
+; needs, wallet, gifts, talk and study all read the follower list or this test, so the one check
+; here keeps all of them away. Its stored state (approval, wallet, needs, open study) is not
+; erased: it waits, and counts again when the token leaves. IsFollowerSignal is the plain game
+; signal, for the few callers that must still see an excluded follower as one.
 bool Function IsFollower(Actor akActor) global
+    if !IsFollowerSignal(akActor)
+        return false
+    endif
+    return !RotM_Derive.HasNoPersonality(akActor)
+EndFunction
+
+bool Function IsFollowerSignal(Actor akActor) global
     if akActor == None || IsAnimalActor(akActor)
         return false
     endif
@@ -142,6 +155,9 @@ string Function TeammateSkipReason(Actor akActor, Actor akPlayer) global
     endif
     if IsAnimalActor(akActor)
         return "animal"
+    endif
+    if RotM_Derive.HasNoPersonality(akActor)
+        return "excluded"
     endif
     if !IsFollower(akActor)
         return "not_follower"

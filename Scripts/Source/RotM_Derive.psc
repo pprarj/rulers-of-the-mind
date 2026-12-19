@@ -482,15 +482,70 @@ EndFunction
 ; call - MEASURED in a retest, 40 lines in one panel boot, from
 ; DeriveForActor/BuildPanelJson/BuildSectionJson -, and a file that does not
 ; exist is not probed. Without the plugin, the function returns false without touching the log.
+; D209 (14 E11): the exclusion token counts as the keyword - a follower carrying it is excluded
+; too, and dropping it gives the personality back. The two forms are resolved ONCE per game
+; load and kept in StorageUtil (ResolveExclusionForms), because this runs for every follower in
+; RotM_Follower.IsFollower and dozens of times per panel opening: per call it is one int, two
+; forms, HasKeyword and GetItemCount, with no plugin probe and no GetFormFromFile.
 bool Function HasNoPersonality(Actor akActor) global
     if akActor == None
         return false
     endif
-    string pluginName = GetSelfPluginName()
-    if !IsPluginPresent(pluginName)
-        return false
+    if StorageUtil.GetIntValue(None, GetExclusionResolvedKey(), 0) != 1
+        ResolveExclusionForms()
     endif
-    return HasKeywordForm(akActor, Game.GetFormFromFile(0x000800, pluginName))
+    Keyword k = StorageUtil.GetFormValue(None, GetExclusionKeywordKey()) as Keyword
+    if k != None && akActor.HasKeyword(k)
+        return true
+    endif
+    Form t = StorageUtil.GetFormValue(None, GetExclusionTokenKey())
+    return t != None && akActor.GetItemCount(t) > 0
+EndFunction
+
+; LOCAL FormID of the exclusion token (MISC RotM_ExclusionToken) in RulersOfTheMind.esl (D209).
+int Function GetExclusionTokenFormId() global
+    return 0x000FA0
+EndFunction
+
+string Function GetExclusionResolvedKey() global
+    return "RotM_Derive:excl_resolved"
+EndFunction
+
+string Function GetExclusionKeywordKey() global
+    return "RotM_Derive:excl_keyword"
+EndFunction
+
+string Function GetExclusionTokenKey() global
+    return "RotM_Derive:excl_token"
+EndFunction
+
+; The token form, or None when the plugin is not loaded.
+Form Function GetExclusionToken() global
+    if StorageUtil.GetIntValue(None, GetExclusionResolvedKey(), 0) != 1
+        ResolveExclusionForms()
+    endif
+    return StorageUtil.GetFormValue(None, GetExclusionTokenKey())
+EndFunction
+
+; Reads the keyword and the token from the plugin, once. Plugin presence first (D019: a missing
+; file is never probed). RotM_ExitPlayerAlias.OnPlayerLoadGame calls ForgetExclusionForms, so a
+; plugin added to or removed from the load order is seen at the next load.
+Function ResolveExclusionForms() global
+    string pluginName = GetSelfPluginName()
+    Form k = None
+    Form t = None
+    if IsPluginPresent(pluginName)
+        k = Game.GetFormFromFile(0x000800, pluginName)
+        t = Game.GetFormFromFile(GetExclusionTokenFormId(), pluginName)
+    endif
+    StorageUtil.SetFormValue(None, GetExclusionKeywordKey(), k)
+    StorageUtil.SetFormValue(None, GetExclusionTokenKey(), t)
+    StorageUtil.SetIntValue(None, GetExclusionResolvedKey(), 1)
+    Debug.Trace("RotM_Derive: exclusion forms keyword" + (k != None) + " token" + (t != None))
+EndFunction
+
+Function ForgetExclusionForms() global
+    StorageUtil.SetIntValue(None, GetExclusionResolvedKey(), 0)
 EndFunction
 
 ; true if akActor has the keyword of the given form; form None or non-Keyword -> false.

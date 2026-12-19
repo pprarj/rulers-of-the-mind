@@ -2131,7 +2131,7 @@ Function ScanSlice(Form[] akMembers, Location akCity, Actor akFollower, int[] ci
         Actor a = akMembers[i] as Actor
         if a != None
             Location loc = a.GetCurrentLocation()
-            if IsInCity(akCity, loc) && !a.IsDead() && !a.IsDisabled() && !RotM_Follower.IsFollower(a)
+            if IsInCity(akCity, loc) && !a.IsDead() && !a.IsDisabled() && !RotM_Follower.IsFollowerSignal(a)
                 Faction vf = RotM_Wallet.GetVendorFactionOf(a)
                 if vf != None || (mf != None && a.IsInFaction(mf))
                     string sht = "none"
@@ -2855,6 +2855,10 @@ Function Arrive(Actor akFollower, Actor akVendor, float afElapsed, string asBy) 
     bool playing = s != None && s.IsPlaying()
     Log("scene arrived follower=" + RotM_Derive.GetStableIdentity(akFollower) + " name=" + ActorName(akFollower) + " vendor=" + ActorName(akVendor) + " by=" + asBy + " elapsed=" + afElapsed + " samecell" + RotM_Panel.LogBool(sameCell) + " dist=" + akFollower.GetDistance(akVendor) + " playing" + RotM_Panel.LogBool(playing) + " package=" + Hex(akFollower.GetCurrentPackage()) + " fcell=" + CellText(akFollower) + " d_player=" + PlayerDistText(akFollower) + " trip=" + GetTrip() + " hour=" + HourText())
     string reason = RotM_Wallet.GetTradeRefusalReason(akFollower, akVendor)
+    ; D209: a follower that got the exclusion token on the way trades nothing; the trip closes.
+    if reason == "" && RotM_Derive.HasNoPersonality(akFollower)
+        reason = "excluded"
+    endif
     if reason != ""
         CloseTrip(reason, "")
         return

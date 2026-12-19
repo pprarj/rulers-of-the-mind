@@ -1,0 +1,10 @@
+{
+  "id": "awrawra.rotm",
+  "type": "bundle",
+  "title": "Rulers of the Mind",
+  "tagline": "Follower traits, tastes and approval from Rulers of the Mind.",
+  "description": "Bridge layer of Rulers of the Mind. Adds each follower's traits, tastes and approval to the character profile, and keeps the LLM from firing the dialogue topics of Rulers of the Mind.",
+  "author": "awrawra",
+  "version": "1.1.0",
+  "min_skyrimnet_version": "1.4.2"
+}

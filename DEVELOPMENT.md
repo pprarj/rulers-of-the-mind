@@ -54,7 +54,12 @@ The functions in `RotM_API` only delegate to internal scripts. A mod that wants 
 
 - `RotM_Config` is the only reader and writer of the player's options: one `StorageUtil` int per option under `RotM_cfg:<name>` (object `None`), and the default of each is the literal the code used before the menu. The getters that matter (`RotM_Talk.GetCooldownBaseDays`, `RotM_Approval.GetFavorDelta`/`GetCrimeDelta`, `RotM_Exit.GetExitThreshold`, `RotM_Needs.IsEnabled`/`IsEnabledCached`) read the key on every call, so no cache has to be refreshed. A new option is a new key with its default in `RotM_Config`, a state in `RotM_MCM`, and a reader at the one place it changes.
 - `RotM_MCM` extends `SKI_ConfigBase` and lives on the quest `RotM_MCMQuest` (`0x00080F` in `RulersOfTheMind.esl`, Start Game Enabled, one script, no alias). Because it is Start Game Enabled, the quest's FormID is also an entry in the mod's `.seq` file; adding a Start Game Enabled quest without that line is the classic way a menu never shows up.
+- The "SkyrimNet Bridge" page is listed only while `RulersOfTheMind_SkyrimNet.esl` is loaded (`RotM_MCM.BuildPages`, run each time the menu opens). Its switch belongs to the main mod (`RotM_Bridge`, StorageUtil `RotM_Bridge:on`), and the bridge reads it through `RotM_API.IsBridgeEnabled` and hears changes through the ModEvent `RotM_BridgeSwitch`, so the main scripts never name a bridge type.
 - The needs option also arms or disarms the meal ability and the sleep hook when it changes (`RotM_Needs.ApplyNeedsOption`), so it works without a load.
+
+## The optional SkyrimNet bridge
+
+`bridge-skyrimnet\Scripts\Source` builds the same way, with two more imports: the folder itself and SkyrimNet's script sources. Its `RotMSN_MCM` names `SKI_ConfigManager`, so the SkyUI import must be SkyUI's full script sources, not only `SKI_ConfigBase`. That script exists only to take the bridge's old menu off the SkyUI list in saves that had it.
 
 ## The SKSE plugin
 

@@ -35,6 +35,11 @@ string Function PageDebug() global
     return "Debug tools"
 EndFunction
 
+; Phase 14 E10 (D206): shown only while the SkyrimNet bridge plugin is loaded.
+string Function PageBridge() global
+    return "SkyrimNet Bridge"
+EndFunction
+
 ; 2 (D167): the page names changed; a save made with version 1 rebuilds its page list.
 int Function GetVersion()
     return 2
@@ -42,14 +47,31 @@ EndFunction
 
 Event OnConfigInit()
     ModName = "Rulers of the Mind"
-    Pages = new string[5]
+    BuildPages()
+    Debug.Trace("RotM_MCM: config init pages=" + Pages.Length)
+EndEvent
+
+; D206: the page list is built again every time the menu opens (SKI_ConfigBase.OpenConfig sends
+; Pages to the menu right after OnConfigOpen), so the bridge page follows the plugin being loaded.
+Function BuildPages()
+    bool bridge = RotM_Bridge.IsPresent()
+    if bridge
+        Pages = new string[6]
+    else
+        Pages = new string[5]
+    endif
     Pages[0] = PageGeneral()
     Pages[1] = PageAutonomy()
     Pages[2] = PageApproval()
-    Pages[3] = PageInfo()
-    Pages[4] = PageDebug()
-    Debug.Trace("RotM_MCM: config init pages=" + Pages.Length)
-EndEvent
+    if bridge
+        Pages[3] = PageBridge()
+        Pages[4] = PageInfo()
+        Pages[5] = PageDebug()
+    else
+        Pages[3] = PageInfo()
+        Pages[4] = PageDebug()
+    endif
+EndFunction
 
 ; D168: the quest has no SKI_PlayerLoadGameAlias, so after a load SkyUI never calls this by
 ; itself. RotM_ExitPlayerAlias.OnPlayerLoadGame calls it, as that alias would (SkyUI:
@@ -71,7 +93,8 @@ Event OnVersionUpdate(int aVersion)
 EndEvent
 
 Event OnConfigOpen()
-    Debug.Trace("RotM_MCM: config open")
+    BuildPages()
+    Debug.Trace("RotM_MCM: config open pages=" + Pages.Length + " bridge" + RotM_Panel.LogBool(Pages.Length == 6))
 EndEvent
 
 Event OnPageReset(string a_page)
@@ -87,6 +110,8 @@ Event OnPageReset(string a_page)
         DrawInfo()
     elseif a_page == PageDebug()
         DrawDebug()
+    elseif a_page == PageBridge()
+        DrawBridge()
     endif
 EndEvent
 
@@ -97,9 +122,20 @@ Function DrawGeneral()
     AddToggleOptionST("VoiceOn", "Play the voiced line", RotM_Config.IsVoiceOn())
     AddSliderOptionST("Cooldown", "Pause between lines", RotM_Config.GetCooldownPct() as float, "{0}%")
     AddEmptyOption()
+    ; Phase 14 E6 (D196): the panel size on the left, the log on the right (two balanced columns)
+    AddHeaderOption("Panel")
     AddHeaderOption("Papyrus log")
-    AddHeaderOption("")
+    AddSliderOptionST("PanelSize", "Panel size", RotM_Config.GetPanelSizePct() as float, "{0}%")
     AddToggleOptionST("LogOn", "Detailed log", RotM_Config.IsLogOn())
+    ; Phase 14 E11 (D209): the exclusion token, the button on the left and what it does on the right.
+    AddHeaderOption("Leave a follower out")
+    AddHeaderOption("")
+    int tokenFlag = OPTION_FLAG_NONE
+    if RotM_Derive.GetExclusionToken() == None
+        tokenFlag = OPTION_FLAG_DISABLED
+    endif
+    AddTextOptionST("ExclusionToken", "Get an exclusion token", "", tokenFlag)
+    AddTextOption("Give it to a follower", "mod leaves it alone", OPTION_FLAG_DISABLED)
 EndFunction
 
 Function DrawAutonomy()
@@ -169,6 +205,15 @@ Function DrawInfo()
     AddTextOption("Spoken by", who, OPTION_FLAG_DISABLED)
 EndFunction
 
+; D206: two columns, never one empty. The switch is the main mod's (RotM_Bridge); the voice row
+; reads the voice delegation, which the bridge takes or gives back when the switch moves.
+Function DrawBridge()
+    AddHeaderOption("Rulers of the Mind and SkyrimNet")
+    AddHeaderOption("Follower voice")
+    AddToggleOptionST("BridgeOn", "Bridge on", RotM_Bridge.IsOn())
+    AddTextOption("Handed to SkyrimNet", YesNo(RotM_Talk.IsVoiceDelegated()), OPTION_FLAG_DISABLED)
+EndFunction
+
 Function DrawDebug()
     AddHeaderOption("Debug tools")
     AddHeaderOption("")
@@ -183,7 +228,37 @@ string Function YesNo(bool abValue)
     return "no"
 EndFunction
 
+; ---- SkyrimNet Bridge (D206) ----
+
+State BridgeOn
+    Event OnSelectST()
+        bool v = !RotM_Bridge.IsOn()
+        RotM_Bridge.SetOn(v, "mcm")
+        SetToggleOptionValueST(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Bridge.SetOn(true, "mcm_default")
+        SetToggleOptionValueST(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("On: followers of Rulers of the Mind speak through SkyrimNet, and their traits, tastes and approval reach its prompts. Off: they speak with their recorded lines again.")
+    EndEvent
+EndState
+
 ; ---- General ----
+
+State ExclusionToken
+    Event OnSelectST()
+        Form t = RotM_Derive.GetExclusionToken()
+        if t != None
+            Game.GetPlayer().AddItem(t, 1, false)
+            Debug.Trace("RotM_MCM: exclusion token given to the player")
+        endif
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Puts an exclusion token in your inventory. Give it to a follower: Rulers of the Mind leaves that follower alone (no traits, talk, approval, shopping or leaving). Take it back and everything returns as it was.")
+    EndEvent
+EndState
 
 State TalkOn
     Event OnSelectST()
@@ -392,6 +467,26 @@ State GiftMin
 EndState
 
 ; ---- Debug (INDICE.md:295: a debug function needs a trigger in game) ----
+
+State PanelSize
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetPanelSizePct() as float)
+        SetSliderDialogDefaultValue(100.0)
+        SetSliderDialogRange(RotM_Config.GetPanelSizeMin() as float, RotM_Config.GetPanelSizeMax() as float)
+        SetSliderDialogInterval(10.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("panelsize", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}%")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("panelsize", 100)
+        SetSliderOptionValueST(100.0, "{0}%")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Size of the follower panel. The panel already grows with the screen (100% is its size on a 1080p screen); this multiplies that.")
+    EndEvent
+EndState
 
 State DumpState
     Event OnSelectST()

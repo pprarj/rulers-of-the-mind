@@ -41,6 +41,8 @@ Event OnInit()
 EndEvent
 
 Event OnPlayerLoadGame()
+    ; D209: the exclusion forms are read again after every load (the load order may have changed).
+    RotM_Derive.ForgetExclusionForms()
     RotM_Panel.InitSeedAtStart("load")
     RotM_Follower.LogTeammateSource("load")
     RegisterPanelEvents()
@@ -96,6 +98,9 @@ EndEvent
 
 Event OnPanelPageLog(string eventName, string strArg, float numArg, Form sender)
     Debug.Trace("RotM_Panel: page " + strArg)
+    if StringUtil.Find(strArg, "loading timeout") == 0
+        RotM_Panel.TraceLoadingStuck(strArg)
+    endif
 EndEvent
 
 ; C3 E0 (D051): the dialogue fragment sends the speaker here. Wait (menu mode, bounded) for

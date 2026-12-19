@@ -449,7 +449,8 @@ Function Tick() global
     while r >= 0
         string rsid = StorageUtil.StringListGet(None, GetRosterKey(), r)
         Actor ra = GetStudyActor(rsid)
-        if ra == None || !RotM_Follower.IsFollower(ra) || ra.IsDead()
+        ; D209: IsFollowerSignal, so the study of an excluded follower waits instead of ending.
+        if ra == None || !RotM_Follower.IsFollowerSignal(ra) || ra.IsDead()
             if ra != None
                 Abandon(ra, "left")
             else

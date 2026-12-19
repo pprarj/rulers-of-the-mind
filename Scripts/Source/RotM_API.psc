@@ -1,11 +1,13 @@
 Scriptname RotM_API Hidden
-; Rulers of the Mind - the public contract, API version 1 (Phase 12 E1, D123-D126)
+; Rulers of the Mind - the public contract, API version 2 (Phase 12 E1, D123-D126; version 2 in
+; Phase 14 E10, D206: the bridge switch)
 ;
 ; THIS SCRIPT IS THE CONTRACT. Every other RotM_* script is internal and may change between
 ; versions without notice; a function here keeps its name, parameters and meaning for as long as
 ; GetApiVersion() stays at or above the version that introduced it. Call it, do not extend it.
 ;
-; Every function is global and only reads, except the voice delegation. Approval is read-only by
+; Every function is global and only reads, except the voice delegation and the one-time adoption of
+; the bridge switch. Approval is read-only by
 ; design: this contract has no way to change a follower's approval.
 ;
 ; TOKENS. Traits and topics are named by stable English tokens, never by the internal ids:
@@ -34,15 +36,24 @@ Scriptname RotM_API Hidden
 ; as owner is loaded, so uninstalling the delegate gives the voice back. While another loaded
 ; plugin holds it, a second owner is refused.
 ;
-; EXCLUSION. The keyword RotM_NoPersonality (0x000800 in RulersOfTheMind.esl) on an actor gives
-; it no traits, no tastes and no talk of its own. HasNoPersonality reads it.
+; EXCLUSION (version 2). The keyword RotM_NoPersonality (0x000800 in RulersOfTheMind.esl) on an
+; actor, or the exclusion token RotM_ExclusionToken (0x000FA0, a MISC) in its inventory, puts it
+; out of this mod: no traits, no tastes, no talk, and the mod does not act on it (approval, exit,
+; shop, needs and wallet leave it alone). Its stored state waits and comes back when both are
+; gone. HasNoPersonality reads both.
+;
+; BRIDGE SWITCH (version 2). The on/off switch of the SkyrimNet bridge lives here, shown on the
+; "SkyrimNet Bridge" page of this mod's menu. IsBridgeEnabled reads it; every change sends the
+; ModEvent "RotM_BridgeSwitch" with one bool, the new value:
+;   Event OnRotMBridgeSwitch(bool abOn)
+; AdoptBridgeSwitch hands over, once per save, a value the bridge kept before version 2.
 
 ; The contract version. 1 = this file as first published.
 int Function GetApiVersion() global
-    return 1
+    return 2
 EndFunction
 
-; True when akActor carries the keyword RotM_NoPersonality.
+; True when akActor carries the keyword RotM_NoPersonality or the exclusion token.
 bool Function HasNoPersonality(Actor akActor) global
     return RotM_Derive.HasNoPersonality(akActor)
 EndFunction
@@ -123,3 +134,12 @@ bool Function IsVoiceDelegated() global
     return RotM_Talk.IsVoiceDelegated()
 EndFunction
 
+; Version 2: true while the SkyrimNet bridge is switched on (the default).
+bool Function IsBridgeEnabled() global
+    return RotM_Bridge.IsOn()
+EndFunction
+
+; Version 2: the switch takes abWasOn only if it never had a value in this save; true when taken.
+bool Function AdoptBridgeSwitch(bool abWasOn) global
+    return RotM_Bridge.Adopt(abWasOn)
+EndFunction

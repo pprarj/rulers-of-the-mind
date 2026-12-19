@@ -345,6 +345,10 @@ bool Function IsReturnableForm(Actor akActor, Form akForm, Form[] akQuestItems, 
     if akForm.GetFormID() == GetGoldFormId()
         return false
     endif
+    ; D209: the exclusion token never leaves the follower by this mod (D053 exception).
+    if akForm == RotM_Derive.GetExclusionToken()
+        return false
+    endif
     if IsFormEquipped(akActor, akForm)
         return false
     endif
@@ -753,10 +757,98 @@ Function CheckExitByApproval(Actor akActor, int aiApproval, string asReason) glo
         Debug.Trace("RotM_Exit: approval-exit blocked sid=" + RotM_Derive.GetStableIdentity(akActor) + " reason=housecarl approval=" + aiApproval)
         return
     endif
+    ; Phase 14 E5 (D193): a spouse of the player never leaves over approval.
+    if IsPlayerSpouse(akActor)
+        Debug.Trace("RotM_Exit: approval-exit blocked sid=" + RotM_Derive.GetStableIdentity(akActor) + " reason=spouse approval=" + aiApproval)
+        return
+    endif
+    ; Phase 14 E5 (D194): with Serana Dialogue Add-On loaded, Serana is its to keep or lose.
+    if IsSeranaUnderSDA(akActor)
+        Debug.Trace("RotM_Exit: approval-exit blocked sid=" + RotM_Derive.GetStableIdentity(akActor) + " reason=sda approval=" + aiApproval)
+        return
+    endif
     if !RotM_Follower.IsFollower(akActor)
         return
     endif
     ExitByApproval(akActor, asReason)
+EndFunction
+
+; ---- Phase 14 E5 - the spouse and Serana Dialogue Add-On hold the exit (D192, D193, D194) ----
+
+; D193: a spouse is an actor in PlayerMarriedFaction (Skyrim.esm 0x0C6472). Only the end of the
+; wedding (RelationshipMarriageWedding) adds the actor to it; courting uses another faction and a
+; failed wedding adds nothing. Read only: RotM never writes the faction nor the relationship rank.
+bool Function IsPlayerSpouse(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    Faction married = Game.GetFormFromFile(0x000C6472, "Skyrim.esm") as Faction
+    if married == None
+        return false
+    endif
+    return akActor.IsInFaction(married)
+EndFunction
+
+string Function GetSDAPluginName() global
+    return "SeranaDialogAddon.esp"
+EndFunction
+
+; D194: true when Serana Dialogue Add-On is loaded. Never logs (RotM_Derive.IsPluginPresent).
+bool Function IsSDAPresent() global
+    return RotM_Derive.IsPluginPresent(GetSDAPluginName())
+EndFunction
+
+; Serana: the DLC1Serana actor base (Dawnguard.esm 0x002B6C). D019: presence before GetFormFromFile.
+bool Function IsSerana(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    if !RotM_Derive.IsPluginPresent("Dawnguard.esm")
+        return false
+    endif
+    Form base = Game.GetFormFromFile(0x00002B6C, "Dawnguard.esm")
+    if base == None
+        return false
+    endif
+    return akActor.GetActorBase() == base
+EndFunction
+
+bool Function IsSeranaUnderSDA(Actor akActor) global
+    if !IsSDAPresent()
+        return false
+    endif
+    return IsSerana(akActor)
+EndFunction
+
+; Reads one SDA global (0 when absent). D019: presence checked in the same function. Read only.
+float Function GetSDAGlobal(int aiFormId) global
+    string plugin = GetSDAPluginName()
+    if !RotM_Derive.IsPluginPresent(plugin)
+        return 0.0
+    endif
+    GlobalVariable g = Game.GetFormFromFile(aiFormId, plugin) as GlobalVariable
+    if g == None
+        return 0.0
+    endif
+    return g.GetValue()
+EndFunction
+
+; The SDA flags, measured in its scripts (Docs/Estudo-SDA-1.1.md): each is 0 or 1, never a scale.
+; SDA_IsSeranaMarried 0xB5819B (set to 1 by the SDA wedding), SDA_Friendship 0x4162C4 (set to 1
+; after "Touching the Sky" or seven days together; no script lowers it).
+; The panel line, in player words; "" when it does not apply.
+string Function BuildSDALine(Actor akActor) global
+    if !IsSeranaUnderSDA(akActor)
+        return ""
+    endif
+    string line = "Serana Dialogue Add-On keeps her story. She will not leave you over this."
+    if GetSDAGlobal(0x00B5819B) >= 1.0
+        line = "Married to you, as Serana Dialogue Add-On tells it. She will not leave you over this."
+    elseif GetSDAGlobal(0x004162C4) >= 1.0
+        line = "A friend, as Serana Dialogue Add-On tells it. She will not leave you over this."
+    endif
+    Debug.Trace("RotM_Exit: sda line sid=" + RotM_Derive.GetStableIdentity(akActor) + " married=" + (GetSDAGlobal(0x00B5819B) as int) + " friendship=" + (GetSDAGlobal(0x004162C4) as int))
+    return line
 EndFunction
 
 ; D037: a protected/essential follower in bleedout does not die; approval drops and the exit
@@ -1034,7 +1126,9 @@ bool Function ProbeIsFollower(Actor akActor) global
     if akActor == None
         return false
     endif
-    return RotM_Follower.IsFollower(akActor)
+    ; D209: the signal, not IsFollower: an excluded follower that dies still leaves its wallet gold
+    ; on the body, or the gold would be lost.
+    return RotM_Follower.IsFollowerSignal(akActor)
 EndFunction
 
 bool Function ProbeTeammate(Actor akActor) global
@@ -1152,6 +1246,33 @@ string Function EmptyExitSectionJson() global
     return "{\"greedy\":false,\"a\":" + BuildExitModeJson(0, 0, 0) + ",\"b\":" + BuildExitModeJson(0, 0, 0) + ",\"c\":{\"materialized\":0},\"dispensa\":" + BuildExitModeJson(0, 0, 0) + ",\"nonEquipped\":[]}"
 EndFunction
 
+; Phase 14 E6 (D199): how many unequipped stacks the panel JSON lists by name; the rest is the
+; count in nonEquippedMore (the page shows 8 rows and "and N more").
+int Function GetPanelListMax() global
+    return 24
+EndFunction
+
+; IsReturnableForm with the worn set already read (RotM_Shop.WornForms): the same test, without
+; the per-item slot scan. Gold is matched by the form the caller skips, as before.
+bool Function IsReturnableFormWorn(Actor akActor, Form akForm, Form[] akQuestItems, bool abGreedy, Form[] akWorn) global
+    if akActor == None || akForm == None
+        return false
+    endif
+    if !akForm.IsPlayable()
+        return false
+    endif
+    if akActor.IsEquipped(akForm)
+        return false
+    endif
+    if IsQuestItemForm(akWorn, akForm)
+        return false
+    endif
+    if IsQuestItemForm(akQuestItems, akForm) && IsQuestItemKeptByTrait(abGreedy)
+        return false
+    endif
+    return true
+EndFunction
+
 string Function BuildExitSectionJson(Actor akActor) global
     if akActor == None
         return EmptyExitSectionJson()
@@ -1163,35 +1284,45 @@ string Function BuildExitSectionJson(Actor akActor) global
     bool greedy = IsGreedy(akActor)
     int received = RotM_Wallet.GetGoldReceivedByStableId(sid)
     int earned = RotM_Wallet.GetGoldEarnedByStableId(sid)
-    int total = CountInventoryStacks(akActor)
-    int keptByRule = CountKeptStacks(akActor)
-    int nonEq = CountReturnableStacks(akActor)
-    int keptAll = total
+    ; Phase 14 E6 (D199): ONE pass over the inventory, read in one call. The old build walked it
+    ; three times and ran IsFormEquipped (~17 natives that each wait a frame) per stack: 206
+    ; returnable stacks took 123 s, and the panel sat on its loading line all that time. Same
+    ; predicate as IsReturnableForm (IsEquipped, then the worn set read once), and only the
+    ; listed stacks pay for the name and the count.
+    Form[] inv = akActor.GetContainerForms()
+    int total = inv.Length
     Form[] questItems = GetQuestItemForms(akActor)
-    ; list of the unequipped, with name and units (what the board shows)
+    Form[] worn = RotM_Shop.WornForms(akActor)
     Form gold = GetGoldForm()
+    int listMax = GetPanelListMax()
     string list = "["
     int written = 0
+    int nonEq = 0
     int i = 0
     while i < total
-        Form f = akActor.GetNthForm(i)
+        Form f = inv[i]
         if f != None && f != gold
-            if IsReturnableForm(akActor, f, questItems, greedy)
-                string nm = f.GetName()
-                if nm == ""
-                    nm = "unnamed item" ; D167: a phrase, not the bare word the cache recases
+            if IsReturnableFormWorn(akActor, f, questItems, greedy, worn)
+                nonEq += 1
+                if written < listMax
+                    string nm = f.GetName()
+                    if nm == ""
+                        nm = "unnamed item" ; D167: a phrase, not the bare word the cache recases
+                    endif
+                    int units = akActor.GetItemCount(f)
+                    if written > 0
+                        list += ","
+                    endif
+                    list += "{\"name\":\"" + JsonSafeText(nm) + "\",\"count\":" + units + "}"
+                    written += 1
                 endif
-                int units = akActor.GetItemCount(f)
-                if written > 0
-                    list += ","
-                endif
-                list += "{\"name\":\"" + JsonSafeText(nm) + "\",\"count\":" + units + "}"
-                written += 1
             endif
         endif
         i += 1
     endWhile
     list += "]"
+    int keptByRule = total - nonEq
+    int keptAll = total
     string aMod = BuildExitModeJson(nonEq, received, keptByRule)
     int bItems = nonEq
     int bGold = received
@@ -1205,7 +1336,7 @@ string Function BuildExitSectionJson(Actor akActor) global
     string cMod = "{\"materialized\":" + (received + earned) + "}"
     string dMod = BuildExitModeJson(0, 0, keptAll)
     string greedyStr = RotM_Panel.JsonBool(greedy)
-    return "{\"greedy\"" + greedyStr + ",\"a\":" + aMod + ",\"b\":" + bMod + ",\"c\":" + cMod + ",\"dispensa\":" + dMod + ",\"nonEquipped\":" + list + "}"
+    return "{\"greedy\"" + greedyStr + ",\"a\":" + aMod + ",\"b\":" + bMod + ",\"c\":" + cMod + ",\"dispensa\":" + dMod + ",\"nonEquipped\":" + list + ",\"nonEquippedMore\":" + (nonEq - written) + "}"
 EndFunction
 
 ; ============================================================

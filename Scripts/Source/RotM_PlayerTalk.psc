@@ -17,7 +17,8 @@ Scriptname RotM_PlayerTalk Hidden
 ; Observable (Papyrus.0.log):
 ;   RotM_PlayerTalk entry follower=<sid> poles=<a|b|c> last=<pole|none> pole=<p> rank=<i>
 ;   RotM_PlayerTalk entry skip reason=<no_faction|no_traits|no_actor> follower=<sid>
-;   RotM_PlayerTalk info=<pole index>:<conv> pole=<p> follower=<sid> rank=<i>   (one per answer played, D117)
+;   RotM_PlayerTalk info=<pole index>:<conv> pole=<p> follower=<sid> rank=<i> variant=<0|1> next=<0|1|-1>
+;                                                                     (one per answer played, D117, D190)
 ;   RotM_PlayerTalk shared on follower=<sid> reason=<reason>                     (D142)
 ;   RotM_PlayerTalk shared off follower=<sid>                                    (D142)
 ;
@@ -25,6 +26,15 @@ Scriptname RotM_PlayerTalk Hidden
 ; Its 20 answers also need GetFactionRank(RotM_SharedFaction) >= 1. MarkShared sets rank 1 when an
 ; approval change or a taste hit reaches the follower (RotM_Approval.ApplyApprovalDeltaToFollowers,
 ; RotM_Taste.ApplyHitToFollowers); Said clears it when a conversation 3 answer plays.
+;
+; THE TURN (Phase 14 E3, D190): each pole has two answers per conversation. The first needs
+; GetFactionRank(RotM_TurnFaction_C<conv>) < 1 (outside the faction reads -1), the second == 1. The begin
+; fragment of either answer flips the turn. Phase 14 E10 (D208): the turn is kept PER POLE, in
+; StorageUtil (RotM_PlayerTalk:turn:<sid>:<pole>:<conv>, 0 or 1), and Begin mirrors the turn of the
+; pole it chose into the three turn factions. With the turn per conversation only, a follower with
+; two poles alternated pole and turn in step (both have period 2), so each pole only ever said one of
+; its two answers (measured in game, 2026-12-19). Now each pole says its own two in turn,
+; whatever the rotation does between them.
 
 int Function GetFactionLocalId() global
     return 0xF00
@@ -44,6 +54,22 @@ EndFunction
 
 int Function GetSharedConv() global
     return 3
+EndFunction
+
+; Phase 14 E3 (D190): RotM_TurnFaction_C1..C3 are 0xF61..0xF63.
+int Function GetTurnFactionLocalId(int aiConv) global
+    return 0xF60 + aiConv
+EndFunction
+
+Faction Function GetTurnFaction(int aiConv) global
+    if aiConv < 1 || aiConv > 3
+        return None
+    endif
+    string plugin = RotM_Derive.GetSelfPluginName()
+    if !RotM_Derive.IsPluginPresent(plugin)
+        return None
+    endif
+    return Game.GetFormFromFile(GetTurnFactionLocalId(aiConv), plugin) as Faction
 EndFunction
 
 Faction Function GetSharedFaction() global
@@ -123,15 +149,65 @@ Function Begin(Actor akSpeaker) global
     string pole = PoleOfTurn(poles, last)
     akSpeaker.SetFactionRank(f, PoleIndex(pole))
     StorageUtil.SetStringValue(None, RotM_Talk.GetKeyLast() + sid, pole)
+    string turns = MirrorTurns(akSpeaker, sid, pole)
     string lastOut = last
     if lastOut == ""
         lastOut = "none"
     endif
-    Debug.Trace("RotM_PlayerTalk entry follower=" + sid + " poles=" + RotM_Derive.JoinPoles(poles) + " last=" + lastOut + " pole=" + pole + " rank=" + akSpeaker.GetFactionRank(f))
+    Debug.Trace("RotM_PlayerTalk entry follower=" + sid + " poles=" + RotM_Derive.JoinPoles(poles) + " last=" + lastOut + " pole=" + pole + " rank=" + akSpeaker.GetFactionRank(f) + " turns=" + turns)
 EndFunction
 
-; Begin fragment of every answer (TIF__RotM_PlayerTalkInfo): which INFO played.
+; Begin fragment of every first answer (TIF__RotM_PlayerTalkInfo): which INFO played.
 Function Said(ObjectReference akSpeakerRef, int aiPole, int aiConv) global
+    SaidVariant(akSpeakerRef, aiPole, aiConv, 0)
+EndFunction
+
+; D208: the key of the turn of one pole in one conversation, for one follower.
+string Function TurnKey(string asSid, string asPole, int aiConv) global
+    return "RotM_PlayerTalk:turn:" + asSid + ":" + asPole + ":" + aiConv
+EndFunction
+
+; D208: writes the saved turn of asPole (0 when never said) as the rank in each turn faction; returns
+; the three turns as "c1|c2|c3" for the entry line (-1 where the faction is missing).
+string Function MirrorTurns(Actor akSpeaker, string asSid, string asPole) global
+    string out = ""
+    int c = 1
+    while c <= 3
+        int t = -1
+        Faction tf = GetTurnFaction(c)
+        if tf != None
+            t = StorageUtil.GetIntValue(None, TurnKey(asSid, asPole, c), 0)
+            akSpeaker.SetFactionRank(tf, t)
+        endif
+        if c > 1
+            out += "|"
+        endif
+        out += t
+        c += 1
+    endWhile
+    return out
+EndFunction
+
+; The next answer of this pole in this conversation is the other one (D190, D208); returns it, or -1
+; without actor or faction.
+int Function FlipTurn(Actor akSpeaker, int aiConv, int aiVariant, string asSid = "", string asPole = "") global
+    Faction tf = GetTurnFaction(aiConv)
+    if akSpeaker == None || tf == None
+        return -1
+    endif
+    int nextVariant = 1
+    if aiVariant == 1
+        nextVariant = 0
+    endif
+    akSpeaker.SetFactionRank(tf, nextVariant)
+    if asSid != "" && asPole != ""
+        StorageUtil.SetIntValue(None, TurnKey(asSid, asPole, aiConv), nextVariant)
+    endif
+    return nextVariant
+EndFunction
+
+; Begin fragment of every answer: aiVariant 0 is the first answer of the pole, 1 the second (D190).
+Function SaidVariant(ObjectReference akSpeakerRef, int aiPole, int aiConv, int aiVariant) global
     Actor a = akSpeakerRef as Actor
     string sid = RotM_Derive.GetStableIdentity(a)
     int rank = -2
@@ -144,7 +220,8 @@ Function Said(ObjectReference akSpeakerRef, int aiPole, int aiConv) global
     if aiPole >= 0 && aiPole < ids.Length
         pole = ids[aiPole]
     endif
-    Debug.Trace("RotM_PlayerTalk info=" + aiPole + ":" + aiConv + " pole=" + pole + " follower=" + sid + " rank=" + rank)
+    int nextVariant = FlipTurn(a, aiConv, aiVariant, sid, pole)
+    Debug.Trace("RotM_PlayerTalk info=" + aiPole + ":" + aiConv + " pole=" + pole + " follower=" + sid + " rank=" + rank + " variant=" + aiVariant + " next=" + nextVariant)
     if aiConv == GetSharedConv()
         ClearShared(a)
     endif

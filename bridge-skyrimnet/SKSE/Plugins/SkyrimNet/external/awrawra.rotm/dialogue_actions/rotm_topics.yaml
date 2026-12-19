@@ -1,0 +1,8 @@
+kind: lists
+name: Rulers of the Mind topics
+description: Keeps the LLM from firing the dialogue topics of Rulers of the Mind (panel, talks, follower lines).
+blacklist:
+  - RotM_DialogueQuest
+  - TIF__RotM_OpenPanel
+  - TIF__RotM_PlayerTalkEntry
+  - TIF__RotM_PlayerTalkInfo

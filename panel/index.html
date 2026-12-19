@@ -28,9 +28,14 @@
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: transparent; }
   body { font-family: Constantia, Georgia, "Times New Roman", serif; cursor: default; }
 
+  /* Phase 14 E6 (D196): the panel grows with the screen (1080p = the size below) times the MCM
+     panel size. #stage carries the scale (transform, which both Ultralight builds draw); --vh is
+     the screen height in stage pixels, so the height limits below still fit the screen. */
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
   #panel {
     position: absolute; top: 48px; left: 48px;
-    width: 430px; max-height: calc(100vh - 96px);
+    width: 430px; max-height: calc(var(--vh, 100vh) - 96px);
     display: flex; flex-direction: column;
     color: #d9d6cc;
     background:
@@ -44,7 +49,7 @@
     user-select: none;
   }
   #panel.open { opacity: 1; transform: none; }
-  #panel.tall { height: min(600px, calc(100vh - 96px)); }
+  #panel.tall { height: min(600px, calc(var(--vh, 100vh) - 96px)); }
 
   header { padding: 16px 20px 12px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; }
   .kicker { grid-column: 1 / -1; font: 10px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #8e8a7c; }
@@ -67,6 +72,7 @@
   /* Fase 11c E1 (D140): the view comes up before the content is built */
   #status { display: none; padding: 18px 20px 22px; color: #8e8a7c; font-style: italic; }
   #status.visible { display: block; }
+  #status.stuck .track { display: none; }
   #status .track { margin-top: 10px; height: 2px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
   #status .track i { display: block; width: 30%; height: 100%; background: #e0a85a; animation: sweep 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
   @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
@@ -148,7 +154,7 @@
 </style>
 </head>
 <body>
-<div id="panel">
+<div id="stage"><div id="panel">
   <header>
     <div class="kicker">Rulers of the Mind</div>
     <h1 id="name">--</h1>
@@ -161,10 +167,10 @@
     <button type="button" role="tab" id="tab-bond" data-tab="bond" aria-selected="false">Bond</button>
     <button type="button" role="tab" id="tab-kit" data-tab="kit" aria-selected="false">Kit</button>
   </div>
-  <div id="status">Gathering their thoughts...<div class="track"><i></i></div></div>
+  <div id="status"><span id="status-text">Gathering their thoughts...</span><div class="track"><i></i></div></div>
   <div id="body"></div>
   <footer><button type="button" id="close">Close</button></footer>
-</div>
+</div></div>
 <script>
 (function () {
   "use strict";
@@ -173,6 +179,14 @@
   var bandEl = document.getElementById("band");
   var runesEl = document.getElementById("runes");
   var statusEl = document.getElementById("status");
+  var statusText = document.getElementById("status-text");
+  // Phase 14 E6 (D199): the loading line has an end. LOADING_LIMIT_MS after a loading payload with
+  // no full one, the line says the panel did not open and the log says so; a full payload that
+  // arrives later still replaces it.
+  var LOADING_LIMIT_MS = 40000;
+  var LOADING_TEXT = "Gathering their thoughts...";
+  var STUCK_TEXT = "Their thoughts would not come together. Close this and ask again.";
+  var loadingTimer = null;
   var bodyEl = document.getElementById("body");
   var tabsEl = document.getElementById("tabs");
   var pill = document.getElementById("pill");
@@ -181,6 +195,27 @@
   var BANDS = ["Bitter", "Displeased", "Neutral", "Friendly", "Devoted"];
   var MAX_ROWS = 8;
   var current = null, tab = "nature", shownName = null, opened = false;
+
+  // ---- size (Phase 14 E6, D196) ----
+  // f = screen factor (1 at 1080p and below: a smaller screen keeps the size the panel always had;
+  // above, the smaller of height/1080 and width/1920, so an ultrawide screen follows its height)
+  // times the MCM panel size (percent, 50-200). The panel plus its 48 px margins must still fit
+  // the screen, so f is capped by both screen sides.
+  var stage = document.getElementById("stage");
+  var sizePct = 100, sizeLogged = "";
+  function applySize() {
+    var w = window.innerWidth || 1920, h = window.innerHeight || 1080;
+    var screen = Math.max(1, Math.min(h / 1080, w / 1920));
+    var f = screen * sizePct / 100;
+    var fit = Math.min(w / (430 + 96), h / (200 + 96));
+    if (f > fit) f = fit;
+    if (!(f > 0.5)) f = 0.5;
+    stage.style.transform = f === 1 ? "" : "scale(" + f + ")";
+    document.documentElement.style.setProperty("--vh", (h / f) + "px");
+    var line = "size w=" + w + " h=" + h + " pct=" + sizePct + " f=" + f.toFixed(3);
+    if (line !== sizeLogged) { sizeLogged = line; send("RotMPanelLog", line); }
+  }
+  window.addEventListener("resize", applySize);
 
   function send(name, arg) {
     var fn = window[name];
@@ -333,6 +368,9 @@
     var f = document.createDocumentFragment();
     var ap = d.approval;
     var band = ap && typeof ap === "object" ? bandOf(ap.band) : "";
+    // Phase 14 E5 (D195): the Serana Dialogue Add-On line, above the band when present
+    var sda = d.empty === true ? "" : txt(d.sda);
+    if (sda !== "") f.appendChild(el("div", "quiet", sda));
     if (d.empty === true || band === "") {
       f.appendChild(el("div", "quiet", "Nothing between you yet."));
       return f;
@@ -418,7 +456,10 @@
         var li = el("li"); var nm = el("span", "n", items[k].name); nm.title = items[k].name; li.appendChild(nm);
         li.appendChild(el("span", "c", num(items[k].count) ? "x" + items[k].count : "")); ul.appendChild(li);
       }
-      if (items.length > MAX_ROWS) ul.appendChild(el("li", "more", "and " + (items.length - MAX_ROWS) + " more"));
+      // D199: the JSON lists up to 24 by name; nonEquippedMore counts the rest
+      var extra = (x && num(x.nonEquippedMore) && x.nonEquippedMore > 0) ? x.nonEquippedMore : 0;
+      var rest = Math.max(0, items.length - MAX_ROWS) + extra;
+      if (rest > 0) ul.appendChild(el("li", "more", "and " + rest + " more"));
       f.appendChild(ul);
     }
     var made = cr && num(cr.total) ? cr.total : 0;
@@ -450,6 +491,8 @@
 
   function render(d) {
     current = d;
+    if (typeof d.panelSize === "number" && isFinite(d.panelSize) && d.panelSize > 0) sizePct = d.panelSize;
+    applySize();
     var nm = nameOf(d);
     // a different follower starts on the Nature face
     if (nm !== shownName) { tab = "nature"; shownName = nm; }
@@ -467,6 +510,12 @@
     var traits = d.loading === true ? [] : traitsOf(d);
     for (var i = 0; i < traits.length; i++) runesEl.appendChild(el("span", null, traits[i].label || traits[i].id));
     statusEl.className = d.loading === true ? "visible" : "";
+    if (d.loading === true) {
+      statusText.textContent = LOADING_TEXT;
+      if (loadingTimer === null) loadingTimer = setTimeout(loadingStuck, LOADING_LIMIT_MS);
+    } else if (loadingTimer !== null) {
+      clearTimeout(loadingTimer); loadingTimer = null;
+    }
     tabsEl.style.display = d.loading === true ? "none" : "";
     if (d.loading === true) panel.classList.remove("tall"); else panel.classList.add("tall");
     drawFace(false);
@@ -481,6 +530,14 @@
     setTimeout(function () { drawFace(true); bodyEl.className = ""; }, 120);
   });
 
+  function loadingStuck(why) {
+    loadingTimer = null;
+    if (statusEl.className.indexOf("visible") < 0) return;
+    statusText.textContent = STUCK_TEXT;
+    statusEl.className = "visible stuck";
+    send("RotMPanelLog", "loading timeout " + (typeof why === "string" ? why : "ms=" + LOADING_LIMIT_MS));
+  }
+
   // Delivered by Papyrus: Lodestone.WebUICall(id, "RotMPanelUpdate", json)
   window.RotMPanelUpdate = function (argJson) {
     var data;
@@ -488,14 +545,16 @@
       data = JSON.parse(argJson);
     } catch (err) {
       send("RotMPanelLog", "bad payload: " + err.message);
+      if (statusEl.className.indexOf("visible") >= 0) { if (loadingTimer !== null) clearTimeout(loadingTimer); loadingStuck("bad-payload"); }
       return;
     }
     if (!data || typeof data !== "object") {
       send("RotMPanelLog", "bad payload: not an object");
+      if (statusEl.className.indexOf("visible") >= 0) { if (loadingTimer !== null) clearTimeout(loadingTimer); loadingStuck("bad-payload"); }
       return;
     }
     // Fase 11c E1 (D140): loading payload first, the full one replaces it
-    var wasLoading = statusEl.className === "visible";
+    var wasLoading = statusEl.className.indexOf("visible") >= 0;
     if (wasLoading && data.loading !== true) {
       bodyEl.className = "swapping";
       render(data);

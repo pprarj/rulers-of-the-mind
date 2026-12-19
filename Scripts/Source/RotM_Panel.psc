@@ -231,7 +231,7 @@ string Function BuildLoadingJson(Actor akActor) global
     if akActor
         nm = akActor.GetDisplayName()
     endif
-    return "{\"title\":\"Rulers of the Mind\",\"subtitle\":\"" + EscapeJson(nm) + "\",\"loading\":true,\"empty\":true}"
+    return "{\"title\":\"Rulers of the Mind\",\"subtitle\":\"" + EscapeJson(nm) + "\",\"loading\":true,\"empty\":true,\"panelSize\":" + RotM_Config.GetPanelSizePct() + "}"
 EndFunction
 
 bool Function IsLoadingJson(string asJson) global
@@ -768,7 +768,7 @@ string Function BuildPanelJson(Actor akActor, string titleOverride, string subti
     ; traitsHidden true when the keyword is present -> section hidden
     string hiddenStr = JsonBool(hasNoPers)
 
-    string json = "{\"title\":\"" + titleEsc + "\",\"subtitle\":\"" + subtitleEsc + "\",\"stableId\":\"" + stableEsc + "\",\"fid\":\"" + fidHex + "\",\"isHousecarl\"" + isHStr + ",\"hasNoPersonality\"" + noPersStr + ",\"traitsHidden\"" + hiddenStr + ",\"traitsVersion\":" + ver + ",\"seed\":" + seed + ",\"traits\":" + traitsJson + "}"
+    string json = "{\"title\":\"" + titleEsc + "\",\"subtitle\":\"" + subtitleEsc + "\",\"stableId\":\"" + stableEsc + "\",\"fid\":\"" + fidHex + "\",\"isHousecarl\"" + isHStr + ",\"hasNoPersonality\"" + noPersStr + ",\"traitsHidden\"" + hiddenStr + ",\"traitsVersion\":" + ver + ",\"seed\":" + seed + ",\"traits\":" + traitsJson + ",\"panelSize\":" + RotM_Config.GetPanelSizePct() + "}"
     ; Fase 11c E3 (D149): the page no longer shows ids, versions or seeds; they go to the log
     LogMsg("panel meta sid=" + stableId + " housecarl" + LogBool(isH) + " noPersonality" + LogBool(hasNoPers) + " traitsVersion=" + ver + " seed=" + seed + " traits=" + poles.Length)
     return json
@@ -970,9 +970,11 @@ string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string sub
     string tasteFrag = RotM_Taste.BuildTasteSectionJson(akActor)
     ; Phase 12c E2 (D152, D153): the band and the last 5 causes, never a number
     string approvalFrag = RotM_Relation.BuildApprovalSectionJson(akActor)
+    ; Phase 14 E5 (D195): one line with the Serana Dialogue Add-On state ("" when it does not apply)
+    string sdaLine = RotM_Exit.BuildSDALine(akActor)
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
-    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + ",\"study\":" + studyFrag + ",\"taste\":" + tasteFrag + ",\"approval\":" + approvalFrag + "}"
+    string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + ",\"study\":" + studyFrag + ",\"taste\":" + tasteFrag + ",\"approval\":" + approvalFrag + ",\"sda\":\"" + EscapeJson(sdaLine) + "\"}"
     LogMsg("BuildPanelJsonE4 jsonLen=" + StringUtil.GetLength(ext))
     return ext
 EndFunction
@@ -1099,15 +1101,31 @@ bool Function OpenAfterDialogue(Actor akSpeaker) global
     return ShowPanel(json)
 EndFunction
 
+; Phase 14 E6 (D199): FillLoaded's wait, in 0.1 s steps (25 s).
+int Function GetFillWaitMax() global
+    return 250
+EndFunction
+
 ; D140: the loading view is up (or on its way); replace its content when the open has finished.
+; Phase 14 E6 (D199): the wait covers ContinueOpen's own wait for a Dialogue Menu (~10 s, D141)
+; and ends early only when the open failed (0) or the panel closed; before, it gave up after 5 s
+; while the open was still in progress and the loading line stayed.
 Function FillLoaded(string asJson) global
     int n = 0
-    while StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1) != 1 && n < 50
+    int result = StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1)
+    while result != 1 && result != 0 && StorageUtil.GetIntValue(None, GetKeyClosed(), 0) != 1 && n < GetFillWaitMax()
         Utility.WaitMenuMode(0.1)
         n += 1
+        result = StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1)
     endwhile
-    if StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1) != 1
-        LogMsg("FillLoaded gave up - the open did not finish waits=" + n)
+    if result != 1
+        string why = "timeout"
+        if result == 0
+            why = "open_failed"
+        elseif StorageUtil.GetIntValue(None, GetKeyClosed(), 0) == 1
+            why = "closed"
+        endif
+        LogMsg("FillLoaded gave up reason=" + why + " result=" + result + " waits=" + n + " jsonLen=" + StringUtil.GetLength(asJson))
         return
     endif
     StorageUtil.SetIntValue(None, GetKeyLoadingShown(), 0)
@@ -1116,6 +1134,17 @@ Function FillLoaded(string asJson) global
     if called
         EmitTiming(true)
     endif
+EndFunction
+
+; Phase 14 E6 (D199): the page gave up on the loading line (time limit or a bad payload); this line
+; says where the open stood: the build (ms, -1 = not finished), the open result (1 done, 2 in
+; progress, 0 failed, -1 not taken) and the built JSON's length (0 = not built).
+Function TraceLoadingStuck(string asWhy) global
+    int buildms = StorageUtil.GetIntValue(None, GetKeyT("buildms"), -1)
+    int result = StorageUtil.GetIntValue(None, GetKeyOpenResult(), -1)
+    int loadingShown = StorageUtil.GetIntValue(None, GetKeyLoadingShown(), 0)
+    int builtLen = StringUtil.GetLength(StorageUtil.GetStringValue(None, GetKeyBuiltJson(), ""))
+    Debug.Trace("RotM_Panel: loading stuck why=" + asWhy + " buildms=" + buildms + " openResult=" + result + " loadingShown=" + loadingShown + " builtLen=" + builtLen)
 EndFunction
 
 Function TraceTrigger(Actor akActor, string tag) global

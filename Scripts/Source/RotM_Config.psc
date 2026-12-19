@@ -101,8 +101,28 @@ int Function GetGiftMinApproval() global
     return GetInt("giftmin", 50)
 EndFunction
 
+; Phase 14 E6 (D196): panel size, in percent of the size it has on a 1080p screen (the page also
+; grows with the screen height). Clamped to the slider range, so an odd stored value cannot hide it.
+int Function GetPanelSizePct() global
+    int v = GetInt("panelsize", 100)
+    if v < GetPanelSizeMin()
+        return GetPanelSizeMin()
+    elseif v > GetPanelSizeMax()
+        return GetPanelSizeMax()
+    endif
+    return v
+EndFunction
+
+int Function GetPanelSizeMin() global
+    return 50
+EndFunction
+
+int Function GetPanelSizeMax() global
+    return 200
+EndFunction
+
 Function ResetAll() global
-    string[] names = Utility.CreateStringArray(12)
+    string[] names = Utility.CreateStringArray(13)
     names[0] = "talk"
     names[1] = "voice"
     names[2] = "log"
@@ -115,6 +135,7 @@ Function ResetAll() global
     names[9] = "exit"
     names[10] = "gift"
     names[11] = "giftmin"
+    names[12] = "panelsize"
     int i = 0
     while i < names.Length
         StorageUtil.UnsetIntValue(None, Key(names[i]))
@@ -124,5 +145,5 @@ Function ResetAll() global
 EndFunction
 
 Function TraceState() global
-    Debug.Trace("RotM_Config: state talk" + RotM_Panel.LogBool(IsTalkOn()) + " voice" + RotM_Panel.LogBool(IsVoiceOn()) + " cooldown=" + GetCooldownPct() + " log" + RotM_Panel.LogBool(IsLogOn()) + " shop" + RotM_Panel.LogBool(IsShopOn()) + " craft" + RotM_Panel.LogBool(IsCraftOn()) + " study" + RotM_Panel.LogBool(IsStudyOn()) + " needs" + RotM_Panel.LogBool(IsNeedsOn()) + " approval=" + GetApprovalPct() + " exit=" + GetExitThresholdValue() + " gift" + RotM_Panel.LogBool(IsGiftOn()) + " giftmin=" + GetGiftMinApproval())
+    Debug.Trace("RotM_Config: state talk" + RotM_Panel.LogBool(IsTalkOn()) + " voice" + RotM_Panel.LogBool(IsVoiceOn()) + " cooldown=" + GetCooldownPct() + " log" + RotM_Panel.LogBool(IsLogOn()) + " shop" + RotM_Panel.LogBool(IsShopOn()) + " craft" + RotM_Panel.LogBool(IsCraftOn()) + " study" + RotM_Panel.LogBool(IsStudyOn()) + " needs" + RotM_Panel.LogBool(IsNeedsOn()) + " approval=" + GetApprovalPct() + " exit=" + GetExitThresholdValue() + " gift" + RotM_Panel.LogBool(IsGiftOn()) + " giftmin=" + GetGiftMinApproval() + " panelsize=" + GetPanelSizePct())
 EndFunction
