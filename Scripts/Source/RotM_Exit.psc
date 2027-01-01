@@ -727,6 +727,8 @@ Function EndBond(Actor akActor, string asTalkTrigger = "leave") global
     endif
     RotM_Wallet.DisarmLootAbility(akActor)
     RotM_Study.Abandon(akActor, "left")
+    ; Phase 15 E2 (D225): a guild contract the follower had open closes as a failure.
+    RotM_Contract.ReleaseFor(akActor, "left")
     Debug.Trace("RotM_Exit: bond ended sid=" + sid + " via=" + via + " stillfollower" + RotM_Panel.LogBool(RotM_Follower.IsFollower(akActor)))
     RotM_Needs.SyncRoster(RotM_Follower.GetFollowers())
 EndFunction
@@ -767,7 +769,17 @@ Function CheckExitByApproval(Actor akActor, int aiApproval, string asReason) glo
         Debug.Trace("RotM_Exit: approval-exit blocked sid=" + RotM_Derive.GetStableIdentity(akActor) + " reason=sda approval=" + aiApproval)
         return
     endif
+    ; Phase 15 E1 (D218): with Romantasy loaded, its Lover and Spouse never leave over approval.
+    if IsRomantasyBond(akActor)
+        Debug.Trace("RotM_Exit: approval-exit blocked sid=" + RotM_Derive.GetStableIdentity(akActor) + " reason=romantasy level=" + GetRomantasyLevel(akActor) + " approval=" + aiApproval)
+        return
+    endif
     if !RotM_Follower.IsFollower(akActor)
+        return
+    endif
+    ; Phase 15 E1 (D217): the menu can turn the approval exit off for every follower.
+    if !RotM_Config.IsApprovalExitOn()
+        Debug.Trace("RotM_Exit: approval-exit blocked sid=" + RotM_Derive.GetStableIdentity(akActor) + " reason=off approval=" + aiApproval)
         return
     endif
     ExitByApproval(akActor, asReason)
@@ -848,6 +860,69 @@ string Function BuildSDALine(Actor akActor) global
         line = "A friend, as Serana Dialogue Add-On tells it. She will not leave you over this."
     endif
     Debug.Trace("RotM_Exit: sda line sid=" + RotM_Derive.GetStableIdentity(akActor) + " married=" + (GetSDAGlobal(0x00B5819B) as int) + " friendship=" + (GetSDAGlobal(0x004162C4) as int))
+    return line
+EndFunction
+
+; ---- Phase 15 E1 - Romantasy Lover and Spouse hold the exit (D218, D219) ----
+
+; The plugin, and the name its SKSE DLL declares (read from the DLL's SKSEPlugin_Version data,
+; D218; the file name is not what SKSE.GetPluginVersion takes, see D029).
+string Function GetRomantasyPlugin() global
+    return "CS_Romantasy.esp"
+EndFunction
+
+string Function GetRomantasyDll() global
+    return "Romantasy"
+EndFunction
+
+; Romantasy levels run 1-6 (Stranger..Spouse), 0 for an actor it does not manage. 5 = Lover.
+int Function GetRomantasyBondLevel() global
+    return 5
+EndFunction
+
+; D218: both the plugin and the DLL. Without the DLL the native GetLevel has nothing bound to it,
+; so it is never called. Never logs.
+bool Function IsRomantasyPresent() global
+    if !RotM_Derive.IsPluginPresent(GetRomantasyPlugin())
+        return false
+    endif
+    return SKSE.GetPluginVersion(GetRomantasyDll()) >= 0
+EndFunction
+
+; The Romantasy level of the actor, 0 when Romantasy is absent or does not manage it. Read only:
+; RotM never changes Romantasy points or levels. Presence checked in this function.
+int Function GetRomantasyLevel(Actor akActor) global
+    if akActor == None
+        return 0
+    endif
+    if !IsRomantasyPresent()
+        return 0
+    endif
+    return Romantasy.GetLevel(akActor)
+EndFunction
+
+; D218: Lover or Spouse in Romantasy (its Spouse is not the vanilla marriage, so D193 misses it).
+bool Function IsRomantasyBond(Actor akActor) global
+    if akActor == None
+        return false
+    endif
+    if !IsRomantasyPresent()
+        return false
+    endif
+    return Romantasy.GetLevel(akActor) >= GetRomantasyBondLevel()
+EndFunction
+
+; D219: the panel line for a Romantasy bond, in the same slot as the SDA line ("" when none).
+string Function BuildRomantasyLine(Actor akActor) global
+    int lv = GetRomantasyLevel(akActor)
+    if lv < GetRomantasyBondLevel()
+        return ""
+    endif
+    string line = "Your lover, as Romantasy tells it. Approval alone will not make them leave."
+    if lv >= 6
+        line = "Your spouse, as Romantasy tells it. Approval alone will not make them leave."
+    endif
+    Debug.Trace("RotM_Exit: romantasy line sid=" + RotM_Derive.GetStableIdentity(akActor) + " level=" + lv)
     return line
 EndFunction
 
@@ -946,6 +1021,7 @@ Function HandleBleedWatch(Actor akActor, bool abDown) global
         StorageUtil.SetFloatValue(None, GetKeyBleedUp() + sid, Utility.GetCurrentRealTime())
     endif
     Debug.Trace("RotM_Exit: bleedout watch sid=" + sid + " down" + RotM_Panel.LogBool(abDown) + " open=" + StorageUtil.GetIntValue(None, GetKeyBleedOpen() + sid, 0))
+    RotM_Recover.HandleHurtBleed(akActor, sid, abDown)
 EndFunction
 
 ; Seconds since the watch saw the follower up; -1.0 when it did not (still down, or no watch).
@@ -1092,6 +1168,8 @@ Function OnFollowerDeath(Actor akActor, Actor akKiller) global
     int keptAll = CountInventoryStacks(akActor)
     Debug.Trace("RotM_Exit: " + sid + " mode=" + GetModeDeath() + " returned=0 gold=0 kept=" + keptAll)
     RotM_Study.Abandon(akActor, "left")
+    ; Phase 15 E2 (D225): a guild contract the follower had open closes as a failure.
+    RotM_Contract.ReleaseFor(akActor, "dead")
     MaterializeOnDeath(akActor)
 EndFunction
 

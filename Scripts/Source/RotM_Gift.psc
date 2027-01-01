@@ -171,6 +171,10 @@ bool Function TryFollower(Actor akActor, float afNow) global
     if sid == ""
         return false
     endif
+    if RotM_Rest.IsResting(akActor)
+        Skip(sid, "resting")
+        return false
+    endif
     string[] givers = GiverPoles(akActor)
     if givers.Length == 0
         Skip(sid, "no_pole")

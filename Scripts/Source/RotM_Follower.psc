@@ -117,7 +117,8 @@ Actor[] Function GetFollowers() global
             ReferenceAlias ra = al as ReferenceAlias
             if ra
                 Actor a = ra.GetActorReference() as Actor
-                if a != None && IsFollower(a)
+                ; Phase 15 E4 (D237): a captive is out of the group until it is rescued.
+                if a != None && IsFollower(a) && !RotM_Capture.IsCaptive(a)
                     result = PapyrusUtil.PushActor(result, a)
                 endif
             endif

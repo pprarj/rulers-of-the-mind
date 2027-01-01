@@ -659,6 +659,11 @@ Function HandleFollowerItemAdded(Actor akFollower, Form akBaseItem, int aiCount,
     if sid == ""
         return
     endif
+    ; D268: a gift of the player coming back from the recover spot is not loot.
+    aiCount -= RotM_Recover.ConsumeItemBack(sid, akBaseItem, aiCount)
+    if aiCount <= 0
+        return
+    endif
     StorageUtil.FormListAdd(None, LootListKey(sid), akBaseItem, false)
     int q = StorageUtil.AdjustIntValue(None, LootQtyKey(sid, akBaseItem), aiCount)
     Debug.Trace("RotM_Shop: loot sid=" + sid + " item=" + akBaseItem.GetName() + " form=" + Hex(akBaseItem) + " qty=+" + aiCount + " tracked=" + q)
@@ -1336,6 +1341,10 @@ EndFunction
 
 bool Function IsFollowerEligible(Actor akFollower) global
     if akFollower == None || akFollower.IsDead() || akFollower.IsDisabled() || akFollower.IsInCombat()
+        return false
+    endif
+    ; The trip scene would set WaitingForPlayer over the hold of a rest.
+    if RotM_Rest.IsResting(akFollower)
         return false
     endif
     return RotM_Approval.ShouldActAutonomously(akFollower)

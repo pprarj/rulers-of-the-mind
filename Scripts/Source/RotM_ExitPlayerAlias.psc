@@ -38,6 +38,8 @@ Event OnInit()
     RotM_Follower.LogTeammateSource("oninit")
     RegisterPanelEvents()
     RotM_Needs.Rearm(Self, "oninit")
+    ; D267: a new game in the same session still gives the game setting back.
+    RotM_Recover.SyncHealBonus("init")
 EndEvent
 
 Event OnPlayerLoadGame()
@@ -48,6 +50,8 @@ Event OnPlayerLoadGame()
     RegisterPanelEvents()
     RotM_Panel.ResetWatchOnLoad(Self)
     RotM_Needs.Rearm(Self, "onplayerloadgame")
+    ; D259, D260: a conversation or a rest that was saved halfway goes on.
+    RotM_Rest.Resume()
     ReloadMenu()
 EndEvent
 

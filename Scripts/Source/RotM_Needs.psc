@@ -1040,6 +1040,9 @@ Function Rearm(Alias akAlias, string asEvent) global
             q.UnregisterForSleep()
         endif
     endif
+    ; Phase 15 E2 (D221): the guild contracts also need the sleep events; silent without the mod.
+    RotM_Contract.ArmSleep(q, sleepArmed)
+    RotM_Contract.Sweep("load")
     bool kill = RotM_Exit.ArmKillHook(akAlias)
     RotM_Craft.ArmCraftHook(akAlias)
     RotM_Shop.Arm(q, asEvent)
@@ -1074,6 +1077,8 @@ Function ApplyNeedsOption() global
     elseif q != None
         q.UnregisterForSleep()
     endif
+    ; Phase 15 E2 (D221): turning the needs off keeps the sleep events the guild contracts use.
+    RotM_Contract.ArmSleep(q, sleepArmed)
     Debug.Trace("RotM_Needs: option applied enabled" + RotM_Panel.LogBool(on) + " meal" + RotM_Panel.LogBool(meal) + " sleep" + RotM_Panel.LogBool(sleepArmed))
 EndFunction
 

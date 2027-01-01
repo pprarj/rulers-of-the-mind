@@ -150,13 +150,81 @@ Function DrawAutonomy()
         needsFlag = OPTION_FLAG_DISABLED
     endif
     AddToggleOptionST("NeedsOn", "Hunger, thirst and sleep", RotM_Config.IsNeedsOn(), needsFlag)
+    ; Phase 15 E2 (D226): shown only with Adventurers of Tamriel loaded; two full rows.
+    if RotM_AoT.IsPresent()
+        int aotFlag = OPTION_FLAG_NONE
+        if !RotM_Config.IsContractsOn()
+            aotFlag = OPTION_FLAG_DISABLED
+        endif
+        AddHeaderOption("Adventurers Guild contracts")
+        AddHeaderOption("")
+        AddToggleOptionST("AotOn", "Take contracts while you sleep", RotM_Config.IsContractsOn())
+        AddSliderOptionST("AotDays", "Days between two contracts", RotM_Config.GetContractDays() as float, "{0}", aotFlag)
+        AddSliderOptionST("AotWeight", "How often they take one", RotM_Config.GetContractWeightPct() as float, "{0}%", aotFlag)
+        AddTextOptionST("AotWhere", "Only when you sleep", "near a guild hall", OPTION_FLAG_DISABLED)
+        ; Phase 15 E3 (D231): the recover quest's deadline and who is waiting on it.
+        AddSliderOptionST("AotRecoverDays", "Days to recover stolen goods", RotM_Config.GetRecoverDays() as float, "{0}", aotFlag)
+        AddTextOptionST("AotRecoverOpen", "Stolen from", RecoverOpenText(), OPTION_FLAG_DISABLED)
+        ; Phase 15 E4 (D238): the rescue's deadline and who is held.
+        AddSliderOptionST("AotCaptureDays", "Days to rescue a captive", RotM_Config.GetCaptureDays() as float, "{0}", aotFlag)
+        AddTextOptionST("AotCaptureOpen", "Held captive", CaptureOpenText(), OPTION_FLAG_DISABLED)
+    endif
+EndFunction
+
+; D226: the two sliders follow the contracts switch (greyed out while it is off).
+Function ApplyContractsFlags(bool abOn)
+    int flag = OPTION_FLAG_NONE
+    if !abOn
+        flag = OPTION_FLAG_DISABLED
+    endif
+    SetOptionFlagsST(flag, true, "AotDays")
+    SetOptionFlagsST(flag, true, "AotWeight")
+    SetOptionFlagsST(flag, true, "AotRecoverDays")
+    SetOptionFlagsST(flag, false, "AotCaptureDays")
+EndFunction
+
+string Function CaptureOpenText()
+    ; A capture is not told before the letter is read.
+    if !RotM_Capture.IsOn() || !RotM_Capture.IsOpen()
+        return "none"
+    endif
+    Actor a = StorageUtil.GetFormValue(None, RotM_Capture.K("actor")) as Actor
+    if a == None
+        return "none"
+    endif
+    return RotM_Follower.NameOf(a)
+EndFunction
+
+string Function RecoverOpenText()
+    if !RotM_Recover.IsOn()
+        return "none"
+    endif
+    Actor a = StorageUtil.GetFormValue(None, RotM_Recover.K("actor")) as Actor
+    if a == None
+        return "none"
+    endif
+    return RotM_Follower.NameOf(a)
 EndFunction
 
 Function DrawApproval()
     AddHeaderOption("How approval moves")
     AddHeaderOption("")
+    ; Phase 15 E1 (D217): two balanced rows - the exit switch beside the threshold it governs, the
+    ; scale of the changes beside who never leaves.
+    int thresholdFlag = OPTION_FLAG_NONE
+    if !RotM_Config.IsApprovalExitOn()
+        thresholdFlag = OPTION_FLAG_DISABLED
+    endif
+    AddToggleOptionST("ExitOn", "Followers leave over low approval", RotM_Config.IsApprovalExitOn())
+    AddSliderOptionST("ExitThreshold", "A follower leaves at or below", RotM_Config.GetExitThresholdValue() as float, "{0}", thresholdFlag)
     AddSliderOptionST("ApprovalScale", "Size of favor and crime changes", RotM_Config.GetApprovalPct() as float, "{0}%")
-    AddSliderOptionST("ExitThreshold", "A follower leaves at or below", RotM_Config.GetExitThresholdValue() as float, "{0}")
+    AddTextOptionST("ExitKept", "Never leave over approval", "housecarl, spouse, lover", OPTION_FLAG_DISABLED)
+    int noticeFlag = OPTION_FLAG_NONE
+    if !RotM_Config.IsNoticeOn()
+        noticeFlag = OPTION_FLAG_DISABLED
+    endif
+    AddToggleOptionST("NoticeOn", "Show approval changes", RotM_Config.IsNoticeOn())
+    AddSliderOptionST("NoticeMin", "Smallest change shown", RotM_Config.GetNoticeMin() as float, "{0}", noticeFlag)
     AddHeaderOption("Gifts")
     AddHeaderOption("")
     AddToggleOptionST("GiftOn", "Followers give gifts", RotM_Config.IsGiftOn())
@@ -196,6 +264,15 @@ Function DrawInfo()
     endif
     AddTextOption("Survival mod", survival, OPTION_FLAG_DISABLED)
     AddTextOption("Follower Stats", YesNo(RotM_Panel.HasFollowerStats()), OPTION_FLAG_DISABLED)
+    AddTextOption("Romantasy", YesNo(RotM_Exit.IsRomantasyPresent()), OPTION_FLAG_DISABLED)
+    ; Phase 15 E2 (D226): the guild mod and the version of its contracts API (two rows, full columns).
+    bool aot = RotM_AoT.IsPresent()
+    string aotApi = "not found"
+    if aot
+        aotApi = "" + RotM_AoT.ApiVersion()
+    endif
+    AddTextOption("Adventurers of Tamriel", YesNo(aot), OPTION_FLAG_DISABLED)
+    AddTextOption("Guild contracts API", aotApi, OPTION_FLAG_DISABLED)
     AddHeaderOption("Voice lines")
     AddHeaderOption("")
     string who = "the mod"
@@ -219,6 +296,23 @@ Function DrawDebug()
     AddHeaderOption("")
     AddTextOptionST("DumpState", "Write the options to the log", "")
     AddTextOptionST("ResetAll", "Restore every option", "")
+EndFunction
+
+; D217: the threshold slider follows the exit switch (greyed out while the exit is off).
+Function ApplyExitThresholdFlag(bool abOn)
+    int flag = OPTION_FLAG_NONE
+    if !abOn
+        flag = OPTION_FLAG_DISABLED
+    endif
+    SetOptionFlagsST(flag, false, "ExitThreshold")
+EndFunction
+
+Function ApplyNoticeMinFlag(bool abOn)
+    int flag = OPTION_FLAG_NONE
+    if !abOn
+        flag = OPTION_FLAG_DISABLED
+    endif
+    SetOptionFlagsST(flag, false, "NoticeMin")
 EndFunction
 
 string Function YesNo(bool abValue)
@@ -389,6 +483,125 @@ State NeedsOn
     EndEvent
 EndState
 
+; ---- Adventurers Guild contracts (D226) ----
+
+State AotOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsContractsOn()
+        RotM_Config.SetFlag("aot", v)
+        RotM_Contract.ApplyContractsOption()
+        SetToggleOptionValueST(v)
+        ApplyContractsFlags(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("aot", true)
+        RotM_Contract.ApplyContractsOption()
+        SetToggleOptionValueST(true)
+        ApplyContractsFlags(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("When you sleep near a hall of the Adventurers Guild, a follower may take a combat contract from its board and come back with the gold and guild points. Traits decide who wants to go and how well it goes. Off: no follower takes contracts.")
+    EndEvent
+EndState
+
+State AotDays
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetContractDays() as float)
+        SetSliderDialogDefaultValue(3.0)
+        SetSliderDialogRange(1.0, 30.0)
+        SetSliderDialogInterval(1.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("aotdays", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("aotdays", 3)
+        SetSliderOptionValueST(3.0, "{0}")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("The fewest days, in game time, between two contracts of the same follower.")
+    EndEvent
+EndState
+
+State AotWeight
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetContractWeightPct() as float)
+        SetSliderDialogDefaultValue(100.0)
+        SetSliderDialogRange(0.0, 300.0)
+        SetSliderDialogInterval(25.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("aotpct", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}%")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("aotpct", 100)
+        SetSliderOptionValueST(100.0, "{0}%")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("How willing every follower is to take a contract, in percent of what their traits say. Higher means more often; 0 means never.")
+    EndEvent
+EndState
+
+State AotWhere
+    Event OnHighlightST()
+        SetInfoText("A contract is taken only on waking from an uninterrupted sleep in or near a guild hall, and only from that hall's combat contracts.")
+    EndEvent
+EndState
+
+State AotCaptureDays
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetCaptureDays() as float)
+        SetSliderDialogDefaultValue(7.0)
+        SetSliderDialogRange(1.0, 30.0)
+        SetSliderDialogInterval(1.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("aotcapdays", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("aotcapdays", 7)
+        SetSliderOptionValueST(7.0, "{0}")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("When a follower is taken captive on a contract, how many game days you have to find and free them. After that they get free alone and leave you. Applies to the next capture.")
+    EndEvent
+EndState
+
+State AotCaptureOpen
+    Event OnHighlightST()
+        SetInfoText("The follower held captive now, if any. A courier brings a note that says where.")
+    EndEvent
+EndState
+
+State AotRecoverDays
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetRecoverDays() as float)
+        SetSliderDialogDefaultValue(7.0)
+        SetSliderDialogRange(1.0, 30.0)
+        SetSliderDialogInterval(1.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("aotrecdays", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("aotrecdays", 7)
+        SetSliderOptionValueST(7.0, "{0}")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("When a follower is robbed on a contract, how many game days you have to kill the thief or open the chest that holds the goods. After that they are lost. Applies to the next robbery.")
+    EndEvent
+EndState
+
+State AotRecoverOpen
+    Event OnHighlightST()
+        SetInfoText("The follower whose stolen goods are waiting to be recovered. Only one at a time.")
+    EndEvent
+EndState
+
 ; ---- Approval ----
 
 State ApprovalScale
@@ -411,6 +624,29 @@ State ApprovalScale
     EndEvent
 EndState
 
+State ExitOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsApprovalExitOn()
+        RotM_Config.SetFlag("exiton", v)
+        SetToggleOptionValueST(v)
+        ApplyExitThresholdFlag(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("exiton", true)
+        SetToggleOptionValueST(true)
+        ApplyExitThresholdFlag(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Off: no follower ever leaves you because approval fell too low. Approval, traits and comments still work, and approval can still drop to the bottom.")
+    EndEvent
+EndState
+
+State ExitKept
+    Event OnHighlightST()
+        SetInfoText("These stay whatever their approval: a housecarl, your spouse, Serana while Serana Dialogue Add-On is loaded, and a Lover or Spouse in Romantasy while Romantasy is loaded.")
+    EndEvent
+EndState
+
 State ExitThreshold
     Event OnSliderOpenST()
         SetSliderDialogStartValue(RotM_Config.GetExitThresholdValue() as float)
@@ -428,6 +664,43 @@ State ExitThreshold
     EndEvent
     Event OnHighlightST()
         SetInfoText("Applies from the next drop in approval: nobody is checked at the moment you change it. A higher number (closer to 0) makes followers leave sooner. A housecarl never leaves.")
+    EndEvent
+EndState
+
+State NoticeOn
+    Event OnSelectST()
+        bool v = !RotM_Config.IsNoticeOn()
+        RotM_Config.SetFlag("notice", v)
+        SetToggleOptionValueST(v)
+        ApplyNoticeMinFlag(v)
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetFlag("notice", true)
+        SetToggleOptionValueST(true)
+        ApplyNoticeMinFlag(true)
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("A line on screen when a follower's approval goes up or down, with the reason. Off: nothing is shown, and approval changes as before.")
+    EndEvent
+EndState
+
+State NoticeMin
+    Event OnSliderOpenST()
+        SetSliderDialogStartValue(RotM_Config.GetNoticeMin() as float)
+        SetSliderDialogDefaultValue(1.0)
+        SetSliderDialogRange(1.0, 20.0)
+        SetSliderDialogInterval(1.0)
+    EndEvent
+    Event OnSliderAcceptST(float a_value)
+        RotM_Config.SetInt("noticemin", a_value as int)
+        SetSliderOptionValueST(a_value, "{0}")
+    EndEvent
+    Event OnDefaultST()
+        RotM_Config.SetInt("noticemin", 1)
+        SetSliderOptionValueST(1.0, "{0}")
+    EndEvent
+    Event OnHighlightST()
+        SetInfoText("Changes smaller than this are added up and shown once they reach it. A change of how they feel toward you is always shown.")
     EndEvent
 EndState
 
@@ -502,6 +775,7 @@ State ResetAll
     Event OnSelectST()
         RotM_Config.ResetAll()
         RotM_Needs.ApplyNeedsOption()
+        RotM_Contract.ApplyContractsOption()
         SetTextOptionValueST("options restored")
         ForcePageReset()
     EndEvent

@@ -972,6 +972,10 @@ string Function BuildPanelJsonE4(Actor akActor, string titleOverride, string sub
     string approvalFrag = RotM_Relation.BuildApprovalSectionJson(akActor)
     ; Phase 14 E5 (D195): one line with the Serana Dialogue Add-On state ("" when it does not apply)
     string sdaLine = RotM_Exit.BuildSDALine(akActor)
+    ; Phase 15 E1 (D219): a Romantasy Lover or Spouse uses the same line of the panel.
+    if sdaLine == ""
+        sdaLine = RotM_Exit.BuildRomantasyLine(akActor)
+    endif
     int len = StringUtil.GetLength(baseJson)
     string inner = StringUtil.Substring(baseJson, 0, len - 1)
     string ext = inner + ",\"build\":" + buildFrag + ",\"craft\":" + craftFrag + ",\"exit\":" + exitFrag + ",\"needs\":" + needsFrag + ",\"study\":" + studyFrag + ",\"taste\":" + tasteFrag + ",\"approval\":" + approvalFrag + ",\"sda\":\"" + EscapeJson(sdaLine) + "\"}"
@@ -1228,6 +1232,13 @@ bool Function ShowPanel(string json) global
     LogMsg("WebUICreateView id=" + viewId + " path=" + GetViewPath() + " accepted" + LogBool(created))
     if !created
         return false
+    endif
+    ; D251: the console and pausing menus hide the panel until they close. The capability exists
+    ; since 1.18.0, below the 1.22.0 floor, so it needs no version guard of its own.
+    if Lodestone.WebUIHasCapability("hide-under-menus")
+        LogMsg("hide-under-menus on" + LogBool(Lodestone.WebUIHideUnderMenus(viewId)))
+    else
+        LogMsg("hide-under-menus unavailable")
     endif
     bool ready = Lodestone.WebUIIsViewReady(viewId)
     LogMsg("open id=" + StorageUtil.GetStringValue(None, GetKeyOpenSid(), "none") + " ready" + LogBool(ready))

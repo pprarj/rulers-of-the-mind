@@ -18,10 +18,10 @@ Scriptname RotM_Relation Hidden
 ; the mod already receives (roster join, OnEnterBleedout, OnMagicEffectApply of alias 1).
 ;
 ; Phase 12c E2 (D152-D154): the band of the effective approval, the causes as player text for the
-; panel, and the notice on the spot for the sporadic events (favor, crime, bleedout, band change,
-; gift), damped per follower and kind:
+; panel, and a notice on the spot for every change of approval with a cause (D284) and for a gift:
 ;   RotM_Approval: band follower=<sid> from=<band> to=<band> cause=<cause>
-;   RotM_Relation: notify follower=<sid> kind=<favor|crime|bleedout|band|gift> shown=<true|false>
+;   RotM_Relation: notify follower=<sid> kind=<cause> shown=<true|false> delta=<d> sum=<shown or kept>
+;   RotM_Relation: notify follower=<sid> kind=gift shown=<true|false>
 
 ; ============================================================
 ; Approval causes - ring of 5 (D143)
@@ -281,6 +281,22 @@ string Function CauseText(string asCause) global
         return "They fell in battle"
     elseif asCause == "bleedout_help"
         return "You healed them when they fell"
+    elseif asCause == "robbed_refused"
+        return "You would not get back what was stolen from them"
+    elseif asCause == "recovered"
+        return "You got their stolen goods back"
+    elseif asCause == "recover_late"
+        return "You never went for their stolen goods"
+    elseif asCause == "rest_waited"
+        return "You waited while they rested"
+    elseif asCause == "rest_left"
+        return "You left them behind to rest"
+    elseif asCause == "rescued"
+        return "You came for them"
+    elseif asCause == "not_rescued"
+        return "You never came for them"
+    elseif asCause == "ransomed"
+        return "You paid for their freedom"
     elseif StringUtil.Find(asCause, "taste:") == 0
         return RotM_Taste.GetTopicLabel(StringUtil.Substring(asCause, 6))
     endif
@@ -351,27 +367,45 @@ string Function GetKeyNotify() global
     return "RotM_rel_notify_"
 EndFunction
 
-; The sporadic kind of an approval cause; "" for a cause with no notice of its own (taste, help).
-string Function NoticeKind(string asCause) global
-    if asCause == "favor_earned"
-        return "favor"
-    elseif asCause == "crime_gold"
-        return "crime"
-    elseif asCause == "bleedout"
-        return "bleedout"
+; One notice per change with a cause (D284): "<name>: +5 approval. <cause>." with the new band when
+; it moved. The gap is per follower, cause and direction; what it or the smallest change keeps
+; quiet is added to the next notice of the same. A change of band is always shown.
+Function NotifyApproval(Actor akActor, string asSid, string asCause, int aiDelta, string asBand) global
+    string slot = asCause + ":up:" + asSid
+    if aiDelta < 0
+        slot = asCause + ":down:" + asSid
     endif
-    return ""
-EndFunction
-
-string Function NoticePhrase(string asKind) global
-    if asKind == "favor"
-        return "approves of that"
-    elseif asKind == "crime"
-        return "disapproves of that"
-    elseif asKind == "bleedout"
-        return "holds the fall against you"
+    string kAt = GetKeyNotify() + "at:" + slot
+    string kSum = GetKeyNotify() + "sum:" + slot
+    int sum = StorageUtil.GetIntValue(None, kSum, 0) + aiDelta
+    int size = sum
+    if size < 0
+        size = -size
     endif
-    return ""
+    float now = Utility.GetCurrentGameTime()
+    float last = StorageUtil.GetFloatValue(None, kAt, -1.0)
+    bool quiet = last >= 0.0 && now - last < GetNotifyGapDays()
+    bool shown = asBand != "" || (!quiet && size >= RotM_Config.GetNoticeMin())
+    if shown
+        string amount = "" + sum
+        if sum > 0
+            amount = "+" + sum
+        endif
+        string text = ActorName(akActor) + ": " + amount + " approval."
+        string why = CauseText(asCause)
+        if why != ""
+            text += " " + why + "."
+        endif
+        if asBand != ""
+            text += " Now feels " + asBand + " toward you."
+        endif
+        Debug.Notification(text)
+        StorageUtil.SetFloatValue(None, kAt, now)
+        StorageUtil.UnsetIntValue(None, kSum)
+    else
+        StorageUtil.SetIntValue(None, kSum, sum)
+    endif
+    Debug.Trace("RotM_Relation: notify follower=" + asSid + " kind=" + asCause + " shown" + RotM_Panel.LogBool(shown) + " delta=" + aiDelta + " sum=" + sum)
 EndFunction
 
 ; Shows asText unless the same kind was shown for this follower within the gap. True when shown.
@@ -405,8 +439,8 @@ EndFunction
 
 ; Called by RotM_Approval after every change with a cause (stored values before and after). The
 ; band is read on the effective value with the need of this moment on both sides, so a change of
-; band means the change of approval moved it. One notice per event: the event phrase, the band, or
-; both in one line.
+; band means the change of approval moved it. Every change that is not zero goes to the notice
+; (D284), unless the player turned it off.
 Function AfterApprovalChange(Actor akActor, string asStableId, int aiBefore, int aiAfter, string asCause) global
     if akActor == None || asStableId == ""
         return
@@ -418,19 +452,13 @@ Function AfterApprovalChange(Actor akActor, string asStableId, int aiBefore, int
     if moved
         Debug.Trace("RotM_Approval: band follower=" + asStableId + " from=" + b0 + " to=" + b1 + " cause=" + asCause)
     endif
-    string kind = NoticeKind(asCause)
-    string nm = ActorName(akActor)
-    string text = ""
-    if kind != "" && moved
-        text = nm + " " + NoticePhrase(kind) + ", and now feels " + b1 + " toward you."
-        kind = "band"
-    elseif kind != ""
-        text = nm + " " + NoticePhrase(kind) + "."
-    elseif moved
-        text = nm + " now feels " + b1 + " toward you."
-        kind = "band"
+    int delta = aiAfter - aiBefore
+    if delta == 0 || !RotM_Config.IsNoticeOn()
+        return
     endif
-    if text != ""
-        Notify(akActor, kind, text)
+    string band = ""
+    if moved
+        band = b1
     endif
+    NotifyApproval(akActor, asStableId, asCause, delta, band)
 EndFunction

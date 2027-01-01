@@ -11,7 +11,7 @@ Scriptname RotM_Config Hidden
 ; Observable (Papyrus.0.log; written with Debug.Trace on purpose, never through the log gate):
 ;   RotM_Config: set <name>=<value> by=<who>
 ;   RotM_Config: state talk=<b> voice=<b> cooldown=<pct> log=<b> shop=<b> craft=<b> study=<b> needs=<b>
-;                approval=<pct> exit=<n> gift=<b> giftmin=<n>
+;                approval=<pct> exit=<n> gift=<b> giftmin=<n> notice=<b> noticemin=<n>
 ;   RotM_Config: reset all
 
 string Function GetModVersion() global
@@ -92,6 +92,12 @@ int Function GetExitThresholdValue() global
     return GetInt("exit", -80)
 EndFunction
 
+; Phase 15 E1 (D217): a follower may leave over approval (on by default, the 1.1 behaviour).
+; Off: approval still moves, but RotM_Exit.CheckExitByApproval never starts the exit.
+bool Function IsApprovalExitOn() global
+    return GetFlag("exiton")
+EndFunction
+
 ; Phase 12c E2 (D155): followers give gifts (on by default) and the effective approval they need.
 bool Function IsGiftOn() global
     return GetFlag("gift")
@@ -99,6 +105,21 @@ EndFunction
 
 int Function GetGiftMinApproval() global
     return GetInt("giftmin", 50)
+EndFunction
+
+; D284: the on-screen notice of approval changes (on by default) and the smallest one shown.
+bool Function IsNoticeOn() global
+    return GetFlag("notice")
+EndFunction
+
+int Function GetNoticeMin() global
+    int v = GetInt("noticemin", 1)
+    if v < 1
+        return 1
+    elseif v > 20
+        return 20
+    endif
+    return v
 EndFunction
 
 ; Phase 14 E6 (D196): panel size, in percent of the size it has on a 1080p screen (the page also
@@ -121,8 +142,45 @@ int Function GetPanelSizeMax() global
     return 200
 EndFunction
 
+; Phase 15 E2 (D226): Adventurers of Tamriel contracts while the player sleeps (on by default; the
+; option only counts with the guild mod loaded), the minimum days between two contracts of one
+; follower (D200: 3) and the weight on every follower's wish, in percent (100 = the trait table).
+bool Function IsContractsOn() global
+    return GetFlag("aot")
+EndFunction
+
+int Function GetContractDays() global
+    return GetInt("aotdays", 3)
+EndFunction
+
+int Function GetContractWeightPct() global
+    return GetInt("aotpct", 100)
+EndFunction
+
+; Phase 15 E3 (D231): game days a robbed follower's recover quest stays open (1..30, default 7).
+int Function GetRecoverDays() global
+    int d = GetInt("aotrecdays", 7)
+    if d < 1
+        return 1
+    elseif d > 30
+        return 30
+    endif
+    return d
+EndFunction
+
+; Phase 15 E4 (D238): game days a captured follower waits for the rescue (1..30, default 7).
+int Function GetCaptureDays() global
+    int d = GetInt("aotcapdays", 7)
+    if d < 1
+        return 1
+    elseif d > 30
+        return 30
+    endif
+    return d
+EndFunction
+
 Function ResetAll() global
-    string[] names = Utility.CreateStringArray(13)
+    string[] names = Utility.CreateStringArray(19)
     names[0] = "talk"
     names[1] = "voice"
     names[2] = "log"
@@ -136,6 +194,12 @@ Function ResetAll() global
     names[10] = "gift"
     names[11] = "giftmin"
     names[12] = "panelsize"
+    names[13] = "exiton"
+    names[14] = "aot"
+    names[15] = "aotdays"
+    names[16] = "aotpct"
+    names[17] = "aotrecdays"
+    names[18] = "aotcapdays"
     int i = 0
     while i < names.Length
         StorageUtil.UnsetIntValue(None, Key(names[i]))
@@ -145,5 +209,5 @@ Function ResetAll() global
 EndFunction
 
 Function TraceState() global
-    Debug.Trace("RotM_Config: state talk" + RotM_Panel.LogBool(IsTalkOn()) + " voice" + RotM_Panel.LogBool(IsVoiceOn()) + " cooldown=" + GetCooldownPct() + " log" + RotM_Panel.LogBool(IsLogOn()) + " shop" + RotM_Panel.LogBool(IsShopOn()) + " craft" + RotM_Panel.LogBool(IsCraftOn()) + " study" + RotM_Panel.LogBool(IsStudyOn()) + " needs" + RotM_Panel.LogBool(IsNeedsOn()) + " approval=" + GetApprovalPct() + " exit=" + GetExitThresholdValue() + " gift" + RotM_Panel.LogBool(IsGiftOn()) + " giftmin=" + GetGiftMinApproval() + " panelsize=" + GetPanelSizePct())
+    Debug.Trace("RotM_Config: state talk" + RotM_Panel.LogBool(IsTalkOn()) + " voice" + RotM_Panel.LogBool(IsVoiceOn()) + " cooldown=" + GetCooldownPct() + " log" + RotM_Panel.LogBool(IsLogOn()) + " shop" + RotM_Panel.LogBool(IsShopOn()) + " craft" + RotM_Panel.LogBool(IsCraftOn()) + " study" + RotM_Panel.LogBool(IsStudyOn()) + " needs" + RotM_Panel.LogBool(IsNeedsOn()) + " approval=" + GetApprovalPct() + " exit=" + GetExitThresholdValue() + " exiton" + RotM_Panel.LogBool(IsApprovalExitOn()) + " gift" + RotM_Panel.LogBool(IsGiftOn()) + " giftmin=" + GetGiftMinApproval() + " notice" + RotM_Panel.LogBool(IsNoticeOn()) + " noticemin=" + GetNoticeMin() + " panelsize=" + GetPanelSizePct() + " aot" + RotM_Panel.LogBool(IsContractsOn()) + " aotdays=" + GetContractDays() + " aotpct=" + GetContractWeightPct() + " aotrecdays=" + GetRecoverDays() + " aotcapdays=" + GetCaptureDays())
 EndFunction

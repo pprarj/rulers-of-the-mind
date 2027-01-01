@@ -19,7 +19,20 @@ Scriptname RotM_MealBoot extends Quest Hidden
 ; registered form is this quest (`RotM_Needs.ArmSleepHook(Self)`). These two events
 ; feed the same meter: `HandleSleepStart` records the start in game days and
 ; `HandleSleepStop` applies the hours slept to the followers' sleep.
+; Phase 15 E2 (D221): the hook is also armed for the Adventurers of Tamriel contracts
+; (RotM_Contract.ArmSleep), with no survival mod at all. What it fed before stays fed only when the
+; survival hook is the one armed (RotM_Needs.IsEnabledCached, the flag Rearm stores), so a game with
+; the guild mod and no survival mod gets nothing new but the contracts.
 Event OnSleepStart(float afSleepStartTime, float afDesiredSleepEndTime)
+    ; Phase 15 E17 (D252): the guild board is read while the player sleeps, on a thread of its own,
+    ; so nothing below waits for it.
+    if RotM_Contract.WantPrep()
+        RegisterForModEvent("RotM_ContractPrep", "OnContractPrep")
+        SendModEvent("RotM_ContractPrep")
+    endif
+    if !RotM_Needs.IsEnabledCached()
+        return
+    endif
     RotM_Needs.HandleSleepStart(afSleepStartTime)
     RotM_Study.SleepStart(afSleepStartTime)
     ; Phase 10 E2b (D098): the source of rest_start (armed only with the sleep hook).
@@ -27,8 +40,22 @@ Event OnSleepStart(float afSleepStartTime, float afDesiredSleepEndTime)
 EndEvent
 
 Event OnSleepStop(bool abInterrupted)
-    RotM_Needs.HandleSleepStop()
-    RotM_Study.SleepStop()
+    if RotM_Needs.IsEnabledCached()
+        RotM_Needs.HandleSleepStop()
+        RotM_Study.SleepStop()
+    endif
+    RotM_Contract.HandleSleepStop(abInterrupted)
+EndEvent
+
+; Phase 15 E17 (D252): the board read of a contract wake-up, and the walk of a follower that comes
+; to tell what happened. Both call straight into global functions of other scripts, so this quest's
+; lock is not held while they run.
+Event OnContractPrep(string eventName, string strArg, float numArg, Form sender)
+    RotM_Contract.PrepareSleep()
+EndEvent
+
+Event OnContractWalk(string eventName, string strArg, float numArg, Form sender)
+    RotM_Recover.Walk(sender as Actor, strArg, numArg as int)
 EndEvent
 
 ; Phase 9 E1 (D086): the Estudioso study. One game-time update (1 game hour), re-armed only while there

@@ -617,6 +617,10 @@ bool Function TryCraft(Actor akActor, string recipeId) global
         TraceCraft(sid, recipeId, 0, "no_actor")
         return false
     endif
+    if RotM_Rest.IsResting(akActor)
+        TraceCraft(sid, recipeId, 0, "resting")
+        return false
+    endif
     if !RotM_Approval.ShouldActAutonomously(akActor)
         TraceCraft(sid, recipeId, 0, "approval_low")
         return false

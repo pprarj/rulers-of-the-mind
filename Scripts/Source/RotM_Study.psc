@@ -216,7 +216,7 @@ bool Function TryOpen(Actor akActor) global
         return false
     endif
     string sid = RotM_Derive.GetStableIdentity(akActor)
-    if sid == "" || HasStudy(sid)
+    if sid == "" || HasStudy(sid) || RotM_Rest.IsResting(akActor)
         return false
     endif
     if !HasPole(akActor)
@@ -260,6 +260,11 @@ float Function Advance(Actor akActor, float afHours, string asWindow) global
     string sid = RotM_Derive.GetStableIdentity(akActor)
     if !HasStudy(sid)
         return -1.0
+    endif
+    ; No reading in bed: the window is spent with no credit.
+    if RotM_Rest.IsResting(akActor)
+        Log("pause follower=" + sid + " spell=" + RotM_Shop.Hex(GetStudySpell(sid)) + " reason=resting")
+        return 0.0
     endif
     Spell sp = GetStudySpell(sid)
     if sp == None

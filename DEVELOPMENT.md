@@ -15,6 +15,8 @@ redistributable here:
 | `<this repo>\Scripts\Source` | this project's scripts |
 | `<Skyrim>\Data\Scripts\Source` or `<Skyrim>\Data\Source\Scripts` | vanilla and SKSE script sources |
 | SkyUI, PapyrusUtil SE, powerofthree's Papyrus Extender, Lodestone | script sources of the frameworks the scripts call |
+| Romantasy `Source\Scripts` | `Romantasy.psc`, the declaration file of its Papyrus functions (MIT, shipped with Romantasy); `RotM_Exit` reads a follower's Romantasy level. Romantasy is optional at runtime; the file is only needed to compile |
+| Adventurers of Tamriel 1.6.0 `Scripts\Source` | `AoT_Api.psc` and the scripts it names (the public source of Adventurers of Tamriel, tag or release 1.6.0); `RotM_AoT` calls its contracts API (version 1.1) so a follower can take a guild contract while the player sleeps. Adventurers of Tamriel is optional at runtime: nothing calls `RotM_AoT` unless `AdventurersOfTamriel.esp` is installed |
 
 ```
 PapyrusCompiler.exe <script or folder> ^

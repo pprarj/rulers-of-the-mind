@@ -428,6 +428,11 @@ Function HandleGoldAdded(Actor akFollower, int aiCount, ObjectReference akSource
     if !isF || fromPlayer
         return
     endif
+    ; Phase 15 E3 (D231, D234): gold the recover quest gave back, or the guild paid, is already counted as earned.
+    if RotM_Recover.ConsumeGoldBack(sid, aiCount)
+        Debug.Trace("RotM_Wallet: goldadded sid=" + sid + " count=" + aiCount + " skip=goldback")
+        return
+    endif
     TryAutoLootGold(akFollower, aiCount)
 EndFunction
 

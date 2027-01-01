@@ -559,6 +559,10 @@ bool Function IsBusy(Actor akSpeaker) global
     if akSpeaker.IsDead() || akSpeaker.IsInDialogueWithPlayer()
         return true
     endif
+    ; A follower in bed says nothing on its own.
+    if RotM_Rest.IsResting(akSpeaker)
+        return true
+    endif
     return !akSpeaker.Is3DLoaded()
 EndFunction
 
